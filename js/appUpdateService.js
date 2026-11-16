@@ -95,6 +95,11 @@
         return true;
       } catch (e) {
         console.error('[ForceUpdate] Capgo update failed; falling back to classic reload:', e);
+        // Never fail silently: a hidden OTA failure kept devices stuck on an old build.
+        if (typeof window.showSyncToast === 'function') {
+          window.showSyncToast('⚠️ ' + (lang === 'el' ? 'Η ενημέρωση απέτυχε: ' : 'Update failed: ') + ((e && e.message) || e), 6000);
+        }
+        await new Promise(r => { const t = setTimeout(r, 2500); if (t && t.unref) t.unref(); });
       }
     }
 
