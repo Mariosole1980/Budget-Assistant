@@ -215,6 +215,14 @@ async function main() {
         filename = zipData.filename;
         console.log(`  [PASS] OTA bundle generated: ${filename}`);
 
+        // wwwDir is block-scoped to the full path above; define it here too and
+        // drop stale bundles from www/ so only the new one is deployed.
+        const wwwDir = path.join(rootDir, 'www');
+        if (fs.existsSync(wwwDir)) {
+            fs.readdirSync(wwwDir).filter(f => f.endsWith('.zip') && f !== filename).forEach(f => {
+                try { fs.rmSync(path.join(wwwDir, f), { force: true }); } catch (e) { }
+            });
+        }
         finalizeOtaBundleAndManifest(filename, checksum, wwwDir, version);
     }
 
