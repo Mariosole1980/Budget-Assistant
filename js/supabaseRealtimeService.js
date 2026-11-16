@@ -1148,21 +1148,20 @@ function applyIncrementalTransactions(newRows, tombstones) {
 }
 
 
+// Pending changes cannot upload because the cloud session is dead. No
+// confirmation dialog: go straight to sign-in; the queue flushes by itself
+// right after a successful sign-in.
 async function promptReauthForPendingSync(count) {
+  if (typeof window !== 'undefined' && typeof window.promptReloginIfSessionInvalid === 'function') {
+    const shown = await window.promptReloginIfSessionInvalid({ force: true });
+    if (shown) return;
+  }
   const isEl = (typeof state !== 'undefined' && state.lang === 'el');
   const countStr = count || (typeof state !== 'undefined' && state.syncPendingCount) || '';
-  const msg = isEl
-    ? `Εκκρεμούν ${countStr} κινήσεις προς συγχρονισμό στο Cloud.\n\nΗ σύνδεσή σας χρειάζεται επιβεβαίωση κωδικού για να ολοκληρωθεί η αποστολή τους.\n\nΘέλετε να εισάγετε τον κωδικό σας τώρα;`
-    : `${countStr} transactions are pending Cloud sync.\n\nYour session needs password verification to finish uploading them.\n\nWould you like to enter your password now?`;
-  const title = isEl ? '🔐 Επιβεβαίωση Σύνδεσης Cloud' : '🔐 Cloud Session Verification';
-
-  if (typeof window !== 'undefined' && typeof window.showConfirm === 'function') {
-    const proceed = await window.showConfirm(msg, title, '🔐');
-    if (proceed && typeof window.showAuthOverlay === 'function') {
-      window.showAuthOverlay();
-    }
-  } else if (typeof window !== 'undefined' && typeof window.showAuthOverlay === 'function') {
-    window.showAuthOverlay();
+  if (typeof showSyncToast === 'function') {
+    showSyncToast(isEl
+      ? '⏳ ' + countStr + ' αλλαγές θα συγχρονιστούν αυτόματα μόλις αποκατασταθεί η σύνδεση'
+      : '⏳ ' + countStr + ' changes will sync automatically once the connection is back', 3500);
   }
 }
 if (typeof window !== 'undefined') window.promptReauthForPendingSync = promptReauthForPendingSync;
@@ -1227,6 +1226,18 @@ async function forceSyncNow(silent = false) {
         activeSession = await window.ensureAuthenticatedSession();
       } else if (state.supabaseClient?.auth) {
         try { const r = await state.supabaseClient.auth.refreshSession(); activeSession = r?.data?.session; } catch (_) {}
+      }
+
+      // Dead session (rejected by the server, not a network problem): running the
+      // sync unauthenticated cannot work. Send the user to sign-in instead; the
+      // sign-in itself reloads cloud data and flushes the queue automatically.
+      if (!activeSession && typeof window !== 'undefined' && typeof window.promptReloginIfSessionInvalid === 'function') {
+        const needsLogin = await window.promptReloginIfSessionInvalid({ alreadyChecked: true, force: !silent });
+        if (needsLogin) {
+          state.syncStatus = 'error';
+          updateSyncStatusIndicator();
+          return false;
+        }
       }
 
       // Auto-sync any stuck local transactions (e.g. from guest mode or legacy local_ items)

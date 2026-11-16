@@ -50,6 +50,10 @@
   }
 
   let _refreshSessionInFlight = null;
+  // 'network' = could not reach the server (stay in offline mode);
+  // 'invalid' = the server rejected the session (user must sign in again).
+  let _lastSessionFailure = null;
+  let _reloginPromptShown = false;
   async function ensureAuthenticatedSession() {
     const client = (typeof state !== 'undefined' && state.supabaseClient) ||
       (typeof window !== 'undefined' && window.state && window.state.supabaseClient);
@@ -66,12 +70,17 @@
         if (currentSession && currentSession.access_token) {
           const now = Math.floor(Date.now() / 1000);
           if (currentSession.expires_at && (currentSession.expires_at - now > 60)) {
+            _lastSessionFailure = null;
             return currentSession;
           }
         }
 
         const refreshRes = await client.auth.refreshSession();
+        if (!(refreshRes && refreshRes.data && refreshRes.data.session)) {
+          _lastSessionFailure = _classifySessionFailure(refreshRes && refreshRes.error);
+        }
         if (refreshRes && refreshRes.data && refreshRes.data.session) {
+          _lastSessionFailure = null;
           const freshSession = refreshRes.data.session;
           if (typeof state !== 'undefined') {
             state.session = freshSession;
@@ -83,6 +92,7 @@
           return freshSession;
         }
       } catch (err) {
+        _lastSessionFailure = _classifySessionFailure(err);
         console.warn('[Auth] Silent session auto-refresh warning:', err);
       } finally {
         _refreshSessionInFlight = null;
@@ -93,9 +103,72 @@
     return _refreshSessionInFlight;
   }
 
+  // ------------------------------------------------------------------
+  // DEAD-SESSION RECOVERY
+  // The app keeps a cached user alive when the session cannot be refreshed,
+  // so it stays usable offline. That is right for a network failure, but
+  // when the server has definitively rejected the session (revoked/rotated
+  // refresh token, e.g. local data restored after a reinstall) the app would
+  // otherwise sit forever on stale cached data with sync silently dead.
+  // In that case we take the user straight to the sign-in screen: no
+  // confirmation dialog, and a normal sign-in resumes sync automatically.
+  // ------------------------------------------------------------------
+  function _classifySessionFailure(error) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
+    if (!error) return 'invalid';
+    const name = String(error.name || '');
+    const status = Number(error.status);
+    const msg = String(error.message || error || '').toLowerCase();
+    if (
+      name === 'AuthRetryableFetchError' ||
+      status === 0 || status === 408 || status === 429 || status >= 500 ||
+      msg.includes('fetch') || msg.includes('network') || msg.includes('timed out') ||
+      msg.includes('timeout') || msg.includes('load failed') || msg.includes('lock')
+    ) {
+      return 'network';
+    }
+    return 'invalid';
+  }
+
+  /**
+   * If we are online, a cached user exists and the session is definitively
+   * dead, show the sign-in screen with a short explanation.
+   * @param {{force?: boolean, alreadyChecked?: boolean}} [opts]
+   *   force: show again even if it was already shown this run (manual sync tap).
+   *   alreadyChecked: the caller just ran ensureAuthenticatedSession() and got null.
+   * @returns {Promise<boolean>} true when the sign-in screen was shown.
+   */
+  async function promptReloginIfSessionInvalid(opts) {
+    const o = opts || {};
+    try {
+      if (typeof state === 'undefined' || state.guestMode || state.isLoggingOut) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      if (!localStorage.getItem('cached_current_user')) return false;
+      if (!o.alreadyChecked) {
+        const session = await ensureAuthenticatedSession();
+        if (session) return false;
+      }
+      if (_lastSessionFailure !== 'invalid') return false;
+      if (_reloginPromptShown && !o.force) return true;
+      _reloginPromptShown = true;
+      if (typeof updateHeaderSyncIcon === 'function') updateHeaderSyncIcon('offline');
+      if (typeof showAuthOverlay === 'function') showAuthOverlay();
+      if (typeof showAuthStatus === 'function') {
+        showAuthStatus(state.lang === 'el'
+          ? '🔐 Η σύνδεσή σας έληξε. Συνδεθείτε ξανά και οι κινήσεις σας θα συγχρονιστούν αυτόματα.'
+          : '🔐 Your session has expired. Sign in again and your transactions will sync automatically.');
+      }
+      return true;
+    } catch (e) {
+      console.warn('[Auth] promptReloginIfSessionInvalid failed:', e);
+      return false;
+    }
+  }
+
   if (typeof window !== 'undefined') {
     window.isSupabaseAuthOrRlsError = isSupabaseAuthOrRlsError;
     window.ensureAuthenticatedSession = ensureAuthenticatedSession;
+    window.promptReloginIfSessionInvalid = promptReloginIfSessionInvalid;
   }
 
 function loadConfig() {
@@ -349,6 +422,10 @@ function initSupabaseAuth() {
                 if (typeof syncLocalTransactionsToCloud === 'function' && state.currentUser) {
                   syncLocalTransactionsToCloud(state.currentUser.id, { silent: true });
                 }
+              } else {
+                // Online but the session is dead: go to sign-in instead of
+                // leaving the user on stale cached data with sync disabled.
+                await promptReloginIfSessionInvalid({ alreadyChecked: true });
               }
             } catch (silentErr) {
               logAuthDebug('Silent background session auto-refresh deferred: ' + silentErr);
@@ -438,6 +515,8 @@ function initSupabaseAuth() {
     if (session && session.user) {
       processingRedirect = false;
       state.session = session;
+      _reloginPromptShown = false;
+      _lastSessionFailure = null;
       const cachedRawUser = localStorage.getItem('cached_current_user');
       let previousUserId = null;
       try {
@@ -695,6 +774,9 @@ function initSupabaseAuth() {
         } finally {
           setTimeout(() => { window._suppressTransitions = false; }, 1500);
         }
+        // Deferred (auth calls must not run inside this callback): if we are
+        // online and the server really ended the session, ask for sign-in.
+        setTimeout(() => { promptReloginIfSessionInvalid(); }, 0);
         return;
       }
 
