@@ -60,6 +60,50 @@ function waitFor(child) {
     });
 }
 
+function finalizeOtaBundleAndManifest(filename, initialChecksum, wwwDir, version) {
+    const zipSrc = path.join(rootDir, filename);
+    const zipDst = path.join(wwwDir, filename);
+    fs.copyFileSync(zipSrc, zipDst);
+    fs.rmSync(zipSrc, { force: true });
+    console.log(`  [PASS] OTA bundle copied to www/${filename}`);
+
+    let finalChecksum = initialChecksum;
+    let sessionKey = null;
+    const keyPath = path.join(rootDir, '.capgo_key_v2');
+    if (fs.existsSync(keyPath)) {
+        console.log('  [INFO] Encrypting OTA bundle with RSA key for secure Capgo delivery...');
+        try {
+            const encryptCmd = `${capgoCliCmd} bundle encrypt "${zipDst}" "${initialChecksum}" -j --key "${keyPath}"`;
+            const encryptOutput = execSync(encryptCmd, { cwd: rootDir, encoding: 'utf8' });
+            const encStartIndex = encryptOutput.indexOf('{');
+            if (encStartIndex >= 0) {
+                const encData = JSON.parse(encryptOutput.substring(encStartIndex));
+                const encFile = path.resolve(rootDir, encData.filename);
+                if (fs.existsSync(encFile)) {
+                    fs.copyFileSync(encFile, zipDst);
+                    fs.rmSync(encFile, { force: true });
+                    finalChecksum = encData.checksum;
+                    sessionKey = encData.ivSessionKey;
+                    console.log('  [PASS] OTA bundle encrypted successfully with sessionKey.');
+                }
+            }
+        } catch (encErr) {
+            console.warn('  [WARN] Bundle encryption failed:', encErr.message);
+        }
+    }
+
+    const versionData = {
+        version: `1.0.${version}`,
+        url: `https://budget-assistant-pwa.pages.dev/${filename}`,
+        checksum: finalChecksum
+    };
+    if (sessionKey) {
+        versionData.sessionKey = sessionKey;
+    }
+    fs.writeFileSync(path.join(wwwDir, 'version.json'), JSON.stringify(versionData, null, 4));
+    console.log('  [PASS] www/version.json updated with OTA bundle info.\n');
+}
+
 async function main() {
     // Hoisted to function scope so the final summary can reference it.
     let filename = '';
@@ -118,21 +162,7 @@ async function main() {
         filename = zipData.filename;
         console.log(`  [PASS] OTA bundle generated: ${filename}`);
 
-        // Copy the zip into www/ (so it is served from the CDN)
-        const zipSrc = path.join(rootDir, filename);
-        const zipDst = path.join(wwwDir, filename);
-        fs.copyFileSync(zipSrc, zipDst);
-        fs.rmSync(zipSrc, { force: true });
-        console.log(`  [PASS] OTA bundle copied to www/${filename}`);
-
-        // Rewrite www/version.json with Capgo bundle info (OTA manifest)
-        const versionData = {
-            version: `1.0.${version}`,
-            url: `https://budget-assistant-pwa.pages.dev/${filename}`,
-            checksum: checksum
-        };
-        fs.writeFileSync(path.join(wwwDir, 'version.json'), JSON.stringify(versionData, null, 4));
-        console.log('  [PASS] www/version.json updated with OTA bundle info.\n');
+        finalizeOtaBundleAndManifest(filename, checksum, wwwDir, version);
 
         // Join the gradle build (started in parallel above)
         console.log('[STEP 3/6] Waiting for Android builds to complete...');
@@ -185,22 +215,7 @@ async function main() {
         filename = zipData.filename;
         console.log(`  [PASS] OTA bundle generated: ${filename}`);
 
-        // Copy the zip into www/ (so it is served from the CDN)
-        const wwwDir = path.join(rootDir, 'www');
-        const zipSrc = path.join(rootDir, filename);
-        const zipDst = path.join(wwwDir, filename);
-        fs.copyFileSync(zipSrc, zipDst);
-        fs.rmSync(zipSrc, { force: true });
-        console.log(`  [PASS] OTA bundle copied to www/${filename}`);
-
-        // Rewrite www/version.json with Capgo bundle info (OTA manifest)
-        const versionData = {
-            version: `1.0.${version}`,
-            url: `https://budget-assistant-pwa.pages.dev/${filename}`,
-            checksum: checksum
-        };
-        fs.writeFileSync(path.join(wwwDir, 'version.json'), JSON.stringify(versionData, null, 4));
-        console.log('  [PASS] www/version.json updated with OTA bundle info.\n');
+        finalizeOtaBundleAndManifest(filename, checksum, wwwDir, version);
     }
 
     // =====================================================================

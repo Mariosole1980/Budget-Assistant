@@ -175,7 +175,9 @@
               if (manifest && manifest.url) {
                 const update = await window.Capacitor.Plugins.CapacitorUpdater.download({
                   url: manifest.url,
-                  version: manifest.version || Date.now().toString()
+                  version: manifest.version || Date.now().toString(),
+                  checksum: manifest.checksum || undefined,
+                  sessionKey: manifest.sessionKey || manifest.session_key || manifest.ivSessionKey || undefined
                 });
                 await window.Capacitor.Plugins.CapacitorUpdater.set({ id: update.id });
                 if (window.Capacitor.Plugins.CapacitorUpdater.reload) {

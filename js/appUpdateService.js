@@ -62,7 +62,8 @@
         const downloadPromise = window.Capacitor.Plugins.CapacitorUpdater.download({
           url: manifest.url,
           version: manifest.version || Date.now().toString(),
-          checksum: manifest.checksum || undefined
+          checksum: manifest.checksum || undefined,
+          sessionKey: manifest.sessionKey || manifest.session_key || manifest.ivSessionKey || undefined
         });
         const update = await Promise.race([
           downloadPromise,
