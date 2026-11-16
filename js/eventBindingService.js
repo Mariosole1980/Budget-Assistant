@@ -409,7 +409,7 @@
       // date, the generator would silently produce ZERO occurrences (the template is saved but no
       // transaction ever appears — the "recurring save did nothing" bug). Detect this up-front and
       // tell the user instead of failing silently.
-      if (!id && isRecurringActive && _pendingRecurringSettings.endType === 'date' && _pendingRecurringSettings.endDate) {
+      if (isRecurringActive && _pendingRecurringSettings.endType === 'date' && _pendingRecurringSettings.endDate) {
         const startStr = String(document.getElementById('trans-date').value || '').split('T')[0].split(' ')[0];
         const endStr = String(_pendingRecurringSettings.endDate).split('T')[0].split(' ')[0];
         if (startStr && endStr && endStr < startStr) {
@@ -422,9 +422,41 @@
         }
       }
 
-      if (!id && isRecurringActive) {
+      if (isRecurringActive) {
+        const startDateStr = document.getElementById('trans-date').value || new Date().toISOString().split('T')[0];
+        const sDate = new Date(startDateStr);
+        const startY = !isNaN(sDate.getTime()) ? sDate.getFullYear() : new Date().getFullYear();
+        const startM = !isNaN(sDate.getTime()) ? (sDate.getMonth() + 1) : (new Date().getMonth() + 1);
+
+        const endType = _pendingRecurringSettings.endType || 'perpetual';
+        let endDate = null;
+        let installmentsCount = null;
+        let autoNumber = _pendingRecurringSettings.autoNumber !== false;
+
+        if (endType === 'installments') {
+          installmentsCount = parseInt(_pendingRecurringSettings.installmentsCount, 10) || 12;
+          const computeFn = (typeof computeInstallmentEndDate === 'function')
+            ? computeInstallmentEndDate
+            : (typeof window !== 'undefined' && typeof window.computeInstallmentEndDate === 'function' ? window.computeInstallmentEndDate : null);
+          endDate = _pendingRecurringSettings.endDate || (computeFn ? computeFn(startDateStr, installmentsCount) : null);
+        } else if (endType === 'date') {
+          const hiddenInput = document.getElementById('recurring-end-date');
+          endDate = (hiddenInput && hiddenInput.value) ? hiddenInput.value : (_pendingRecurringSettings.endDate || null);
+        }
+
+        let existingTemplate = null;
+        let existingTx = null;
+        if (id) {
+          existingTx = state.transactions.find(item => item.id === id);
+          if (existingTx && existingTx.recurring_template_id) {
+            existingTemplate = state.recurringTemplates.find(tmpl => tmpl.id === existingTx.recurring_template_id);
+          }
+        }
+
+        const templateId = existingTemplate ? existingTemplate.id : generateUUID();
         const template = {
-          id: generateUUID(),
+          ...(existingTemplate || {}),
+          id: templateId,
           type,
           amount: amountVal,
           currency: getTransactionCurrency(),
@@ -446,42 +478,59 @@
           months: [..._pendingRecurringSettings.months],
           preset: _pendingRecurringSettings.preset || 'monthly',
           years: [...(_pendingRecurringSettings.years || [])],
-          endType: _pendingRecurringSettings.endType || 'perpetual',
-          endDate: (() => {
-            if (_pendingRecurringSettings.endType === 'date') {
-              const hiddenInput = document.getElementById('recurring-end-date');
-              return (hiddenInput && hiddenInput.value) ? hiddenInput.value : (_pendingRecurringSettings.endDate || null);
-            }
-            return null;
-          })(),
-          startDate: document.getElementById('trans-date').value || new Date().toISOString().split('T')[0],
-          startYear: (() => {
-            const dateElVal = document.getElementById('trans-date').value;
-            return dateElVal ? new Date(dateElVal).getFullYear() : new Date().getFullYear();
-          })(),
-          startMonth: (() => {
-            const dateElVal = document.getElementById('trans-date').value;
-            return dateElVal ? (new Date(dateElVal).getMonth() + 1) : (new Date().getMonth() + 1);
-          })(),
+          endType,
+          endDate,
+          installmentsCount,
+          autoNumber,
+          startDate: startDateStr,
+          startYear: startY,
+          startMonth: startM,
           user_id: state.currentUser ? state.currentUser.id : null,
           is_shared: state.partnerProfile !== null,
           family_id: state.userProfile ? state.userProfile.family_id : null
         };
 
-        state.recurringTemplates.push(template);
+        if (existingTemplate) {
+          const idx = state.recurringTemplates.findIndex(t => t.id === templateId);
+          if (idx !== -1) state.recurringTemplates[idx] = template;
+        } else {
+          state.recurringTemplates.push(template);
+        }
         localStorage.setItem('recurring_templates', JSON.stringify(state.recurringTemplates));
         if (typeof enqueueSyncMutation === 'function') {
           enqueueSyncMutation('save_template', template);
         }
 
+        if (existingTx) {
+          existingTx.recurring_template_id = template.id;
+          existingTx.type = type;
+          existingTx.amount = amountVal;
+          existingTx.currency = template.currency;
+          existingTx.category = categoryVal;
+          existingTx.subcategory = template.subcategory;
+          existingTx.account_from = template.account_from;
+          existingTx.account_to = template.account_to;
+          existingTx.date = startDateStr;
+          if (installmentsCount && autoNumber) {
+            const fmtInstNote = (typeof formatInstallmentNote === 'function')
+              ? formatInstallmentNote
+              : (typeof window !== 'undefined' && typeof window.formatInstallmentNote === 'function' ? window.formatInstallmentNote : (n, i, total) => (n ? `${n} (${i}/${total})` : `Δόση ${i}/${total}`));
+            existingTx.note = fmtInstNote(noteVal, 1, installmentsCount);
+          } else {
+            existingTx.note = noteVal;
+          }
+          if (typeof computeCurrencyFields === 'function') computeCurrencyFields(existingTx);
+          saveTransactionOffline(existingTx);
+        }
+
         if (state.supabaseClient && state.currentUser) {
           state.supabaseClient
             .from('recurring_templates')
-            .insert([mapTemplateToDb(template)])
+            .upsert([mapTemplateToDb(template)])
             .select()
             .then(({ data, error }) => {
               if (error) {
-                console.error('Failed to sync new recurring template to cloud:', error);
+                console.error('Failed to sync recurring template to cloud:', error);
               } else {
                 if (typeof dequeueSyncMutation === 'function') {
                   dequeueSyncMutation('save_template', template.id);
@@ -502,19 +551,31 @@
                     if (dbTemplate && !dbTemplate.preset) {
                       dbTemplate.preset = template.preset || 'monthly';
                     }
+                    if (dbTemplate && template.installmentsCount && !dbTemplate.installmentsCount) {
+                      dbTemplate.installmentsCount = template.installmentsCount;
+                    }
+                    if (dbTemplate && template.autoNumber !== undefined && dbTemplate.autoNumber === undefined) {
+                      dbTemplate.autoNumber = template.autoNumber;
+                    }
                     state.recurringTemplates[idx] = dbTemplate || template;
                     localStorage.setItem('recurring_templates', JSON.stringify(state.recurringTemplates));
-                    processRecurringTemplates();
-                    updateUI();
                   }
                 }
               }
             }).catch(e => {
-              console.warn('Recurring template insert network error:', e);
+              console.warn('Recurring template upsert network error:', e);
             });
         }
 
-        processRecurringTemplates();
+        // Upfront generation for templates (crucial for installments and finite recurrences,
+        // so that all occurrences immediately populate state.transactions, calendar, and search)
+        if (typeof regenerateRecurringTemplateTransactions === 'function') {
+          regenerateRecurringTemplateTransactions(template);
+        } else if (typeof window !== 'undefined' && typeof window.regenerateRecurringTemplateTransactions === 'function') {
+          window.regenerateRecurringTemplateTransactions(template);
+        } else {
+          processRecurringTemplates();
+        }
         updateUI();
 
         const pendingRecFiles = (typeof _pendingReceiptFiles !== 'undefined' && Array.isArray(_pendingReceiptFiles))

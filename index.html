@@ -5708,16 +5708,73 @@
             <span data-i18n="label_expiration"
               style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Λήξη
               Επανάληψης</span>
-            <div style="display: flex; gap: 8px;">
+            <div style="display: flex; gap: 6px;">
               <button type="button" id="recurring-end-type-perpetual" class="recurring-grid-btn active"
-                style="flex: 1; padding: 12px; border-radius: 12px; font-size: 13.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
+                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
                 onclick="selectRecurringEndType('perpetual')" data-i18n="end_perpetual"><i
                   class="fa-solid fa-infinity"></i> Για πάντα</button>
+              <button type="button" id="recurring-end-type-installments" class="recurring-grid-btn"
+                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
+                onclick="selectRecurringEndType('installments')" data-i18n="end_installments"><i
+                  class="fa-solid fa-credit-card"></i> Σε Δόσεις</button>
               <button type="button" id="recurring-end-type-date" class="recurring-grid-btn"
-                style="flex: 1; padding: 12px; border-radius: 12px; font-size: 13.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
+                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
                 onclick="selectRecurringEndType('date')" data-i18n="end_until_date"><i
                   class="fa-regular fa-calendar-days"></i> Μέχρι ημερομηνία</button>
             </div>
+
+            <!-- Installments Option Container -->
+            <div id="recurring-installments-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 4px;">
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <span data-i18n="label_installments_count"
+                  style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Αριθμός Δόσεων</span>
+                <div id="recurring-installments-pills-row" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="recurring-preset-chip" data-installments="3" onclick="selectInstallmentPreset(3)">3</button>
+                  <button type="button" class="recurring-preset-chip" data-installments="6" onclick="selectInstallmentPreset(6)">6</button>
+                  <button type="button" class="recurring-preset-chip" data-installments="12" onclick="selectInstallmentPreset(12)">12</button>
+                  <button type="button" class="recurring-preset-chip active" data-installments="18" onclick="selectInstallmentPreset(18)">18</button>
+                  <button type="button" class="recurring-preset-chip" data-installments="24" onclick="selectInstallmentPreset(24)">24</button>
+                  <button type="button" class="recurring-preset-chip" data-installments="36" onclick="selectInstallmentPreset(36)">36</button>
+                  <button type="button" class="recurring-preset-chip" data-installments="48" onclick="selectInstallmentPreset(48)">48</button>
+                </div>
+              </div>
+
+              <!-- Stepper & Custom Number Input -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border-light, rgba(255,255,255,0.08));">
+                <span style="font-size: 13px; font-weight: 600; color: var(--text-secondary);" data-i18n="label_custom_installments">Προσαρμοσμένες δόσεις:</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <button type="button" class="icon-btn" onclick="stepInstallmentCount(-1)" style="width: 30px; height: 30px; font-size: 15px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border); background: var(--overlay-040); color: var(--text-primary); cursor: pointer;">−</button>
+                  <input type="number" id="recurring-installments-input" min="1" max="120" value="18" oninput="onInstallmentCountInput(this.value)"
+                    style="width: 52px; text-align: center; font-size: 15px; font-weight: 800; color: var(--text-primary); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 4px; font-family: 'Outfit', sans-serif;">
+                  <button type="button" class="icon-btn" onclick="stepInstallmentCount(1)" style="width: 30px; height: 30px; font-size: 15px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border); background: var(--overlay-040); color: var(--text-primary); cursor: pointer;">+</button>
+                </div>
+              </div>
+
+              <!-- Smart Live Breakdown Card -->
+              <div id="recurring-installments-breakdown-card"
+                style="padding: 12px 14px; border-radius: 12px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="color: var(--text-secondary);" data-i18n="label_inst_monthly_amount">Μηνιαία δόση:</span>
+                  <strong id="recurring-inst-breakdown-monthly" style="color: var(--text-primary); font-size: 13.5px;">0,00 €</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="color: var(--text-secondary);" data-i18n="label_inst_total_amount">Συνολικό κόστος:</span>
+                  <strong id="recurring-inst-breakdown-total" style="color: #38bdf8; font-size: 14px;">0,00 €</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 6px; margin-top: 2px;">
+                  <span style="color: var(--text-secondary);" data-i18n="label_inst_schedule">Χρονοδιάγραμμα:</span>
+                  <span id="recurring-inst-breakdown-schedule" style="color: var(--text-primary); font-weight: 600;">-</span>
+                </div>
+              </div>
+
+              <!-- Auto-number Checkbox -->
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 2px;">
+                <input type="checkbox" id="recurring-installments-autonumber" checked onchange="toggleInstallmentAutoNumber(this.checked)" style="accent-color: var(--accent); width: 16px; height: 16px;">
+                <span data-i18n="label_installments_autonumber">Αυτόματη αρίθμηση τίτλου (π.χ. 1/18)</span>
+              </label>
+            </div>
+
+            <!-- Custom Calendar End Date Container -->
             <div id="recurring-custom-end-date-container" style="display: none; flex-direction: column; gap: 6px;">
               <span data-i18n="label_end_date"
                 style="font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Ημερομηνία

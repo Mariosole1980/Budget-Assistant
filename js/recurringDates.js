@@ -104,6 +104,7 @@
     const today     = new Date();
     const maxFuture = new Date(today.getFullYear(), today.getMonth() + 12, 1);
 
+    const isPerpetual = !endLimit;
     const deletedDates = getDeletedDatesFromTemplate(template);
     const dates = [];
     let year  = startYear;
@@ -112,7 +113,7 @@
     let maxIterations = 240; // Hard cap at 20 years to guarantee termination
     while (maxIterations-- > 0) {
       const yearMonth = new Date(year, month, 1);
-      if (yearMonth > maxFuture) break;
+      if (isPerpetual && yearMonth > maxFuture) break;
       if (endLimit && yearMonth > endLimit) break;
 
       const monthNum  = month + 1;

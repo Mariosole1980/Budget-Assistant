@@ -129,4 +129,33 @@ describe('RecurringTemplateModalService Module Tests', () => {
     assert.ok(typeof createdCount === 'number');
     assert.ok(createdCount >= 0);
   });
+
+  test('regenerateRecurringTemplateTransactions creates all 18 installments with auto-numbering', () => {
+    global.window.saveTransactionOffline = (tx) => {
+      global.window.state.transactions.push(tx);
+    };
+    const template = {
+      id: 'ps5-template-18',
+      type: 'expense',
+      amount: 39.10,
+      note: 'PlayStation 5',
+      preset: 'monthly',
+      startDate: '2026-11-16',
+      endDate: '2028-04-16',
+      endType: 'installments',
+      installmentsCount: 18,
+      autoNumber: true,
+      category: '🎮 Gaming'
+    };
+    global.window.state.recurringTemplates.push(template);
+    RecurringTemplateModalService.regenerateRecurringTemplateTransactions(template);
+
+    const generated = global.window.state.transactions.filter(t => t.recurring_template_id === 'ps5-template-18');
+    assert.strictEqual(generated.length, 18);
+    const sorted = generated.sort((a, b) => a.date.localeCompare(b.date));
+    assert.strictEqual(sorted[0].date, '2026-11-16');
+    assert.strictEqual(sorted[0].note, 'PlayStation 5 (1/18)');
+    assert.strictEqual(sorted[17].date, '2028-04-16');
+    assert.strictEqual(sorted[17].note, 'PlayStation 5 (18/18)');
+  });
 });

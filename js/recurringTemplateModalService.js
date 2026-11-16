@@ -766,6 +766,20 @@
     openRecurringDetailsModal(template.id);
   }
 
+  function formatInstallmentNote(baseNote, index, total) {
+    if (!total || total <= 1) return baseNote || '';
+    const note = String(baseNote || '').trim();
+    const parenRegex = /\s*\(\d+\s*\/\s*\d+\)$/;
+    if (parenRegex.test(note)) {
+      return note.replace(parenRegex, ` (${index}/${total})`);
+    }
+    const fracRegex = /\b\d+\s*\/\s*\d+\b/;
+    if (fracRegex.test(note)) {
+      return note.replace(fracRegex, `${index}/${total}`);
+    }
+    return note ? `${note} (${index}/${total})` : `Δόση ${index}/${total}`;
+  }
+
   // Regenerate all recurring transactions for a single template across all months
   // from its start date up to end date (or forever), skipping deleted dates.
   function regenerateRecurringTemplateTransactions(template) {
@@ -779,8 +793,9 @@
 
     const endDateStr = template.endDate || null;
     const endLimit = endDateStr ? new Date(endDateStr) : null;
+    const isPerpetual = !endLimit;
 
-    // Cap future generation to 12 months from today to avoid runaway creation
+    // Cap future generation for perpetual templates to 12 months from today to avoid runaway creation
     const today = new Date();
     const maxFuture = new Date(today.getFullYear(), today.getMonth() + 12, 1);
 
@@ -799,7 +814,7 @@
 
     while (true) {
       const yearMonth = new Date(year, month, 1);
-      if (yearMonth > maxFuture) break;
+      if (isPerpetual && yearMonth > maxFuture) break;
       if (endLimit && yearMonth > endLimit) break;
 
       const monthNum = month + 1;
@@ -843,6 +858,18 @@
         if (endLimit && dateString > endDateStr) return;
         if (deletedDates.includes(dateString)) return;
 
+        let occurrenceNote = template.note;
+        if (template.installmentsCount && template.autoNumber !== false) {
+          const sParts = String(template.startDate || '').split('T')[0].split(' ')[0].split('-');
+          const dParts = dateString.split('-');
+          const sY = parseInt(sParts[0], 10), sM = parseInt(sParts[1], 10);
+          const dY = parseInt(dParts[0], 10), dM = parseInt(dParts[1], 10);
+          const idx = (dY - sY) * 12 + (dM - sM) + 1;
+          if (idx <= template.installmentsCount) {
+            occurrenceNote = formatInstallmentNote(template.note, idx, template.installmentsCount);
+          }
+        }
+
         const expectedDeterministicId = genUUID(template.id, dateString);
         const matchingExisting = (appState.transactions || []).find(t => {
           const tDate = String(t.date || '').split('T')[0].split(' ')[0];
@@ -861,8 +888,20 @@
           return false;
         });
         if (matchingExisting) {
+          let updated = false;
           if (!matchingExisting.recurring_template_id) {
             matchingExisting.recurring_template_id = template.id;
+            updated = true;
+          }
+          if (occurrenceNote && occurrenceNote !== matchingExisting.note) {
+            matchingExisting.note = occurrenceNote;
+            updated = true;
+          }
+          if (updated) {
+            if (typeof saveTransactionOffline === 'function') saveTransactionOffline(matchingExisting);
+            else if (typeof window !== 'undefined' && typeof window.saveTransactionOffline === 'function') {
+              window.saveTransactionOffline(matchingExisting);
+            }
           }
           return;
         }
@@ -878,7 +917,7 @@
           subcategory: template.subcategory || '',
           account_from: template.account_from,
           account_to: template.type === 'transfer' ? template.account_to : null,
-          note: template.note,
+          note: occurrenceNote,
           description: template.description || '',
           user_id: template.user_id || (appState.currentUser ? appState.currentUser.id : null),
           is_shared: template.is_shared !== undefined ? template.is_shared : (appState.partnerProfile !== null),
@@ -936,7 +975,8 @@
         month = 0;
         year++;
       }
-      if (year > maxFuture.getFullYear() + 1) break;
+      if (isPerpetual && year > maxFuture.getFullYear() + 1) break;
+      if (endLimit && year > endLimit.getFullYear() + 1) break;
     }
 
     if (typeof cleanCrossLanguageRecurringDuplicates === 'function') cleanCrossLanguageRecurringDuplicates();
@@ -982,6 +1022,7 @@
     window.updateRecurringEditSummary = updateRecurringEditSummary;
     window.saveRecurringTemplateEdit = saveRecurringTemplateEdit;
     window.regenerateRecurringTemplateTransactions = regenerateRecurringTemplateTransactions;
+    window.formatInstallmentNote = formatInstallmentNote;
   }
 
   return {
@@ -1000,6 +1041,7 @@
     updateRecurringEditSummary,
     saveRecurringTemplateEdit,
     regenerateRecurringTemplateTransactions,
+    formatInstallmentNote,
     getActiveDetailsTemplateId: () => activeRecurringDetailsTemplateId,
     setActiveDetailsTemplateId: (id) => { activeRecurringDetailsTemplateId = id; },
     getActiveEditTemplateId: () => activeRecurringEditTemplateId,

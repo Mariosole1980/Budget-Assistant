@@ -133,4 +133,24 @@ describe('RecurringModalService Module Tests', () => {
     assert.strictEqual(testTemplate.preset, 'weekly');
     assert.ok(testTemplate.updated_at);
   });
+
+  test('computeInstallmentEndDate computes exact end date for 18 installments', () => {
+    const end = RecurringModalService.computeInstallmentEndDate('2026-11-16', 18);
+    assert.strictEqual(end, '2028-04-16');
+  });
+
+  test('selectRecurringEndType with installments sets endType and calculates endDate', () => {
+    const pending = RecurringModalService.getPendingSettings();
+    RecurringModalService.selectRecurringEndType('installments');
+    assert.strictEqual(pending.endType, 'installments');
+    assert.strictEqual(pending.preset, 'monthly');
+    assert.ok(pending.installmentsCount >= 1);
+    assert.match(pending.endDate, /^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  test('selectInstallmentPreset sets installment count and updates pending', () => {
+    const pending = RecurringModalService.getPendingSettings();
+    RecurringModalService.selectInstallmentPreset(18);
+    assert.strictEqual(pending.installmentsCount, 18);
+  });
 });

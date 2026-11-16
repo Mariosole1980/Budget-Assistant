@@ -1131,14 +1131,25 @@ function processRecurringTemplates() {
   const realYear = today.getFullYear();
   const realMonth = today.getMonth(); // 0-indexed
 
-  // Limit processing to 12 months in the future from today's real month
+  // Limit processing of perpetual templates to 12 months in the future from today's real month.
+  // For finite templates (such as multi-year bank installments), allow processing up to the
+  // furthest template endDate so future months render accurately.
   const maxFutureDate = new Date(realYear, realMonth + 12, 1);
-  const maxFutureYear = maxFutureDate.getFullYear();
-  const maxFutureMonth = maxFutureDate.getMonth();
+  let maxAllowedDate = maxFutureDate;
+  (state.recurringTemplates || []).forEach(t => {
+    if (t.endDate) {
+      const d = new Date(t.endDate);
+      if (!isNaN(d.getTime()) && d > maxAllowedDate) {
+        maxAllowedDate = d;
+      }
+    }
+  });
+  const maxAllowedYear = maxAllowedDate.getFullYear();
+  const maxAllowedMonth = maxAllowedDate.getMonth();
 
-  // If the user is browsing beyond 12 months in the future, do not process
-  if (currentYear > maxFutureYear) return;
-  if (currentYear === maxFutureYear && state.selectedMonth > maxFutureMonth) return;
+  // If the user is browsing beyond the furthest allowed date, do not process
+  if (currentYear > maxAllowedYear) return;
+  if (currentYear === maxAllowedYear && state.selectedMonth > maxAllowedMonth) return;
 
   // For past years: process all months normally (0–11).
   // For current and safe future years: process up to the selected/viewed month.
@@ -1214,6 +1225,10 @@ function processRecurringTemplates() {
     if (template.endDate) {
       return dates.filter(dStr => dStr <= template.endDate);
     }
+
+    // Perpetual templates are capped at maxFutureDate (12 months from current date)
+    const monthFirstDate = new Date(year, monthIdx, 1);
+    if (monthFirstDate > maxFutureDate) return [];
 
     return dates;
   }
@@ -1341,7 +1356,29 @@ function processRecurringTemplates() {
             subcategory: template.subcategory || '',
             account_from: template.account_from,
             account_to: template.type === 'transfer' ? template.account_to : null,
-            note: template.note,
+            note: (() => {
+              if (template.installmentsCount && template.autoNumber !== false) {
+                const sParts = String(template.startDate || '').split('T')[0].split(' ')[0].split('-');
+                const dParts = dateString.split('-');
+                const sY = parseInt(sParts[0], 10), sM = parseInt(sParts[1], 10);
+                const dY = parseInt(dParts[0], 10), dM = parseInt(dParts[1], 10);
+                const idx = (dY - sY) * 12 + (dM - sM) + 1;
+                if (idx <= template.installmentsCount) {
+                  if (typeof formatInstallmentNote === 'function') {
+                    return formatInstallmentNote(template.note, idx, template.installmentsCount);
+                  }
+                  if (typeof window !== 'undefined' && typeof window.formatInstallmentNote === 'function') {
+                    return window.formatInstallmentNote(template.note, idx, template.installmentsCount);
+                  }
+                  const fracRegex = /\b\d+\s*\/\s*\d+\b/;
+                  if (fracRegex.test(template.note || '')) {
+                    return (template.note || '').replace(fracRegex, `${idx}/${template.installmentsCount}`);
+                  }
+                  return template.note ? `${template.note} (${idx}/${template.installmentsCount})` : `Δόση ${idx}/${template.installmentsCount}`;
+                }
+              }
+              return template.note;
+            })(),
             description: template.description || '',
             user_id: template.user_id || (state.currentUser ? state.currentUser.id : null),
             is_shared: template.is_shared !== undefined ? template.is_shared : (state.partnerProfile !== null),

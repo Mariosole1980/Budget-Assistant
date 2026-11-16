@@ -94,6 +94,20 @@ test('_computeRecurringSeriesDates: monthly preset generates correct dates', () 
   assert.ok(!dates.includes('2025-05-15'));
 });
 
+test('_computeRecurringSeriesDates: 18 installments across 18 months generates all 18 occurrences', () => {
+  const t = {
+    preset: 'monthly',
+    startDate: '2026-11-16',
+    endDate: '2028-04-16',
+    endType: 'installments',
+    description: '',
+  };
+  const dates = _computeRecurringSeriesDates(t);
+  assert.strictEqual(dates.length, 18);
+  assert.strictEqual(dates[0], '2026-11-16');
+  assert.strictEqual(dates[17], '2028-04-16');
+});
+
 test('_computeRecurringSeriesDates: yearly preset generates only matching month', () => {
   const t = {
     preset: 'yearly',

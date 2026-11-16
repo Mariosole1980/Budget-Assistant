@@ -135,7 +135,9 @@
 
     // Set Expiration UI state
     const btnPerpetual = document.getElementById('recurring-end-type-perpetual');
+    const btnInstallments = document.getElementById('recurring-end-type-installments');
     const btnDate = document.getElementById('recurring-end-type-date');
+    const installmentsContainer = document.getElementById('recurring-installments-container');
     const dateContainer = document.getElementById('recurring-custom-end-date-container');
     const hiddenInput = document.getElementById('recurring-end-date');
     const dateLabel = document.getElementById('recurring-end-date-label');
@@ -143,13 +145,38 @@
 
     if (!pending.endType || pending.endType === 'perpetual') {
       if (btnPerpetual) btnPerpetual.classList.add('active');
+      if (btnInstallments) btnInstallments.classList.remove('active');
       if (btnDate) btnDate.classList.remove('active');
+      if (installmentsContainer) installmentsContainer.style.display = 'none';
       if (dateContainer) dateContainer.style.display = 'none';
       if (hiddenInput) hiddenInput.value = '';
       if (dateLabel) dateLabel.textContent = (translations[appState.lang] && translations[appState.lang]['select_date']) || 'Επιλογή ημερομηνίας...';
+    } else if (pending.endType === 'installments') {
+      if (btnPerpetual) btnPerpetual.classList.remove('active');
+      if (btnInstallments) btnInstallments.classList.add('active');
+      if (btnDate) btnDate.classList.remove('active');
+      if (installmentsContainer) installmentsContainer.style.display = 'flex';
+      if (dateContainer) dateContainer.style.display = 'none';
+
+      const count = pending.installmentsCount || 18;
+      const input = document.getElementById('recurring-installments-input');
+      if (input) input.value = count;
+
+      const pills = document.querySelectorAll('#recurring-installments-pills-row .recurring-preset-chip');
+      pills.forEach(p => {
+        const val = parseInt(p.getAttribute('data-installments'), 10);
+        p.classList.toggle('active', val === count);
+      });
+
+      const autoNumCb = document.getElementById('recurring-installments-autonumber');
+      if (autoNumCb) autoNumCb.checked = pending.autoNumber !== false;
+
+      updateRecurringInstallmentsBreakdown();
     } else {
       if (btnPerpetual) btnPerpetual.classList.remove('active');
+      if (btnInstallments) btnInstallments.classList.remove('active');
       if (btnDate) btnDate.classList.add('active');
+      if (installmentsContainer) installmentsContainer.style.display = 'none';
       if (dateContainer) dateContainer.style.display = 'flex';
 
       if (pending.endDate) {
@@ -284,25 +311,173 @@
     updateRecurringSummary();
   }
 
+  function computeInstallmentEndDate(startDateStr, installmentsCount) {
+    const parts = String(startDateStr || '').split('T')[0].split(' ')[0].split('-');
+    let y = parseInt(parts[0], 10);
+    let m = parseInt(parts[1], 10) - 1;
+    let d = parseInt(parts[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) {
+      const now = new Date();
+      y = now.getFullYear();
+      m = now.getMonth();
+      d = now.getDate();
+    }
+    const count = Math.max(1, parseInt(installmentsCount, 10) || 1);
+    const targetDate = new Date(y, m + (count - 1), 1);
+    const targetYear = targetDate.getFullYear();
+    const targetMonth = targetDate.getMonth();
+    const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const finalDay = Math.min(d, lastDayOfTargetMonth);
+
+    const yyyy = targetYear;
+    const mm = String(targetMonth + 1).padStart(2, '0');
+    const dd = String(finalDay).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function selectInstallmentPreset(n) {
+    const pending = getPendingSettings();
+    pending.installmentsCount = n;
+    if (typeof document !== 'undefined') {
+      const input = document.getElementById('recurring-installments-input');
+      if (input) input.value = n;
+
+      const pills = document.querySelectorAll('#recurring-installments-pills-row .recurring-preset-chip');
+      pills.forEach(p => {
+        const val = parseInt(p.getAttribute('data-installments'), 10);
+        p.classList.toggle('active', val === n);
+      });
+
+      const transDate = document.getElementById('trans-date')?.value || new Date().toISOString().split('T')[0];
+      pending.endDate = computeInstallmentEndDate(transDate, n);
+      updateRecurringInstallmentsBreakdown();
+      updateRecurringSummary();
+    }
+  }
+
+  function onInstallmentCountInput(val) {
+    const pending = getPendingSettings();
+    let n = parseInt(val, 10);
+    if (isNaN(n) || n < 1) n = 1;
+    if (n > 120) n = 120;
+    pending.installmentsCount = n;
+
+    if (typeof document !== 'undefined') {
+      const pills = document.querySelectorAll('#recurring-installments-pills-row .recurring-preset-chip');
+      pills.forEach(p => {
+        const pVal = parseInt(p.getAttribute('data-installments'), 10);
+        p.classList.toggle('active', pVal === n);
+      });
+
+      const transDate = document.getElementById('trans-date')?.value || new Date().toISOString().split('T')[0];
+      pending.endDate = computeInstallmentEndDate(transDate, n);
+      updateRecurringInstallmentsBreakdown();
+      updateRecurringSummary();
+    }
+  }
+
+  function stepInstallmentCount(delta) {
+    if (typeof document === 'undefined') return;
+    const input = document.getElementById('recurring-installments-input');
+    if (!input) return;
+    let current = parseInt(input.value, 10) || 18;
+    current = Math.max(1, Math.min(120, current + delta));
+    input.value = current;
+    onInstallmentCountInput(current);
+  }
+
+  function toggleInstallmentAutoNumber(checked) {
+    const pending = getPendingSettings();
+    pending.autoNumber = checked;
+    updateRecurringSummary();
+  }
+
+  function updateRecurringInstallmentsBreakdown() {
+    if (typeof document === 'undefined') return;
+    const pending = getPendingSettings();
+    const count = pending.installmentsCount || parseInt(document.getElementById('recurring-installments-input')?.value, 10) || 18;
+    const amountVal = parseFloat(String(document.getElementById('trans-amount')?.value || '0').replace(',', '.')) || 0;
+    const transDateVal = document.getElementById('trans-date')?.value || new Date().toISOString().split('T')[0];
+
+    const endDate = computeInstallmentEndDate(transDateVal, count);
+    pending.endDate = endDate;
+
+    const appState = getState();
+    const lang = appState.lang || 'el';
+
+    const getSymbol = (typeof CurrencyService !== 'undefined' && CurrencyService.getSymbol)
+      ? CurrencyService.getSymbol
+      : () => '€';
+    const curr = (typeof getTransactionCurrency === 'function' ? getTransactionCurrency() : 'EUR');
+    const sym = getSymbol(curr);
+
+    const fmtMoney = (amt) => {
+      return (amt || 0).toLocaleString(lang === 'el' ? 'el-GR' : 'en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' ' + sym;
+    };
+
+    const monthlyEl = document.getElementById('recurring-inst-breakdown-monthly');
+    const totalEl = document.getElementById('recurring-inst-breakdown-total');
+    const schedEl = document.getElementById('recurring-inst-breakdown-schedule');
+
+    if (monthlyEl) monthlyEl.textContent = fmtMoney(amountVal);
+    if (totalEl) totalEl.textContent = fmtMoney(amountVal * count);
+
+    const fmtDate = (dStr) => {
+      if (!dStr) return '';
+      const parts = dStr.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dStr;
+    };
+
+    if (schedEl) {
+      schedEl.textContent = `${fmtDate(transDateVal)} (1/${count}) ➔ ${fmtDate(endDate)} (${count}/${count})`;
+    }
+  }
+
   function selectRecurringEndType(type) {
     const pending = getPendingSettings();
     if (typeof document === 'undefined') return;
     const btnPerpetual = document.getElementById('recurring-end-type-perpetual');
+    const btnInstallments = document.getElementById('recurring-end-type-installments');
     const btnDate = document.getElementById('recurring-end-type-date');
+    const installmentsContainer = document.getElementById('recurring-installments-container');
     const dateContainer = document.getElementById('recurring-custom-end-date-container');
 
+    if (btnPerpetual && btnPerpetual.classList) btnPerpetual.classList.toggle('active', type === 'perpetual');
+    if (btnInstallments && btnInstallments.classList) btnInstallments.classList.toggle('active', type === 'installments');
+    if (btnDate && btnDate.classList) btnDate.classList.toggle('active', type === 'date');
+
     if (type === 'perpetual') {
-      if (btnPerpetual) btnPerpetual.classList.add('active');
-      if (btnDate) btnDate.classList.remove('active');
+      if (installmentsContainer) installmentsContainer.style.display = 'none';
       if (dateContainer) dateContainer.style.display = 'none';
       pending.endType = 'perpetual';
       pending.endDate = null;
       pending.endYear = null;
+      pending.installmentsCount = null;
+    } else if (type === 'installments') {
+      if (installmentsContainer) installmentsContainer.style.display = 'flex';
+      if (dateContainer) dateContainer.style.display = 'none';
+      pending.endType = 'installments';
+      pending.preset = 'monthly';
+      const presetInput = document.getElementById('recurring-simple-preset');
+      if (presetInput) presetInput.value = 'monthly';
+      selectRecurringFrequencyOption('monthly');
+
+      const countInput = document.getElementById('recurring-installments-input');
+      const count = (countInput && parseInt(countInput.value, 10)) || pending.installmentsCount || 18;
+      pending.installmentsCount = count;
+      if (countInput) countInput.value = count;
+
+      const transDate = document.getElementById('trans-date')?.value || new Date().toISOString().split('T')[0];
+      pending.endDate = computeInstallmentEndDate(transDate, count);
+      updateRecurringInstallmentsBreakdown();
     } else {
-      if (btnPerpetual) btnPerpetual.classList.remove('active');
-      if (btnDate) btnDate.classList.add('active');
+      if (installmentsContainer) installmentsContainer.style.display = 'none';
       if (dateContainer) dateContainer.style.display = 'flex';
       pending.endType = 'date';
+      pending.installmentsCount = null;
 
       // Default to end of current year if no end date selected
       if (!pending.endDate) {
@@ -337,6 +512,15 @@
     const preset = pending.preset || 'monthly';
     const endType = pending.endType || 'perpetual';
     const endDate = pending.endDate;
+
+    if (endType === 'installments') {
+      const count = pending.installmentsCount || 18;
+      const fmtEnd = endDate ? endDate.split('-').reverse().join('/') : '';
+      summaryText.textContent = lang === 'el'
+        ? `Θα δημιουργηθούν: ${count} μηνιαίες δόσεις (1/${count} έως ${count}/${count}) μέχρι ${fmtEnd}`
+        : `Will be created: ${count} monthly installments (1/${count} to ${count}/${count}) until ${fmtEnd}`;
+      return;
+    }
 
     let freqPart = '';
     if (lang === 'el') {
@@ -411,6 +595,8 @@
     pending.endType = 'perpetual';
     pending.endDate = null;
     pending.endYear = null;
+    pending.installmentsCount = null;
+    pending.autoNumber = true;
     delete pending.templateId;
 
     if (typeof document !== 'undefined') {
@@ -442,9 +628,22 @@
     const lang = appState.lang || 'el';
 
     if (typeof document !== 'undefined') {
-      const hiddenInput = document.getElementById('recurring-end-date');
-      if (pending.endType === 'date' && hiddenInput && hiddenInput.value) {
-        pending.endDate = hiddenInput.value;
+      if (pending.endType === 'installments') {
+        const countInput = document.getElementById('recurring-installments-input');
+        const count = (countInput && parseInt(countInput.value, 10)) || pending.installmentsCount || 18;
+        pending.installmentsCount = count;
+        const autoNumCb = document.getElementById('recurring-installments-autonumber');
+        pending.autoNumber = autoNumCb ? autoNumCb.checked : true;
+        pending.preset = 'monthly';
+        const transDate = document.getElementById('trans-date')?.value || new Date().toISOString().split('T')[0];
+        pending.endDate = computeInstallmentEndDate(transDate, count);
+      } else if (pending.endType === 'date') {
+        const hiddenInput = document.getElementById('recurring-end-date');
+        if (hiddenInput && hiddenInput.value) {
+          pending.endDate = hiddenInput.value;
+        }
+      } else {
+        pending.endDate = null;
       }
     }
 
@@ -453,7 +652,9 @@
       if (template) {
         template.preset = pending.preset || 'monthly';
         template.endType = pending.endType || 'perpetual';
-        template.endDate = (pending.endType === 'date') ? (pending.endDate || null) : null;
+        template.endDate = (pending.endType === 'date' || pending.endType === 'installments') ? (pending.endDate || null) : null;
+        template.installmentsCount = pending.installmentsCount || null;
+        template.autoNumber = pending.autoNumber !== false;
         template.endYear = pending.endYear || null;
         template.months = Array.isArray(pending.months) ? [...pending.months] : [];
         template.days = Array.isArray(pending.days) ? [...pending.days] : [];
@@ -486,7 +687,11 @@
               }
             }).catch(() => { });
         }
-        if (typeof processRecurringTemplates === 'function') {
+        if (typeof regenerateRecurringTemplateTransactions === 'function') {
+          regenerateRecurringTemplateTransactions(template);
+        } else if (typeof window !== 'undefined' && typeof window.regenerateRecurringTemplateTransactions === 'function') {
+          window.regenerateRecurringTemplateTransactions(template);
+        } else if (typeof processRecurringTemplates === 'function') {
           processRecurringTemplates();
         } else if (typeof window !== 'undefined' && typeof window.processRecurringTemplates === 'function') {
           window.processRecurringTemplates();
@@ -508,21 +713,29 @@
     if (typeof document !== 'undefined') {
       const btn = document.getElementById('btn-rep-inst');
       if (btn) {
-        const preset = pending.preset || 'monthly';
-
-        let presetLabel = '';
-        if (preset === 'daily') presetLabel = lang === 'el' ? 'Ημερήσια' : 'Daily';
-        else if (preset === 'weekly') presetLabel = lang === 'el' ? 'Εβδομαδιαία' : 'Weekly';
-        else if (preset === 'monthly') presetLabel = lang === 'el' ? 'Μηνιαία' : 'Monthly';
-        else if (preset === 'yearly') presetLabel = lang === 'el' ? 'Ετήσια' : 'Yearly';
-        else if (preset === 'specific_months') presetLabel = lang === 'el' ? 'Μήνες' : 'Months';
-        else presetLabel = lang === 'el' ? 'Custom' : 'Custom';
-
         btn.style.background = '#3b82f6';
         btn.style.color = '#ffffff';
         btn.style.borderColor = '#3b82f6';
-        const isExisting = !!pending.templateId;
-        btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> ${isExisting ? (lang === 'el' ? 'Επαναλαμβανόμενη' : 'Recurring') : (lang === 'el' ? 'Ενεργό' : 'Active')} (${presetLabel})`;
+        if (pending.endType === 'installments') {
+          const count = pending.installmentsCount || 18;
+          let endLabel = '';
+          if (pending.endDate) {
+            const parts = pending.endDate.split('-');
+            if (parts.length === 3) endLabel = ` (έως ${parts[1]}/${parts[0].slice(2)})`;
+          }
+          btn.innerHTML = `<i class="fa-solid fa-credit-card"></i> ${count} ${lang === 'el' ? 'Δόσεις' : 'Inst.'}${endLabel}`;
+        } else {
+          const preset = pending.preset || 'monthly';
+          let presetLabel = '';
+          if (preset === 'daily') presetLabel = lang === 'el' ? 'Ημερήσια' : 'Daily';
+          else if (preset === 'weekly') presetLabel = lang === 'el' ? 'Εβδομαδιαία' : 'Weekly';
+          else if (preset === 'monthly') presetLabel = lang === 'el' ? 'Μηνιαία' : 'Monthly';
+          else if (preset === 'yearly') presetLabel = lang === 'el' ? 'Ετήσια' : 'Yearly';
+          else if (preset === 'specific_months') presetLabel = lang === 'el' ? 'Μήνες' : 'Months';
+          else presetLabel = lang === 'el' ? 'Custom' : 'Custom';
+          const isExisting = !!pending.templateId;
+          btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> ${isExisting ? (lang === 'el' ? 'Επαναλαμβανόμενη' : 'Recurring') : (lang === 'el' ? 'Ενεργό' : 'Active')} (${presetLabel})`;
+        }
       }
       if (typeof closeModal === 'function') {
         closeModal('recurring-picker-modal');
@@ -555,6 +768,12 @@
     window.clearRecurringSettings = clearRecurringSettings;
     window.saveRecurringSettings = saveRecurringSettings;
     window.resetRepInstButton = resetRepInstButton;
+    window.computeInstallmentEndDate = computeInstallmentEndDate;
+    window.selectInstallmentPreset = selectInstallmentPreset;
+    window.onInstallmentCountInput = onInstallmentCountInput;
+    window.stepInstallmentCount = stepInstallmentCount;
+    window.toggleInstallmentAutoNumber = toggleInstallmentAutoNumber;
+    window.updateRecurringInstallmentsBreakdown = updateRecurringInstallmentsBreakdown;
   }
 
   return {
@@ -568,6 +787,12 @@
     clearRecurringSettings,
     saveRecurringSettings,
     resetRepInstButton,
+    computeInstallmentEndDate,
+    selectInstallmentPreset,
+    onInstallmentCountInput,
+    stepInstallmentCount,
+    toggleInstallmentAutoNumber,
+    updateRecurringInstallmentsBreakdown,
     getPendingSettings,
     setPendingSettings
   };
