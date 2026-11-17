@@ -173,7 +173,18 @@
           const dayNum = startDate ? startDate.getDate() : 1;
           presetLabel = `${dayLabel} ${dayNum}`;
         } else {
-          presetLabel = (translations[lang] && translations[lang]['stats_period_' + presetLabel]) || presetLabel;
+          // Only weekly/custom exist as stats_period_* keys; give every preset a readable name
+          // instead of showing raw values like "specific_months".
+          const isEl = lang !== 'en';
+          const PRESET_NAMES = {
+            daily: isEl ? 'Ημερήσια' : 'Daily',
+            weekly: isEl ? 'Εβδομαδιαία' : 'Weekly',
+            yearly: isEl ? 'Ετήσια' : 'Yearly',
+            specific_months: isEl ? 'Συγκεκριμένοι μήνες' : 'Specific months',
+            custom: isEl ? 'Προσαρμοσμένη' : 'Custom'
+          };
+          presetLabel = (translations[lang] && translations[lang]['stats_period_' + presetLabel])
+            || PRESET_NAMES[presetLabel] || presetLabel;
         }
 
         let endDateLabel = '';

@@ -403,15 +403,18 @@
         }
       }
 
-      const isRecurringActive = _pendingRecurringSettings.isActive === true;
+      // Single source of truth for the Rep/Inst picker state: the recurring modal edits
+      // window._pendingRecurringSettings, so read that object (falls back to the app.js binding).
+      const pendingRec = (typeof window !== 'undefined' && window._pendingRecurringSettings) || _pendingRecurringSettings;
+      const isRecurringActive = pendingRec.isActive === true;
 
       // Recurring "μέχρι ημερομηνία" guard: when the chosen end date is EARLIER than the transaction
       // date, the generator would silently produce ZERO occurrences (the template is saved but no
       // transaction ever appears — the "recurring save did nothing" bug). Detect this up-front and
       // tell the user instead of failing silently.
-      if (isRecurringActive && _pendingRecurringSettings.endType === 'date' && _pendingRecurringSettings.endDate) {
+      if (isRecurringActive && pendingRec.endType === 'date' && pendingRec.endDate) {
         const startStr = String(document.getElementById('trans-date').value || '').split('T')[0].split(' ')[0];
-        const endStr = String(_pendingRecurringSettings.endDate).split('T')[0].split(' ')[0];
+        const endStr = String(pendingRec.endDate).split('T')[0].split(' ')[0];
         if (startStr && endStr && endStr < startStr) {
           const fmt = (s) => s.split('-').reverse().join('/');
           const msg = lang === 'el'
@@ -428,20 +431,20 @@
         const startY = !isNaN(sDate.getTime()) ? sDate.getFullYear() : new Date().getFullYear();
         const startM = !isNaN(sDate.getTime()) ? (sDate.getMonth() + 1) : (new Date().getMonth() + 1);
 
-        const endType = _pendingRecurringSettings.endType || 'perpetual';
+        const endType = pendingRec.endType || 'perpetual';
         let endDate = null;
         let installmentsCount = null;
-        let autoNumber = _pendingRecurringSettings.autoNumber !== false;
+        let autoNumber = pendingRec.autoNumber !== false;
 
         if (endType === 'installments') {
-          installmentsCount = parseInt(_pendingRecurringSettings.installmentsCount, 10) || 12;
+          installmentsCount = parseInt(pendingRec.installmentsCount, 10) || 12;
           const computeFn = (typeof computeInstallmentEndDate === 'function')
             ? computeInstallmentEndDate
             : (typeof window !== 'undefined' && typeof window.computeInstallmentEndDate === 'function' ? window.computeInstallmentEndDate : null);
-          endDate = _pendingRecurringSettings.endDate || (computeFn ? computeFn(startDateStr, installmentsCount) : null);
+          endDate = pendingRec.endDate || (computeFn ? computeFn(startDateStr, installmentsCount) : null);
         } else if (endType === 'date') {
           const hiddenInput = document.getElementById('recurring-end-date');
-          endDate = (hiddenInput && hiddenInput.value) ? hiddenInput.value : (_pendingRecurringSettings.endDate || null);
+          endDate = (hiddenInput && hiddenInput.value) ? hiddenInput.value : (pendingRec.endDate || null);
         }
 
         let existingTemplate = null;
@@ -474,10 +477,10 @@
           account_to: type === 'transfer' ? document.getElementById('trans-account-to').value : null,
           note: noteVal,
           description: document.getElementById('trans-description').value.trim(),
-          days: [..._pendingRecurringSettings.days],
-          months: [..._pendingRecurringSettings.months],
-          preset: _pendingRecurringSettings.preset || 'monthly',
-          years: [...(_pendingRecurringSettings.years || [])],
+          days: [...pendingRec.days],
+          months: [...pendingRec.months],
+          preset: pendingRec.preset || 'monthly',
+          years: [...(pendingRec.years || [])],
           endType,
           endDate,
           installmentsCount,

@@ -210,16 +210,28 @@ function openEditTransactionModal(t, { instant = false } = {}) {
   if (repInstBtn) {
     repInstBtn.style.display = 'flex';
     if (recTemplate) {
-      _pendingRecurringSettings = {
+      // Fill the SHARED pending object in place (the Rep modal and the submit handler read
+      // window._pendingRecurringSettings). Assigning a new object only to the app.js binding
+      // left two diverging copies, so a later NEW transaction could be saved with this
+      // template's stale preset/end date (e.g. "specific_months" instead of 18 monthly installments).
+      const sharedPending = (typeof window !== 'undefined' && window._pendingRecurringSettings)
+        || (typeof _pendingRecurringSettings !== 'undefined' ? _pendingRecurringSettings : {});
+      Object.keys(sharedPending).forEach(k => { delete sharedPending[k]; });
+      Object.assign(sharedPending, {
         isActive: true,
         templateId: recTemplate.id,
         preset: recTemplate.preset || 'monthly',
         endType: recTemplate.endType || 'perpetual',
         endDate: recTemplate.endDate || null,
         endYear: recTemplate.endYear || null,
+        installmentsCount: recTemplate.installmentsCount || null,
+        autoNumber: recTemplate.autoNumber !== false,
+        years: Array.isArray(recTemplate.years) ? [...recTemplate.years] : [],
         months: Array.isArray(recTemplate.months) ? [...recTemplate.months] : [],
         days: Array.isArray(recTemplate.days) ? [...recTemplate.days] : []
-      };
+      });
+      if (typeof _pendingRecurringSettings !== 'undefined') _pendingRecurringSettings = sharedPending;
+      if (typeof window !== 'undefined') window._pendingRecurringSettings = sharedPending;
       repInstBtn.style.background = '#3b82f6';
       repInstBtn.style.color = '#ffffff';
       repInstBtn.style.borderColor = '#3b82f6';

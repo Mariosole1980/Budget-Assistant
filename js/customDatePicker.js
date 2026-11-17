@@ -818,8 +818,9 @@ function setCustomDatePickerValue() {
         label.textContent = `${dd}/${mm}/${yyyy}`;
       }
       if (targetId === 'recurring-end-date') {
-        _pendingRecurringSettings.endDate = `${yyyy}-${mm}-${dd}`;
-        _pendingRecurringSettings.endType = 'date';
+        const pendingRec = (typeof window !== 'undefined' && window._pendingRecurringSettings) || _pendingRecurringSettings;
+        pendingRec.endDate = `${yyyy}-${mm}-${dd}`;
+        pendingRec.endType = 'date';
         updateRecurringSummary();
       } else if (targetId === 'recurring-edit-end') {
         updateRecurringEditSummary();

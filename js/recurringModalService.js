@@ -427,7 +427,8 @@
 
     const fmtDate = (dStr) => {
       if (!dStr) return '';
-      const parts = dStr.split('-');
+      // trans-date is a datetime ("2026-11-16T23:15") — drop the time part first.
+      const parts = String(dStr).split('T')[0].split(' ')[0].split('-');
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dStr;
     };
 
