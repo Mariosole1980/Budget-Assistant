@@ -206,7 +206,9 @@
       // Immediate press for all other interactive elements.
       currentPressedEl = target;
       target.classList.add('is-pressed');
-      triggerInstantHaptic();
+      // Bottom tab bar: visual press only, no vibration (user request).
+      var isTabBarItem = typeof target.matches === 'function' && target.matches('.nav-item');
+      if (!isTabBarItem) triggerInstantHaptic();
     }
   }
 
@@ -326,6 +328,7 @@
     findInteractiveTarget: findInteractiveTarget,
     triggerInstantHaptic: triggerInstantHaptic,
     clearPressedState: clearPressedState,
-    shouldCancelPress: shouldCancelPress
+    shouldCancelPress: shouldCancelPress,
+    handlePointerDown: handlePointerDown
   };
 });

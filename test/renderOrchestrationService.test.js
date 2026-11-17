@@ -121,4 +121,51 @@ describe('RenderOrchestrationService Module Tests', () => {
     RenderOrchestrationService.flushUI();
     assert.strictEqual(RenderOrchestrationService.isDirty(), false);
   });
+
+  describe('recurring pass on tab-switch renders', () => {
+    let recurringCalls;
+    let dedupCalls;
+    let statsRenders;
+
+    beforeEach(() => {
+      recurringCalls = 0;
+      dedupCalls = 0;
+      statsRenders = 0;
+      global.window.state.activeTab = 'stats';
+      global.window.processRecurringTemplates = () => { recurringCalls++; };
+      global.window.cleanCrossLanguageRecurringDuplicates = () => { dedupCalls++; };
+      global.window.renderStatsTab = () => { statsRenders++; };
+      // Make updateUI() leave a render pending, as in the browser.
+      global.requestAnimationFrame = () => 1;
+      global.cancelAnimationFrame = () => { };
+    });
+
+    test('a plain tab switch skips the recurring generator and dedup but still renders', () => {
+      RenderOrchestrationService.flushUI({ skipRecurring: true });
+      assert.strictEqual(recurringCalls, 0);
+      assert.strictEqual(dedupCalls, 0);
+      assert.strictEqual(statsRenders, 1);
+    });
+
+    test('the skip is one-shot: the next render runs the recurring pass again', () => {
+      RenderOrchestrationService.flushUI({ skipRecurring: true });
+      RenderOrchestrationService.flushUI();
+      assert.strictEqual(recurringCalls, 1);
+      assert.strictEqual(dedupCalls, 1);
+    });
+
+    test('never skips when a data-changing updateUI() render is pending', () => {
+      RenderOrchestrationService.updateUI();
+      RenderOrchestrationService.flushUI({ skipRecurring: true });
+      assert.strictEqual(recurringCalls, 1);
+      assert.strictEqual(dedupCalls, 1);
+      assert.strictEqual(statsRenders, 1);
+    });
+
+    test('flushUI() without options keeps the full pass', () => {
+      RenderOrchestrationService.flushUI();
+      assert.strictEqual(recurringCalls, 1);
+      assert.strictEqual(dedupCalls, 1);
+    });
+  });
 });

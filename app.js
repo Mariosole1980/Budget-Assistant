@@ -1475,7 +1475,7 @@ function popNoTransition() { return RenderOrchestrationService.popNoTransition()
 function _isWithinResumeWindow(ms) { return RenderOrchestrationService._isWithinResumeWindow(ms); }
 function _runScheduledRender() { return RenderOrchestrationService._runScheduledRender(); }
 function updateUI() { return RenderOrchestrationService.updateUI(); }
-function flushUI() { return RenderOrchestrationService.flushUI(); }
+function flushUI(opts) { return RenderOrchestrationService.flushUI(opts); }
 function getActiveScrollContainer() { return RenderOrchestrationService.getActiveScrollContainer(); }
 function _isAuthenticated() { return RenderOrchestrationService._isAuthenticated(); }
 function _updateUIImpl() { return RenderOrchestrationService._updateUIImpl(); }
@@ -1638,7 +1638,7 @@ window.scrollToToday = scrollToToday;
 // ============================================================
 function resetAllTabScreenStyles() { return TabNavigationService.resetAllTabScreenStyles(); }
 function switchTab(tab, instant = false) {
-  if (typeof triggerHaptic === 'function') triggerHaptic('light');
+  // No haptic on tab switches (user request): a tab tap should feel silent.
   return TabNavigationService.switchTab(tab, instant);
 }
 function toggleStatsType(type) { return TabNavigationService.toggleStatsType(type); }

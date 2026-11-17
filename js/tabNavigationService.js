@@ -62,11 +62,7 @@
   }
 
   function switchTab(tab, instant = false) {
-    if (typeof triggerHaptic === 'function') {
-      triggerHaptic('light');
-    } else if (typeof window !== 'undefined' && typeof window.triggerHaptic === 'function') {
-      window.triggerHaptic('light');
-    }
+    // Deliberately no haptic here: tab switches stay silent (user request).
     const appState = getState();
     resetAllTabScreenStyles();
     callSafe('ensureHistoryPushed');
@@ -270,15 +266,19 @@
       callSafe('ensureHistoryPushed');
     }
 
+    // A tab switch changes no data, so the recurring generator/dedup pass (seconds
+    // on long histories) is skipped, unless the viewed period changes below,
+    // which the generator does depend on.
     if (tab === 'trans') {
       const today = new Date();
+      const periodChanged = appState.selectedMonth !== today.getMonth() || appState.selectedYear !== today.getFullYear();
       appState.selectedMonth = today.getMonth();
       appState.selectedYear = today.getFullYear();
       callSafe('syncStatsDate');
-      callSafe('flushUI');
+      callSafe('flushUI', { skipRecurring: !periodChanged });
       setTimeout(() => callSafe('scrollToToday', 'smooth'), 50);
     } else {
-      callSafe('flushUI');
+      callSafe('flushUI', { skipRecurring: true });
     }
 
     if (tab === 'more') {

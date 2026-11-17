@@ -96,3 +96,37 @@ test('InstantTouchService.triggerInstantHaptic invokes haptics safely', () => {
     global.window = originalWindow;
   }
 });
+
+test('InstantTouchService: tab bar items get the visual press but no vibration; other buttons still vibrate', async () => {
+  const originalWindow = global.window;
+  let hapticCount = 0;
+  global.window = { triggerHaptic: () => { hapticCount++; } };
+  function pressable(className) {
+    const classes = new Set();
+    const el = {
+      className,
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+      matches: (sel) => sel.split(',').map(s => s.trim()).includes('.' + className),
+      closest: (sel) => {
+        const parts = sel.split(',').map(s => s.trim());
+        if (parts.includes('.' + className)) return el;
+        return null;
+      }
+    };
+    return el;
+  }
+  try {
+    const tab = pressable('nav-item');
+    InstantTouchService.handlePointerDown({ pointerType: 'touch', target: tab, clientX: 10, clientY: 10 });
+    assert.strictEqual(tab.classList.contains('is-pressed'), true);
+    assert.strictEqual(hapticCount, 0);
+
+    // Haptics are throttled to one per 40ms; wait past that window.
+    await new Promise(r => setTimeout(r, 60));
+    const fab = pressable('fab');
+    InstantTouchService.handlePointerDown({ pointerType: 'touch', target: fab, clientX: 10, clientY: 10 });
+    assert.strictEqual(hapticCount, 1);
+  } finally {
+    global.window = originalWindow;
+  }
+});

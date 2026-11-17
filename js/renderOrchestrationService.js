@@ -21,6 +21,11 @@
   let _updateUIRAF = null;
   let _updateUIDirty = false;
   let _noTransitionCount = 0;
+  // One-shot: the next render may skip the recurring generator + dedup pass.
+  // Set only by flushUI({ skipRecurring: true }) when no data-changing render is
+  // pending (a pure tab switch). That pass costs seconds on long histories and
+  // its result cannot change when only the visible tab changes.
+  let _skipRecurringOnce = false;
 
   function getState() {
     if (typeof window !== 'undefined' && window.state) return window.state;
@@ -84,7 +89,10 @@
     }
   }
 
-  function flushUI() {
+  function flushUI(opts) {
+    // A render scheduled by updateUI() means data changed: never skip the
+    // recurring pass then, even if the caller only switched tabs.
+    const hadPendingRender = !!(_updateUITimer || _updateUIRAF || _updateUIDirty);
     if (_updateUITimer) {
       clearTimeout(_updateUITimer);
       _updateUITimer = null;
@@ -94,6 +102,7 @@
       _updateUIRAF = null;
     }
     _updateUIDirty = false;
+    _skipRecurringOnce = !!(opts && opts.skipRecurring) && !hadPendingRender;
     _runScheduledRender();
   }
 
@@ -120,6 +129,9 @@
   }
 
   function _updateUIImpl() {
+    const skipRecurring = _skipRecurringOnce;
+    _skipRecurringOnce = false;
+
     updateHeaderAndSync();
     if (typeof updateHeaderDemoBadge === 'function') {
       updateHeaderDemoBadge();
@@ -133,16 +145,18 @@
 
     const appState = getState();
 
-    if (typeof processRecurringTemplates === 'function') {
-      processRecurringTemplates();
-    } else if (typeof window !== 'undefined' && typeof window.processRecurringTemplates === 'function') {
-      window.processRecurringTemplates();
-    }
+    if (!skipRecurring) {
+      if (typeof processRecurringTemplates === 'function') {
+        processRecurringTemplates();
+      } else if (typeof window !== 'undefined' && typeof window.processRecurringTemplates === 'function') {
+        window.processRecurringTemplates();
+      }
 
-    if (typeof cleanCrossLanguageRecurringDuplicates === 'function') {
-      cleanCrossLanguageRecurringDuplicates();
-    } else if (typeof window !== 'undefined' && typeof window.cleanCrossLanguageRecurringDuplicates === 'function') {
-      window.cleanCrossLanguageRecurringDuplicates();
+      if (typeof cleanCrossLanguageRecurringDuplicates === 'function') {
+        cleanCrossLanguageRecurringDuplicates();
+      } else if (typeof window !== 'undefined' && typeof window.cleanCrossLanguageRecurringDuplicates === 'function') {
+        window.cleanCrossLanguageRecurringDuplicates();
+      }
     }
 
     if (typeof document !== 'undefined') {

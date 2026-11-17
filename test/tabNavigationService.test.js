@@ -65,3 +65,56 @@ test('TabNavigationService.resetAllTabScreenStyles runs safely', () => {
     TabNavigationService.resetAllTabScreenStyles();
   });
 });
+
+test('TabNavigationService.switchTab skips the recurring pass only when the viewed period is unchanged', () => {
+  const flushCalls = [];
+  const today = new Date();
+  global.localStorage = { _data: {}, setItem(k, v) { this._data[k] = v; }, getItem(k) { return this._data[k]; } };
+  global.window = {
+    flushUI: (opts) => { flushCalls.push(opts); },
+    ensureHistoryPushed: () => {},
+    updateNoteShortcutVisibility: () => {},
+    location: { pathname: '/', search: '' }
+  };
+  global.document = { querySelectorAll: () => [], getElementById: () => null, body: { classList: { toggle: () => {} } } };
+
+  // Pure tab switch to Stats: no data or period change.
+  global.state = { activeTab: 'trans', selectedMonth: today.getMonth(), selectedYear: today.getFullYear() };
+  TabNavigationService.switchTab('stats', true);
+  assert.deepStrictEqual(flushCalls.pop(), { skipRecurring: true });
+
+  // Back to Transactions while already on the current month: still a pure switch.
+  TabNavigationService.switchTab('trans', true);
+  assert.deepStrictEqual(flushCalls.pop(), { skipRecurring: true });
+
+  // Back to Transactions from another year: the period resets to today, so the
+  // generator must run.
+  global.state = { activeTab: 'stats', selectedMonth: 0, selectedYear: today.getFullYear() - 1 };
+  TabNavigationService.switchTab('trans', true);
+  assert.deepStrictEqual(flushCalls.pop(), { skipRecurring: false });
+  assert.strictEqual(global.state.selectedYear, today.getFullYear());
+});
+
+test('TabNavigationService.switchTab never vibrates', () => {
+  let hapticCount = 0;
+  const today = new Date();
+  global.triggerHaptic = () => { hapticCount++; };
+  global.localStorage = { _data: {}, setItem(k, v) { this._data[k] = v; }, getItem(k) { return this._data[k]; } };
+  global.window = {
+    triggerHaptic: () => { hapticCount++; },
+    flushUI: () => {},
+    ensureHistoryPushed: () => {},
+    updateNoteShortcutVisibility: () => {},
+    location: { pathname: '/', search: '' }
+  };
+  global.document = { querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, body: { classList: { toggle: () => {} } } };
+  global.state = { activeTab: 'trans', selectedMonth: today.getMonth(), selectedYear: today.getFullYear() };
+  try {
+    TabNavigationService.switchTab('stats', true);
+    TabNavigationService.switchTab('stats', true); // re-tap
+    TabNavigationService.switchTab('accounts', true);
+    assert.strictEqual(hapticCount, 0);
+  } finally {
+    delete global.triggerHaptic;
+  }
+});
