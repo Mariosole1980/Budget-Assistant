@@ -16,6 +16,15 @@
              during the cold-start launch window by the coldStartInProgress guard
              in applySavedTheme(). -->
         <item name="android:windowBackground">@color/app_background</item>
+        <!-- MUST stay @null. The launch theme sets android:background to the
+             splash PNG, and switching themes (postSplashScreenTheme) applies this
+             theme ON TOP of the launch theme, so any attribute not overridden here
+             survives. A theme-level android:background becomes the default
+             background of EVERY view, so the logo sat behind the WebView and the
+             resume overlay. After Android trimmed the app's graphics memory, the
+             first ~300ms of a return showed it: the "logo on resume" flash
+             (screen-recorded on a Galaxy A52s, matches splash.png exactly). -->
+        <item name="android:background">@null</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">

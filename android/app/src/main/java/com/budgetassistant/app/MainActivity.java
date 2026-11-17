@@ -1,5 +1,6 @@
 package com.budgetassistant.app;
 
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -83,6 +84,18 @@ public class MainActivity extends BridgeActivity {
     private static final long RESUME_OVERLAY_HIDE_DELAY_MS_LONG = 2500;
     private long backgroundStartTime = 0;
     private boolean longBackgroundResume = false;
+    // RENDER-STATE-LOST RESUME (anti black flash):
+    // Elapsed time alone is a poor proxy. Opening a heavy app (Facebook video,
+    // Instagram) makes Android send onTrimMemory(TRIM_MEMORY_BACKGROUND) and
+    // destroy this app's rendering context within seconds. On return the WebView
+    // must re-raster everything, and revealing it after the short-background
+    // timing showed the dark window background (field log: trimmed 17s after
+    // pause, overlay hidden 380ms after resume -> black flash). Set from
+    // onTrimMemory() while backgrounded; consumed by the next onResume().
+    private volatile boolean renderStateTrimmedInBackground = false;
+    // Invalidates WebView visual-state callbacks from an earlier resume cycle,
+    // so a late callback can never hide the overlay of a newer pause.
+    private long visualStateRequestId = 0;
     private volatile boolean isLaunchingChildActivity = false;
 
     // TEXT SELECTION TOOLBAR GUARD:
@@ -206,6 +219,17 @@ public class MainActivity extends BridgeActivity {
             try {
                 bridge.getWebView().setBackground(null);
                 bridge.getWebView().setBackgroundColor(initialBgColor);
+                // The WebView's container views may have been inflated while the
+                // launch theme's android:background (the splash PNG) was still in
+                // effect. Clear them so nothing but the theme colour can ever show
+                // behind a WebView that has not drawn yet.
+                View content = findViewById(android.R.id.content);
+                android.view.ViewParent parent = bridge.getWebView().getParent();
+                while (parent instanceof View) {
+                    ((View) parent).setBackground(null);
+                    if (parent == content) break;
+                    parent = parent.getParent();
+                }
             } catch (Exception e) {
                 // Ignore
             }
@@ -226,16 +250,15 @@ public class MainActivity extends BridgeActivity {
                     // until the minimum window has elapsed. After a LONG
                     // background the surface recomposite takes longer, so the
                     // minimum is raised for that resume cycle.
-                    long minVisible = longBackgroundResume
+                    final long minVisible = longBackgroundResume
                             ? MIN_RESUME_OVERLAY_VISIBLE_MS_LONG
                             : MIN_RESUME_OVERLAY_VISIBLE_MS;
-                    long elapsed = SystemClock.uptimeMillis() - resumeTimestamp;
-                    if (elapsed < minVisible) {
-                        long remaining = minVisible - elapsed;
-                        mainHandler.postDelayed(hideResumeOverlayRunnable, remaining);
-                    } else {
-                        mainHandler.post(MainActivity.this::hideResumeOverlay);
-                    }
+                    // The JS double-rAF only proves the renderer ran a frame, not
+                    // that the WebView can draw real content (after a trim it must
+                    // re-raster first). Reveal only once the WebView itself reports
+                    // its current state is ready to draw; the fallback timer posted
+                    // in onResume() still bounds the wait.
+                    mainHandler.post(() -> hideOverlayWhenWebViewReady(minVisible));
                     longBackgroundResume = false;
                 }
 
@@ -356,8 +379,10 @@ public class MainActivity extends BridgeActivity {
         // Detect a LONG background (deep sleep / hours away). In that case the
         // WebView surface needs longer to recomposite, so the snapshot overlay
         // is held longer to avoid the small one-time flash on resume.
-        longBackgroundResume = (backgroundStartTime > 0)
-                && (SystemClock.uptimeMillis() - backgroundStartTime) > LONG_BACKGROUND_THRESHOLD_MS;
+        longBackgroundResume = ((backgroundStartTime > 0)
+                && (SystemClock.uptimeMillis() - backgroundStartTime) > LONG_BACKGROUND_THRESHOLD_MS)
+                || renderStateTrimmedInBackground;
+        renderStateTrimmedInBackground = false;
         // Apply secure mode flags on resume.
         applySecureMode();
         // Re-apply the saved theme background on every resume.
@@ -395,6 +420,12 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
         Log.d(TAG, "onPause");
         backgroundStartTime = SystemClock.uptimeMillis();
+        // A hide still pending from the previous resume (fallback timer, delayed
+        // min-visible hide, or a WebView visual-state callback) must not remove
+        // the overlay this pause is about to show, or the next return would have
+        // no cover at all.
+        mainHandler.removeCallbacks(hideResumeOverlayRunnable);
+        visualStateRequestId++;
         applySecureMode();
         // If an internal child activity (e.g. Camera, File Picker, Share) is launching,
         // do NOT show any overlay. The WebView remains intact underneath and Android's
@@ -419,6 +450,61 @@ public class MainActivity extends BridgeActivity {
         Log.d(TAG, "Fallback timer fired — hiding overlay");
         hideResumeOverlay();
     };
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // TRIM_MEMORY_BACKGROUND is when HWUI drops this app's rendering context
+        // (logcat: "CacheManager::trimMemory(40)" + "destroyRenderingContext").
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            renderStateTrimmedInBackground = true;
+            Log.d(TAG, "onTrimMemory(" + level + ") — next resume uses the long cover");
+        }
+    }
+
+    /**
+     * Hide the resume overlay only after the WebView reports that its current
+     * content is ready to be drawn (WebView.postVisualStateCallback, the platform
+     * API meant for flicker-free reveals), then wait one more frame so that draw
+     * has happened. Still honours the minimum visible time. Must run on the UI
+     * thread. The fallback timer from onResume() remains the upper bound.
+     */
+    private void hideOverlayWhenWebViewReady(final long minVisible) {
+        final WebView wv = (bridge != null) ? bridge.getWebView() : null;
+        if (wv == null || resumeOverlay == null || resumeOverlay.getVisibility() != View.VISIBLE) {
+            scheduleOverlayHideRespectingMin(minVisible);
+            return;
+        }
+        final long requestId = ++visualStateRequestId;
+        try {
+            wv.postVisualStateCallback(requestId, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long completedId) {
+                    if (completedId != visualStateRequestId) {
+                        return; // superseded by a newer pause/resume cycle
+                    }
+                    Log.d(TAG, "WebView visual state ready");
+                    getWindow().getDecorView().postOnAnimation(() -> {
+                        if (completedId == visualStateRequestId) {
+                            scheduleOverlayHideRespectingMin(minVisible);
+                        }
+                    });
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "postVisualStateCallback failed — hiding on timing only", t);
+            scheduleOverlayHideRespectingMin(minVisible);
+        }
+    }
+
+    private void scheduleOverlayHideRespectingMin(long minVisible) {
+        long elapsed = SystemClock.uptimeMillis() - resumeTimestamp;
+        if (elapsed < minVisible) {
+            mainHandler.postDelayed(hideResumeOverlayRunnable, minVisible - elapsed);
+        } else {
+            hideResumeOverlay();
+        }
+    }
 
     // =========================================================================
     // BITMAP SNAPSHOT CAPTURE
@@ -565,6 +651,9 @@ public class MainActivity extends BridgeActivity {
 
             // Dedicated snapshot image view positioned with exact WebView bounds (x, y, w, h)
             snapshotImageView = new ImageView(this);
+            // Never inherit a theme-level background (the launch theme's splash
+            // PNG): if the bitmap is not drawable for a frame, show nothing.
+            snapshotImageView.setBackground(null);
             snapshotImageView.setScaleType(ImageView.ScaleType.FIT_XY);
             snapshotImageView.setVisibility(View.GONE);
             resumeOverlay.addView(snapshotImageView);
