@@ -22,7 +22,183 @@
   var windowObj = rootObj;
 
   let editingCategoryName = null;
+  let editingCategoryType = null;
   let newCategoryDialogType = 'expense';
+
+  // Category/subcategory names are user (and family-member) controlled text:
+  // never interpolate them into innerHTML unescaped.
+  function _escHtml(s) {
+    if (typeof escapeHtml === 'function') return escapeHtml(s);
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
+  function _catType(c) { return (c && c.type) || 'expense'; }
+
+  // Categories are identified by name AND type: the same name can exist once
+  // as an expense and once as an income category.
+  function _findCategory(name, type) {
+    const list = (typeof state !== 'undefined' && state.categories) || [];
+    return (type && list.find(c => c && c.name === name && _catType(c) === type))
+      || list.find(c => c && c.name === name)
+      || null;
+  }
+
+  function _isCloudUser() {
+    return !!(typeof state !== 'undefined' && state.isSupabaseEnabled && state.supabaseClient && state.currentUser);
+  }
+
+  // Shared family categories can only be updated/deleted by the family admin
+  // (RLS). Without this check a member's edit looked successful, failed silently
+  // in the cloud and was undone by the next sync.
+  function _familyEditBlocked(cat) {
+    if (!_isCloudUser() || !cat || !cat.family_id) return false;
+    const role = state.userProfile && state.userProfile.role;
+    return !!role && role !== 'admin';
+  }
+
+  function _alertFamilyAdminOnly() {
+    window.showAlert(state.lang === 'el'
+      ? 'Τις κοινές κατηγορίες της οικογένειας μπορεί να τις αλλάξει ή να τις διαγράψει μόνο ο διαχειριστής της οικογένειας.'
+      : 'Only the family admin can change or delete shared family categories.');
+  }
+
+  // Shared with the subcategory managers (same RLS rule applies to them).
+  window.isFamilyCategoryEditBlocked = _familyEditBlocked;
+  window.alertFamilyCategoryAdminOnly = _alertFamilyAdminOnly;
+
+  function _withTimeout(promise, ms) {
+    if (typeof promiseTimeout === 'function') return promiseTimeout(promise, ms);
+    if (typeof window !== 'undefined' && typeof window.promiseTimeout === 'function') return window.promiseTimeout(promise, ms);
+    return promise;
+  }
+
+  /**
+   * Rename a category in the cloud BEFORE touching local data, so a failed or
+   * offline rename can never leave the category split in two (local new name vs
+   * cloud old name, restored by the next sync). Returns true on success.
+   */
+  async function _renameCategoryInCloud(cat, oldName, newName, catType, typeStrict, fields) {
+    const client = state.supabaseClient;
+    const uid = state.currentUser.id;
+    const fid = state.userProfile ? state.userProfile.family_id : null;
+    const isEl = state.lang === 'el';
+    const failMsg = isEl
+      ? 'Η μετονομασία δεν ολοκληρώθηκε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά. Δεν άλλαξε τίποτα.'
+      : 'The rename did not complete. Check your connection and try again. Nothing was changed.';
+    try {
+      if (cat.id) {
+        const { error } = await _withTimeout(
+          client.from('categories').update(Object.assign({ name: newName, updated_at: new Date().toISOString() }, fields || {})).eq('id', cat.id),
+          15000
+        );
+        if (error) { console.warn('Cloud category rename failed:', error); window.showAlert(failMsg); return false; }
+      }
+
+      // The user's own transactions (also those from before joining a family)
+      // plus the family's. RLS still limits it to rows the user may update.
+      let txQuery = client.from('transactions').update({ category: newName }).eq('category', oldName);
+      if (typeStrict) txQuery = txQuery.eq('type', catType);
+      txQuery = fid ? txQuery.or(`family_id.eq.${fid},user_id.eq.${uid}`) : txQuery.eq('user_id', uid);
+      const { error: txError } = await _withTimeout(txQuery, 20000);
+      if (txError) {
+        console.warn('Cloud transactions rename failed:', txError);
+        if (cat.id) {
+          try {
+            await _withTimeout(client.from('categories').update({ name: oldName, updated_at: new Date().toISOString() }).eq('id', cat.id), 15000);
+          } catch (_) { /* best effort revert */ }
+        }
+        window.showAlert(failMsg);
+        return false;
+      }
+
+      // Category budgets reference the category by name (best effort; the
+      // table may not exist on older databases).
+      try {
+        let budgetQuery = client.from('category_budgets').update({ category: newName }).eq('category', oldName);
+        budgetQuery = fid ? budgetQuery.or(`family_id.eq.${fid},user_id.eq.${uid}`) : budgetQuery.eq('user_id', uid);
+        await _withTimeout(budgetQuery, 10000);
+      } catch (_) { /* best effort */ }
+
+      // Recurring templates (FROZEN subsystem): only their `category` field is
+      // pointed at the new name, by template id, so future occurrences are not
+      // generated under the old name. Ids, dates, deleted-date markers and the
+      // generator logic are untouched. On failure the local templates are left
+      // as they are (same as before this change).
+      _lastRenameTemplatesSynced = true;
+      const tmplIds = _templatesForRename(oldName, catType, typeStrict).map(t => t.id).filter(Boolean);
+      if (tmplIds.length > 0) {
+        try {
+          const { error: tmplError } = await _withTimeout(
+            client.from('recurring_templates').update({ category: newName }).in('id', tmplIds),
+            15000
+          );
+          if (tmplError) {
+            console.warn('Cloud recurring templates rename failed:', tmplError);
+            _lastRenameTemplatesSynced = false;
+          }
+        } catch (e) {
+          console.warn('Cloud recurring templates rename threw:', e);
+          _lastRenameTemplatesSynced = false;
+        }
+      }
+      return true;
+    } catch (e) {
+      console.warn('Cloud category rename threw:', e);
+      window.showAlert(failMsg);
+      return false;
+    }
+  }
+
+  // Set by _renameCategoryInCloud: did the recurring-template part succeed?
+  let _lastRenameTemplatesSynced = true;
+
+  function _templatesForRename(oldName, catType, typeStrict) {
+    const list = (typeof state !== 'undefined' && Array.isArray(state.recurringTemplates)) ? state.recurringTemplates : [];
+    return list.filter(t => t && t.category === oldName && (!typeStrict || (t.type || 'expense') === catType));
+  }
+
+  /**
+   * Point the recurring templates of the renamed category at the new name.
+   * Keeps state + localStorage in step (recurring guardrail rule 3); the cloud
+   * side was written by _renameCategoryInCloud.
+   */
+  function _renameCategoryInTemplatesLocally(oldName, newName, catType, typeStrict) {
+    const templates = _templatesForRename(oldName, catType, typeStrict);
+    if (templates.length === 0) return 0;
+    templates.forEach(t => { t.category = newName; });
+    try {
+      localStorage.setItem('recurring_templates', JSON.stringify(state.recurringTemplates));
+    } catch (_) { }
+    return templates.length;
+  }
+
+  /** Point name-keyed local data (budgets, custom ordering) at the new name. */
+  function _renameCategoryReferencesLocally(oldName, newName, catType) {
+    try {
+      if (Array.isArray(state.budgets)) {
+        let changed = false;
+        state.budgets.forEach(b => { if (b && b.category === oldName) { b.category = newName; changed = true; } });
+        if (changed) {
+          if (typeof saveBudgets === 'function') saveBudgets();
+          else localStorage.setItem('money_manager_budgets', JSON.stringify(state.budgets));
+        }
+      }
+    } catch (_) { }
+    try {
+      const orderKey = `custom_category_order_${catType}`;
+      const order = JSON.parse(localStorage.getItem(orderKey) || '[]');
+      if (Array.isArray(order) && order.includes(oldName)) {
+        localStorage.setItem(orderKey, JSON.stringify(order.map(n => (n === oldName ? newName : n))));
+      }
+      const subOrder = localStorage.getItem(`custom_subcategory_order_${oldName}`);
+      if (subOrder !== null && localStorage.getItem(`custom_subcategory_order_${newName}`) === null) {
+        localStorage.setItem(`custom_subcategory_order_${newName}`, subOrder);
+        localStorage.removeItem(`custom_subcategory_order_${oldName}`);
+      }
+    } catch (_) { }
+  }
   let newCategorySelectedIcon = 'fa-solid fa-basket-shopping';
   let newCategorySelectedColor = '#f59e0b';
 
@@ -61,16 +237,16 @@ function updateCategoryDisplay() {
     categoryDisplay.innerHTML = `
       <div style="display: flex; align-items: center; gap: 4px; ${fontSizeStyle} min-width: 0; flex: 1; overflow: hidden;">
         <span style="font-size:14px; flex-shrink:0; display:inline-flex; align-items:center;">${iconHtml}</span>
-        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85px; flex-shrink: 0;">${cleanName}</span>
+        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85px; flex-shrink: 0;">${_escHtml(cleanName)}</span>
         <span style="color: var(--text-muted); margin: 0 1px; flex-shrink:0;">&gt;</span>
-        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1;">${subcatText}</span>
+        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1;">${_escHtml(subcatText)}</span>
       </div>
     `;
   } else {
     categoryDisplay.innerHTML = `
       <div style="display: flex; align-items: center; gap: 5px; ${fontSizeStyle} min-width: 0; flex: 1; overflow: hidden;">
         <span style="font-size:14px; flex-shrink:0; display:inline-flex; align-items:center;">${iconHtml}</span>
-        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1;">${cleanName}</span>
+        <span style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1;">${_escHtml(cleanName)}</span>
       </div>
     `;
   }
@@ -182,10 +358,20 @@ function toggleCategoryPickerEditMode() {
 }
 
 async function inlineDeleteCustomCategory(categoryName, type) {
+  if (_familyEditBlocked(_findCategory(categoryName, type || 'expense'))) {
+    _alertFamilyAdminOnly();
+    return;
+  }
   const cleanName = (typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(categoryName) : categoryName).toUpperCase().trim();
   const isCoreCategory = ['ΣΠΙΤΙ', 'HOME', 'ΓΡΑΦΕΙΟ', 'ΑΥΤΟΚΙΝΗΤΟ', 'ΔΙΑΤΡΟΦΗ', 'ΦΑΓΗΤΟ', 'ΜΕΤΑΚΙΝΗΣΗ', 'ΦΟΡΟΙ', 'ΜΙΣΘΟΣ'].some(k => cleanName.includes(k));
   const subCount = (typeof getSortedSubcategoriesForCategory === 'function') ? getSortedSubcategoriesForCategory(categoryName).length : 0;
-  const count = (state.transactions || []).filter(t => t && t.category === categoryName).length;
+  // Count every spelling the rest of the app treats as this category
+  // ("ΦΑΓΗΤΟ", "🍔 Φαγητό", …), so the safety warning never says 0 by mistake.
+  const normTarget = (typeof normalizeCategoryName === 'function') ? normalizeCategoryName(categoryName) : '';
+  const count = (state.transactions || []).filter(t => t && t.category && (
+    t.category === categoryName ||
+    (normTarget && typeof normalizeCategoryName === 'function' && normalizeCategoryName(t.category) === normTarget)
+  )).length;
 
   if (isCoreCategory || subCount > 0 || count > 0) {
     const requiredWord = (state.lang || 'el') === 'el' ? 'ΔΙΑΓΡΑΦΗ' : 'DELETE';
@@ -205,13 +391,14 @@ async function inlineDeleteCustomCategory(categoryName, type) {
         return;
       }
     } else {
-      const confirmed = await showConfirm(warningMsg, state.lang === 'el' ? 'Επιβεβαίωση' : 'Confirmation', '⚠️');
+      // showConfirm renders HTML; the message is plain text.
+      const confirmed = await showConfirm(_escHtml(warningMsg), state.lang === 'el' ? 'Επιβεβαίωση' : 'Confirmation', '⚠️');
       if (!confirmed) return;
     }
   } else {
     const confirmMsg = state.lang === 'el'
-      ? `Είστε σίγουροι ότι θέλετε να διαγράψετε την κατηγορία "${categoryName}";`
-      : `Are you sure you want to delete category "${categoryName}"?`;
+      ? `Είστε σίγουροι ότι θέλετε να διαγράψετε την κατηγορία "${_escHtml(categoryName)}";`
+      : `Are you sure you want to delete category "${_escHtml(categoryName)}"?`;
     const confirmed = await showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Κατηγορίας' : 'Delete Category', '📂');
     if (!confirmed) {
       return;
@@ -467,7 +654,7 @@ function updateCategoryDropdowns(type = 'expense', force = false) {
       if (c.hidden) div.style.opacity = '0.55';
       div.innerHTML = `
         ${catBadge}
-        <span class="category-picker-name">${displayName}</span>
+        <span class="category-picker-name">${_escHtml(displayName)}</span>
         <span class="category-delete-badge" title="${state.lang === 'el' ? 'Διαγραφή' : 'Delete'}">
           <i class="fa-solid fa-xmark"></i>
         </span>
@@ -485,7 +672,7 @@ function updateCategoryDropdowns(type = 'expense', force = false) {
         div.classList.add('selected');
         categoryExists = true;
       }
-      div.innerHTML = `${catBadge}<span class="category-picker-name">${displayName}</span>`;
+      div.innerHTML = `${catBadge}<span class="category-picker-name">${_escHtml(displayName)}</span>`;
       div.onclick = () => selectCategory(c.name, c.icon, c.color, true);
     }
 
@@ -580,10 +767,11 @@ function openCategoryModal() {
 }
 
 function openEditCategoryDialog(categoryName, type) {
-  const cat = state.categories.find(c => c.name === categoryName);
+  const cat = _findCategory(categoryName, type);
   if (!cat) return;
 
   editingCategoryName = categoryName;
+  editingCategoryType = _catType(cat);
   newCategoryDialogType = type || cat.type || 'expense';
 
   const visual = (typeof getCategoryVisual === 'function')
@@ -701,6 +889,7 @@ function closeNewCategoryDialog() {
   newCategorySelectedIcon = 'fa-solid fa-basket-shopping';
   newCategorySelectedColor = '#f59e0b';
   editingCategoryName = null;
+  editingCategoryType = null;
   renderEditCategorySubcategories(null);
 }
 
@@ -926,7 +1115,7 @@ function renderEditCategorySubcategories(categoryName) {
 
     item.innerHTML = `
       <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; margin-right:8px;">
-        <span style="font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${sub}</span>
+        <span style="font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${_escHtml(sub)}</span>
         <span style="font-size:11px; color:var(--text-muted); margin-top:2px;">${count} ${txLabel}${lastUsedStr}</span>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
@@ -939,7 +1128,7 @@ function renderEditCategorySubcategories(categoryName) {
       e.stopPropagation();
       item.innerHTML = `
         <div style="display:flex; align-items:center; gap:8px; flex:1; margin-right:8px;">
-          <input type="text" class="rename-sub-input" value="${sub}" style="flex:1; padding:6px 10px; font-size:13px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid var(--accent, #7c6af7); color:var(--text-primary); outline:none; font-family:'Outfit',sans-serif;">
+          <input type="text" class="rename-sub-input" value="${_escHtml(sub)}" style="flex:1; padding:6px 10px; font-size:13px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid var(--accent, #7c6af7); color:var(--text-primary); outline:none; font-family:'Outfit',sans-serif;">
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button type="button" class="icon-btn save-rename-btn" style="color:var(--accent, #7c6af7); cursor:pointer; font-size:13px; background:none; border:none; padding:6px;"><i class="fa-solid fa-check"></i></button>
@@ -976,8 +1165,8 @@ function renderEditCategorySubcategories(categoryName) {
         if (stats[newName]) {
           const confirmTitle = lang === 'el' ? 'Συγχώνευση Υποκατηγοριών' : 'Merge Subcategories';
           const confirmMsg = lang === 'el'
-            ? `Η υποκατηγορία "${newName}" υπάρχει ήδη. Θέλετε να συγχωνεύσετε όλες τις συναλλαγές της "${sub}" στην "${newName}";`
-            : `Subcategory "${newName}" already exists. Do you want to merge all transactions from "${sub}" into "${newName}"?`;
+            ? `Η υποκατηγορία "${_escHtml(newName)}" υπάρχει ήδη. Θέλετε να συγχωνεύσετε όλες τις συναλλαγές της "${_escHtml(sub)}" στην "${_escHtml(newName)}";`
+            : `Subcategory "${_escHtml(newName)}" already exists. Do you want to merge all transactions from "${_escHtml(sub)}" into "${_escHtml(newName)}"?`;
           const confirmed = await showConfirm(confirmMsg, confirmTitle, '🔀');
           if (!confirmed) return;
         }
@@ -995,8 +1184,8 @@ function renderEditCategorySubcategories(categoryName) {
       e.stopPropagation();
       const confirmTitle = lang === 'el' ? 'Διαγραφή Υποκατηγορίας' : 'Delete Subcategory';
       const confirmMsg = lang === 'el'
-        ? `Είστε σίγουροι ότι θέλετε να διαγράψετε την υποκατηγορία "${sub}";\nΘα αφαιρεθεί από όλες τις συναλλαγές.`
-        : `Are you sure you want to delete subcategory "${sub}"?\nIt will be removed from all transactions.`;
+        ? `Είστε σίγουροι ότι θέλετε να διαγράψετε την υποκατηγορία "${_escHtml(sub)}";\nΘα αφαιρεθεί από όλες τις συναλλαγές.`
+        : `Are you sure you want to delete subcategory "${_escHtml(sub)}"?\nIt will be removed from all transactions.`;
       const confirmed = await showConfirm(confirmMsg, confirmTitle, '🗑️');
       if (confirmed) {
         await deleteSubcategoryGlobally(categoryName, sub);
@@ -1008,7 +1197,20 @@ function renderEditCategorySubcategories(categoryName) {
   });
 }
 
-function saveNewCategoryFromPicker() {
+let _categorySaveInFlight = false;
+
+// A rename now waits for the cloud: ignore repeated taps on Save meanwhile.
+async function saveNewCategoryFromPicker() {
+  if (_categorySaveInFlight) return;
+  _categorySaveInFlight = true;
+  try {
+    return await _saveNewCategoryFromPickerImpl();
+  } finally {
+    _categorySaveInFlight = false;
+  }
+}
+
+async function _saveNewCategoryFromPickerImpl() {
   const nameInput = document.getElementById('new-cat-name-input');
   const name = nameInput ? nameInput.value.trim() : '';
 
@@ -1019,13 +1221,14 @@ function saveNewCategoryFromPicker() {
 
   // === EDIT MODE: Update existing category ===
   if (editingCategoryName) {
-    const cat = state.categories.find(c => c.name === editingCategoryName);
+    const cat = _findCategory(editingCategoryName, editingCategoryType);
     if (!cat) {
       closeNewCategoryDialog();
       return;
     }
 
     const oldName = cat.name;
+    const catType = _catType(cat);
     const currentDisplayName = getCategoryDisplayName(oldName);
     const nameChanged = name !== currentDisplayName;
     const iconChanged = newCategorySelectedIcon !== cat.icon;
@@ -1036,13 +1239,38 @@ function saveNewCategoryFromPicker() {
       return;
     }
 
+    if (_familyEditBlocked(cat)) {
+      _alertFamilyAdminOnly();
+      return;
+    }
+
     // Check for name collision with another category (only if name changed)
     if (nameChanged) {
-      const collision = state.categories.find(c => c.name !== oldName && getCategoryDisplayName(c.name).toLowerCase() === name.toLowerCase() && c.type === cat.type);
+      const collision = state.categories.find(c => c && c !== cat && getCategoryDisplayName(c.name).toLowerCase() === name.toLowerCase() && _catType(c) === catType);
       if (collision) {
         window.showAlert(state.lang === 'el' ? 'Υπάρχει ήδη κατηγορία με αυτό το όνομα!' : 'A category with this name already exists!');
         return;
       }
+    }
+
+    // When a same-named category of the OTHER type exists, only this type's
+    // transactions belong to the category being renamed.
+    const typeStrict = state.categories.some(c => c && c !== cat && c.name === oldName && _catType(c) !== catType);
+    const txBelongs = (t) => t && t.category === oldName && (!typeStrict || (t.type || 'expense') === catType);
+
+    if (nameChanged && _isCloudUser()) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        window.showAlert(state.lang === 'el'
+          ? 'Η μετονομασία κατηγορίας χρειάζεται σύνδεση στο internet, ώστε να ενημερωθούν μαζί και οι κινήσεις σας σε όλες τις συσκευές. Δεν άλλαξε τίποτα.'
+          : 'Renaming a category needs an internet connection so your transactions are updated on every device too. Nothing was changed.');
+        return;
+      }
+      const ok = await _renameCategoryInCloud(cat, oldName, name, catType, typeStrict, {
+        icon: newCategorySelectedIcon,
+        color: newCategorySelectedColor,
+        hidden: !!cat.hidden
+      });
+      if (!ok) return;
     }
 
     const now = new Date().toISOString();
@@ -1055,7 +1283,7 @@ function saveNewCategoryFromPicker() {
     let transactionsUpdated = 0;
     if (nameChanged) {
       state.transactions.forEach(t => {
-        if (t.category === oldName) {
+        if (txBelongs(t)) {
           t.category = name;
           transactionsUpdated++;
         }
@@ -1063,43 +1291,27 @@ function saveNewCategoryFromPicker() {
       if (transactionsUpdated > 0) {
         localStorage.setItem('offline_transactions', JSON.stringify(state.transactions));
       }
+      _renameCategoryReferencesLocally(oldName, name, catType);
+      // Cloud users: only if the cloud templates were renamed too, so local and
+      // cloud never disagree. Local-only users: always.
+      if (!_isCloudUser() || _lastRenameTemplatesSynced) {
+        _renameCategoryInTemplatesLocally(oldName, name, catType, typeStrict);
+      }
     }
 
     saveCategoriesToStorage();
 
-    // Cloud sync
-    if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
+    // Cloud sync for icon/colour-only edits (a rename was already written to
+    // the cloud, together with icon/colour, before the local change above).
+    if (!nameChanged && _isCloudUser()) {
       try {
-        if (nameChanged) {
-          // Update category name
-          state.supabaseClient.from('categories').update({
-            name: cat.name,
-            icon: cat.icon,
-            color: cat.color,
-            hidden: !!cat.hidden,
-            updated_at: now
-          }).eq('id', cat.id)
-            .then(({ error }) => { if (error) console.warn('Cloud category rename warning:', error); });
-            
-          if (transactionsUpdated > 0) {
-             let query = state.supabaseClient.from('transactions').update({ category: name }).eq('category', oldName);
-             if (state.userProfile && state.userProfile.family_id) {
-               query = query.eq('family_id', state.userProfile.family_id);
-             } else {
-               query = query.eq('user_id', state.currentUser.id);
-             }
-             query.then(({ error }) => { if (error) console.warn('Cloud transactions rename warning:', error); });
-          }
-        } else {
-          // Only icon / color / details changed
-          state.supabaseClient.from('categories').update({
-            icon: cat.icon,
-            color: cat.color,
-            hidden: !!cat.hidden,
-            updated_at: now
-          }).eq('id', cat.id)
-            .then(({ error }) => { if (error) console.warn('Cloud category update warning:', error); });
-        }
+        state.supabaseClient.from('categories').update({
+          icon: cat.icon,
+          color: cat.color,
+          hidden: !!cat.hidden,
+          updated_at: now
+        }).eq('id', cat.id)
+          .then(({ error }) => { if (error) console.warn('Cloud category update warning:', error); });
       } catch (e) {
         console.warn('Cloud category edit sync failed:', e);
       }
@@ -1152,21 +1364,42 @@ function saveNewCategoryFromPicker() {
     remCatTombFn(name, newCategoryDialogType);
   }
 
-  // Clear cloud tombstone if any existed previously
+  // Clear cloud tombstone if any existed previously. The delete flow writes the
+  // key as "<type>:::<name without emoji/accents/punctuation>" (dataIntegrityService
+  // _getCategoryKey); the plain lower-cased key is kept for older tombstones.
+  // Even if this request never reaches the server, the re-creation marker set by
+  // removeDeletedCategoryTombstone() stops the old tombstone from hiding it again.
   if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
     try {
-      const tombstoneKey = `${newCategoryDialogType || 'expense'}:::${String(name).toLowerCase()}`;
-      state.supabaseClient
-        .from('sync_tombstones')
-        .delete()
-        .eq('table_name', 'categories')
-        .in('row_id', [newCategory.id, tombstoneKey])
-        .then(() => {}).catch(() => {});
+      const catTypeForKey = newCategoryDialogType || 'expense';
+      const keyFn = (typeof getCategoryTombstoneKey === 'function')
+        ? getCategoryTombstoneKey
+        : ((typeof window !== 'undefined' && typeof window.getCategoryTombstoneKey === 'function') ? window.getCategoryTombstoneKey : null);
+      const uuidFn = (typeof getCategoryTombstoneUuid === 'function')
+        ? getCategoryTombstoneUuid
+        : ((typeof window !== 'undefined' && typeof window.getCategoryTombstoneUuid === 'function') ? window.getCategoryTombstoneUuid : null);
+      // UUID ids and legacy text keys in separate requests: one non-UUID value
+      // makes a uuid column reject the whole filter.
+      const uuidIds = [newCategory.id];
+      if (uuidFn) uuidIds.push(uuidFn(name, catTypeForKey));
+      const legacyKeys = [`${catTypeForKey}:::${String(name).toLowerCase()}`];
+      if (keyFn) legacyKeys.push(keyFn(name, catTypeForKey));
+      [uuidIds, Array.from(new Set(legacyKeys))].forEach(batch => {
+        state.supabaseClient
+          .from('sync_tombstones')
+          .delete()
+          .eq('table_name', 'categories')
+          .in('row_id', batch)
+          .then(() => {}, () => {});
+      });
     } catch (_) {}
   }
 
-  // Sync to cloud if enabled
+  // Sync to cloud if enabled. Until the insert is confirmed the category is
+  // flagged, so the next sync uploads it if this request fails or is offline.
   if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
+    newCategory._pendingUpload = true;
+    saveCategoriesToStorage();
     try {
       state.supabaseClient
         .from('categories')
@@ -1182,8 +1415,13 @@ function saveNewCategoryFromPicker() {
           updated_at: newCategory.updated_at
         })
         .then(({ error }) => {
-          if (error) console.warn('Cloud category insert warning:', error);
-        });
+          if (error) {
+            console.warn('Cloud category insert warning:', error);
+            return;
+          }
+          delete newCategory._pendingUpload;
+          saveCategoriesToStorage();
+        }, () => { /* offline: uploaded by the next sync */ });
     } catch (e) {
       console.warn('Cloud category insert catch:', e);
     }

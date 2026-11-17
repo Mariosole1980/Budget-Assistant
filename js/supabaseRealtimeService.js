@@ -861,17 +861,25 @@ function getTableCursor(cursors, table) {
 
 // Write durable tombstones for deleted rows so other devices can apply the
 // deletion without a full re-fetch. Best-effort; never throws.
-async function writeSyncTombstones(tableName, rowIds) {
+async function writeSyncTombstones(tableName, rowIds, opts) {
   if (!state.supabaseClient || !state.currentUser) return;
   if (!Array.isArray(rowIds) || rowIds.length === 0) return;
   const userId = state.currentUser.id;
   const familyId = state.userProfile ? state.userProfile.family_id : null;
-  const rows = rowIds.map(rid => ({
-    table_name: tableName,
-    row_id: rid,
-    user_id: userId,
-    family_id: familyId
-  }));
+  // refreshDeletedAt: on conflict the upsert only updates the columns sent, so
+  // without it a repeat delete keeps the FIRST deleted_at (category/subcategory
+  // callers need the new time to beat an earlier re-creation).
+  const deletedAt = (opts && opts.refreshDeletedAt) ? new Date().toISOString() : null;
+  const rows = rowIds.map(rid => {
+    const row = {
+      table_name: tableName,
+      row_id: rid,
+      user_id: userId,
+      family_id: familyId
+    };
+    if (deletedAt) row.deleted_at = deletedAt;
+    return row;
+  });
   try {
     await promiseTimeout(
       state.supabaseClient.from('sync_tombstones').upsert(rows, { onConflict: 'table_name,row_id' }),
@@ -1027,6 +1035,10 @@ async function fetchIncrementalTombstones(cursor) {
 // this device was offline would be retained as a "local custom" category and
 // re-inserted into the cloud. Best-effort: callers treat failures as no tombstones.
 async function fetchCategoryTombstones() {
+  return fetchTombstonesForTable('categories');
+}
+
+async function fetchTombstonesForTable(tableName) {
   const pageSize = 1000;
   let allTombstones = [];
   let lastTs = null;
@@ -1038,7 +1050,7 @@ async function fetchCategoryTombstones() {
     let q = state.supabaseClient
       .from('sync_tombstones')
       .select('*')
-      .eq('table_name', 'categories')
+      .eq('table_name', tableName)
       .order('deleted_at', { ascending: true })
       .order('id', { ascending: true })
       .limit(pageSize);
@@ -1066,8 +1078,18 @@ async function fetchCategoryTombstones() {
 // Merge cloud category tombstones into the local tombstone registry. Only the
 // row id is available from sync_tombstones; identity matching is enough because
 // cache entries, cloud rows and queue payloads all carry the same category id.
-function applyCategoryTombstones(tombstoneRows) {
+function applyCategoryTombstones(tombstoneRows, cloudCategories) {
   if (!Array.isArray(tombstoneRows) || tombstoneRows.length === 0) return 0;
+
+  // Name tombstones are stored as name-derived UUIDs (the row_id column is a
+  // uuid): resolve them against every category this device knows.
+  const indexFn = (typeof buildCategoryTombstoneUuidIndex === 'function')
+    ? buildCategoryTombstoneUuidIndex
+    : ((typeof window !== 'undefined' && typeof window.buildCategoryTombstoneUuidIndex === 'function') ? window.buildCategoryTombstoneUuidIndex : null);
+  const defaultCats = (typeof DEFAULT_CATEGORIES !== 'undefined' && Array.isArray(DEFAULT_CATEGORIES))
+    ? DEFAULT_CATEGORIES
+    : ((typeof window !== 'undefined' && Array.isArray(window.DEFAULT_CATEGORIES)) ? window.DEFAULT_CATEGORIES : []);
+  const nameIndex = indexFn ? indexFn([cloudCategories || [], state.categories || [], defaultCats]) : new Map();
 
   const recCatTombFn = (typeof recordDeletedCategory === 'function')
     ? recordDeletedCategory
@@ -1078,21 +1100,105 @@ function applyCategoryTombstones(tombstoneRows) {
         : null));
   if (!recCatTombFn) return 0;
 
+  const supersededFn = (typeof isCategoryTombstoneSuperseded === 'function')
+    ? isCategoryTombstoneSuperseded
+    : ((typeof window !== 'undefined' && typeof window.isCategoryTombstoneSuperseded === 'function')
+      ? window.isCategoryTombstoneSuperseded
+      : () => false);
+
   let applied = 0;
+  const staleCloudRowIds = [];
   tombstoneRows.forEach(tb => {
     if (!tb || tb.table_name !== 'categories' || !tb.row_id) return;
     const rowIdStr = String(tb.row_id);
     if (rowIdStr.includes(':::')) {
+      // The user re-created this category after the tombstone was written:
+      // ignore it (and clean it up in the cloud) instead of hiding it again.
+      if (supersededFn(rowIdStr, tb.deleted_at)) {
+        staleCloudRowIds.push(rowIdStr);
+        return;
+      }
       const parts = rowIdStr.split(':::');
       const tombType = parts[0] || 'expense';
       const tombName = parts.slice(1).join(':::');
-      recCatTombFn(null, tombName, tombType, { writeCloudTombstone: false });
+      // Deletes written before type-strict tombstones existed keep their old
+      // cross-type effect, so nothing hidden today reappears.
+      const strictType = !!(tb.deleted_at && Date.parse(tb.deleted_at) >= TYPE_STRICT_CATEGORY_TOMBSTONES_SINCE);
+      recCatTombFn(null, tombName, tombType, { writeCloudTombstone: false, strictType });
+    } else if (nameIndex.has(rowIdStr)) {
+      // Name-derived UUID (written by this version onward → type-strict).
+      const named = nameIndex.get(rowIdStr);
+      if (supersededFn(named.key, tb.deleted_at)) {
+        staleCloudRowIds.push(rowIdStr);
+        return;
+      }
+      recCatTombFn(null, named.name, named.type, { writeCloudTombstone: false, strictType: true });
     } else {
       recCatTombFn(rowIdStr, null, null, { writeCloudTombstone: false });
     }
     applied++;
   });
+
+  if (staleCloudRowIds.length > 0 && state.supabaseClient && state.currentUser) {
+    // UUID and legacy text keys go in separate requests: one non-UUID value
+    // would make a uuid column reject the whole filter.
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    [staleCloudRowIds.filter(r => uuidRe.test(r)), staleCloudRowIds.filter(r => !uuidRe.test(r))].forEach(batch => {
+      if (batch.length === 0) return;
+      try {
+        state.supabaseClient
+          .from('sync_tombstones')
+          .delete()
+          .eq('table_name', 'categories')
+          .in('row_id', batch)
+          .then(() => {}, () => {});
+      } catch (_) { /* best effort */ }
+    });
+  }
   return applied;
+}
+
+// Category tombstones written from this release on only hide their own type.
+const TYPE_STRICT_CATEGORY_TOMBSTONES_SINCE = Date.parse('2026-11-17T00:00:00Z');
+
+/**
+ * Upload categories that were created while the cloud insert could not run
+ * (offline / failed request). Only categories flagged `_pendingUpload` by the
+ * create flow are sent, so categories that existed before this logic was added
+ * are never touched. The flag is cleared once the row is in the cloud.
+ */
+function uploadPendingLocalCategories(candidates) {
+  if (!state.supabaseClient || !state.currentUser) return;
+  const pending = (Array.isArray(candidates) ? candidates : []).filter(c => c && c._pendingUpload && c.id && c.name);
+  if (pending.length === 0) return;
+  const familyId = state.userProfile ? state.userProfile.family_id : null;
+  pending.forEach(cat => {
+    try {
+      state.supabaseClient
+        .from('categories')
+        .upsert({
+          id: cat.id,
+          user_id: state.currentUser.id,
+          family_id: familyId,
+          name: cat.name,
+          type: cat.type || 'expense',
+          icon: cat.icon || '',
+          color: cat.color || '',
+          hidden: !!cat.hidden,
+          subcategories: Array.isArray(cat.subcategories) ? cat.subcategories : [],
+          created_at: cat.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' })
+        .then(({ error }) => {
+          if (error) {
+            console.warn('[CategorySync] pending category upload failed:', error.message || error);
+            return;
+          }
+          delete cat._pendingUpload;
+          try { localStorage.setItem('offline_categories', JSON.stringify(state.categories)); } catch (_) { }
+        }, () => { });
+    } catch (_) { /* retried on the next sync */ }
+  });
 }
 
 // Apply incremental transaction rows + tombstones into local state.
@@ -1280,12 +1386,19 @@ async function forceSyncNow(silent = false) {
       const categoryTombstonesPromise = fetchCategoryTombstones()
         .then(rows => ({ data: rows, error: null }))
         .catch(error => ({ data: [], error }));
-      const [catsRes, accsRes, tempsRes, catTombRes] = await promiseTimeout(
+      // Subcategory deletes from other devices (v2 rows only; see
+      // dataIntegrityService SUBCATEGORY_TOMBSTONE_TABLE). Best-effort.
+      const subcategoryTombstoneTable = (typeof window !== 'undefined' && window.SUBCATEGORY_TOMBSTONE_TABLE) || 'subcategories_v2';
+      const subcategoryTombstonesPromise = fetchTombstonesForTable(subcategoryTombstoneTable)
+        .then(rows => ({ data: rows, error: null }))
+        .catch(error => ({ data: [], error }));
+      const [catsRes, accsRes, tempsRes, catTombRes, subTombRes] = await promiseTimeout(
         Promise.all([
           catsQuery,
           accsQuery,
           tempsQuery.then(r => r, () => ({ data: [], error: null })),
-          categoryTombstonesPromise
+          categoryTombstonesPromise,
+          subcategoryTombstonesPromise
         ]),
         15000
       );
@@ -1293,7 +1406,13 @@ async function forceSyncNow(silent = false) {
       if (catTombRes && catTombRes.error) {
         console.warn('[DataIntegrity] Category tombstone fetch warning:', catTombRes.error.message || catTombRes.error);
       }
-      applyCategoryTombstones(catTombRes && catTombRes.data);
+      applyCategoryTombstones(catTombRes && catTombRes.data, catsRes && catsRes.data);
+      if (subTombRes && Array.isArray(subTombRes.data) && subTombRes.data.length > 0) {
+        const applySubTombFn = (typeof applySubcategoryTombstones === 'function')
+          ? applySubcategoryTombstones
+          : ((typeof window !== 'undefined' && typeof window.applySubcategoryTombstones === 'function') ? window.applySubcategoryTombstones : null);
+        if (applySubTombFn) applySubTombFn(subTombRes.data);
+      }
 
       if (!catsRes.error && catsRes.data) {
         const isCatDeletedFn = (typeof isCategoryDeleted === 'function')
@@ -1335,11 +1454,13 @@ async function forceSyncNow(silent = false) {
             return true;
           });
 
-          const cloudNames = new Set(activeCloudCats.map(c => (c && c.name ? c.name.trim().toLowerCase() : '')));
+          // Name + type: a local income "X" must survive a cloud expense "X".
+          const catIdentity = (c) => `${(c && c.type) || 'expense'}|${c && c.name ? c.name.trim().toLowerCase() : ''}`;
+          const cloudNames = new Set(activeCloudCats.map(catIdentity));
           const localCustom = (state.categories || []).filter(c => {
             if (!c || !c.name || c.is_deleted) return false;
             if (isCatDeletedFn(c.id, c.name, c.type)) return false;
-            return !cloudNames.has(c.name.trim().toLowerCase());
+            return !cloudNames.has(catIdentity(c));
           });
           state.categories = [...activeCloudCats, ...localCustom];
           state.categories.forEach(cat => {
@@ -1349,6 +1470,7 @@ async function forceSyncNow(silent = false) {
             cat.deleted_subcategories = Array.from(new Set([...existingDeleted, ...regDeleted]));
           });
           deduplicateCategories();
+          uploadPendingLocalCategories(localCustom);
         } else {
           // Cloud categories empty (e.g. newly registered account) -> preserve local categories or seed with non-deleted defaults
           if (!state.categories || state.categories.length === 0) {
@@ -1729,7 +1851,9 @@ function startPartnerSyncPolling() {
     fetchIncrementalTransactions,
     fetchIncrementalTombstones,
     fetchCategoryTombstones,
+    fetchTombstonesForTable,
     applyCategoryTombstones,
+    uploadPendingLocalCategories,
     writeSyncTombstones,
     ensureIncrementalSyncCapability,
     forceSyncNow,

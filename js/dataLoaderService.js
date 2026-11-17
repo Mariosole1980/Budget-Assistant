@@ -485,11 +485,13 @@ async function loadData() {
         if (c.name && pendingDeleteCatNames.has(c.name.trim().toLowerCase())) return false;
         return true;
       });
-      const cloudCatNames = new Set(activeCloudCategories.map(c => c && c.name ? c.name.trim().toLowerCase() : ''));
+      // Name + type: a local income "X" must survive a cloud expense "X".
+      const catIdentity = (c) => `${(c && c.type) || 'expense'}|${c && c.name ? c.name.trim().toLowerCase() : ''}`;
+      const cloudCatNames = new Set(activeCloudCategories.map(catIdentity));
       const localCustomCats = (state.categories || []).filter(c => {
         if (!c || !c.name) return false;
         if (isCatDeletedFn(c.id, c.name, c.type)) return false;
-        return !cloudCatNames.has(c.name.trim().toLowerCase());
+        return !cloudCatNames.has(catIdentity(c));
       });
 
       state.categories = [...activeCloudCategories, ...localCustomCats];

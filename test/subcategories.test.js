@@ -86,6 +86,9 @@ global.DEFAULT_SUBCATEGORIES_MAP = BAConstants.DEFAULT_SUBCATEGORIES_MAP;
 global._subcatUndoTimer = null;
 global._lastSubcatDeleteBackup = null;
 
+eval(extractFn('_blockFamilyMemberEdit'));
+eval(extractFn('_blockOfflineCloudRewrite'));
+eval(extractFn('_inferCategoryType'));
 eval(extractFn('getSubcategoriesStatsForCategory'));
 eval(extractFn('getSortedSubcategoriesForCategory'));
 eval(extractFn('getSubcategoriesForCategory'));

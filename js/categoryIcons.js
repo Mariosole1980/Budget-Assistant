@@ -592,14 +592,28 @@
   /**
    * Renders a single icon glyph (FontAwesome <i>, Custom SVG, or emoji text <span>).
    */
+  // Icon/colour values come from category rows that any family member can
+  // write; keep them inert inside HTML. Legitimate values (FontAwesome classes,
+  // emoji, "#rrggbb", "rgba(…)") render exactly as before.
+  function _escAttr(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
+  function _safeCssColor(c, fallback) {
+    const s = String(c || '').trim();
+    return /^[#a-zA-Z0-9(),.%\s-]{1,40}$/.test(s) ? s : (fallback || '#78909c');
+  }
+
   function renderIconGlyph(iconClass, customClass = '', extraStyle = '') {
     if (iconClass === 'fa-solid fa-scooter' || iconClass === 'fa-scooter' || iconClass === 'scooter') {
       return `<svg class="fa-svg-icon ${customClass}" viewBox="0 0 512 512" fill="currentColor" style="width: 1em; height: 1em; vertical-align: -0.125em; display: inline-block;" ${extraStyle} aria-hidden="true"><path d="${SCOOTER_SVG_PATH}"/></svg>`;
     }
     if (isVectorIcon(iconClass)) {
-      return `<i class="${iconClass} ${customClass}" ${extraStyle}></i>`;
+      return `<i class="${_escAttr(iconClass)} ${customClass}" ${extraStyle}></i>`;
     }
-    return `<span class="${customClass}" ${extraStyle}>${iconClass || '🧩'}</span>`;
+    return `<span class="${customClass}" ${extraStyle}>${_escAttr(iconClass || '🧩')}</span>`;
   }
 
   /**
@@ -615,7 +629,7 @@
     } = options;
 
     const visual = getCategoryVisual(categoryInput, transType);
-    const color = customColor || visual.color || '#78909c';
+    const color = _safeCssColor(customColor || visual.color || '#78909c');
     const bgGlow = hexToRgba(color, 0.15);
     const borderGlow = hexToRgba(color, 0.28);
 

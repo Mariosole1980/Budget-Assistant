@@ -39,6 +39,46 @@ let _lastSubcatDeleteBackup = null;
 let _subcatUndoTimer = null;
 let _subcatUndoActiveCallback = null;
 
+// Shared family categories: only the family admin may update the category row
+// (RLS), so a member's subcategory change would fail silently in the cloud and
+// be undone by the next sync. Returns true when the action was blocked.
+function _blockFamilyMemberEdit(cat) {
+  const blockedFn = (typeof window !== 'undefined' && typeof window.isFamilyCategoryEditBlocked === 'function')
+    ? window.isFamilyCategoryEditBlocked : null;
+  if (blockedFn && cat && blockedFn(cat)) {
+    if (typeof window.alertFamilyCategoryAdminOnly === 'function') window.alertFamilyCategoryAdminOnly();
+    return true;
+  }
+  return false;
+}
+
+// Renaming a subcategory rewrites transactions; doing it offline would be
+// reverted by the next sync, so cloud users must be online.
+function _blockOfflineCloudRewrite() {
+  const isCloud = !!(state.isSupabaseEnabled && state.supabaseClient && state.currentUser);
+  if (isCloud && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (typeof window !== 'undefined' && typeof window.showAlert === 'function') {
+      window.showAlert(state.lang === 'el'
+        ? 'Η μετονομασία υποκατηγορίας χρειάζεται σύνδεση στο internet, ώστε να ενημερωθούν μαζί και οι κινήσεις σας. Δεν άλλαξε τίποτα.'
+        : 'Renaming a subcategory needs an internet connection so your transactions are updated too. Nothing was changed.');
+    }
+    return true;
+  }
+  return false;
+}
+
+// When a category object is missing locally, infer its type from the
+// transactions that use it instead of always creating an "expense" category.
+function _inferCategoryType(categoryName) {
+  const counts = { expense: 0, income: 0 };
+  (state.transactions || []).forEach(t => {
+    if (t && t.category === categoryName && (t.type === 'income' || t.type === 'expense')) counts[t.type]++;
+  });
+  if (counts.income > counts.expense) return 'income';
+  if (counts.expense > 0) return 'expense';
+  return (typeof window !== 'undefined' && window._categoryManagerType === 'income') ? 'income' : 'expense';
+}
+
 function showSubcatUndoSnackbar(message, onUndo) {
   if (_subcatUndoTimer) {
     clearTimeout(_subcatUndoTimer);
@@ -255,12 +295,14 @@ async function renameSubcategoryGlobally(categoryName, oldSub, newSub) {
     return cClean === cleanedCat || cClean === dispCat || cNorm === normCat || (normDisp && cNorm === normDisp);
   });
 
+  if (_blockFamilyMemberEdit(cat) || _blockOfflineCloudRewrite()) return;
+
   const now = new Date().toISOString();
   if (!cat) {
     cat = {
       id: typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID(),
       name: categoryName,
-      type: 'expense',
+      type: _inferCategoryType(categoryName),
       subcategories: [newSub.trim()],
       deleted_subcategories: [oldSub.trim()],
       user_id: state.currentUser ? state.currentUser.id : null,
@@ -326,9 +368,15 @@ async function renameSubcategoryGlobally(categoryName, oldSub, newSub) {
 
   // 2. Update transactions
   let updatedCount = 0;
+  // The exact stored spellings that were changed locally, so the cloud update
+  // touches the very same rows (case / emoji variants included).
+  const changedCategoryNames = new Set();
+  const changedSubNames = new Set();
   (state.transactions || []).forEach(t => {
     if (t && t.category && stripLeadingEmoji(t.category).toUpperCase().trim() === cleanedCat) {
       if (t.subcategory && t.subcategory.trim().toLowerCase() === oldSub.trim().toLowerCase()) {
+        changedCategoryNames.add(t.category);
+        changedSubNames.add(t.subcategory);
         t.subcategory = newSub.trim();
         updatedCount++;
       }
@@ -341,12 +389,19 @@ async function renameSubcategoryGlobally(categoryName, oldSub, newSub) {
     updateUI();
   }
 
-  if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
+  if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser && updatedCount > 0) {
     try {
-      const { error } = await state.supabaseClient
+      const uid = state.currentUser.id;
+      const fid = state.userProfile ? state.userProfile.family_id : null;
+      // The user's own transactions (also from before joining a family) plus
+      // the family's; RLS still limits it to rows the user may update.
+      let q = state.supabaseClient
         .from('transactions')
         .update({ subcategory: newSub.trim() })
-        .match({ user_id: state.currentUser.id, category: categoryName, subcategory: oldSub });
+        .in('category', Array.from(changedCategoryNames))
+        .in('subcategory', Array.from(changedSubNames));
+      q = fid ? q.or(`family_id.eq.${fid},user_id.eq.${uid}`) : q.eq('user_id', uid);
+      const { error } = await q;
 
       if (error) console.warn('Supabase subcategory rename sync error:', error);
     } catch (err) {
@@ -371,12 +426,14 @@ async function deleteSubcategoryGlobally(categoryName, subToDelete) {
     return cClean === cleanedCat || cClean === dispCat || cNorm === normCat || (normDisp && cNorm === normDisp);
   });
 
+  if (_blockFamilyMemberEdit(cat)) return;
+
   const now = new Date().toISOString();
   if (!cat) {
     cat = {
       id: typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID(),
       name: categoryName,
-      type: 'expense',
+      type: _inferCategoryType(categoryName),
       subcategories: [],
       deleted_subcategories: [subToDelete.trim()],
       user_id: state.currentUser ? state.currentUser.id : null,

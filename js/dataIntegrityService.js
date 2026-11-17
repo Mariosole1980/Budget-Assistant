@@ -38,10 +38,12 @@
 async function cleanDuplicateCategories() {
   const targetCategoryName = '🧾ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ';
 
-  // Find bad categories in the categories list
+  // Find bad categories in the categories list.
+  // Only the specific mojibake this repair was written for ('茶' from a broken
+  // emoji decode) is matched. A blanket CJK check used to rewrite ANY category
+  // containing Chinese/Japanese characters into '🧾ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ' on every load.
   const badCategories = state.categories.filter(c => c.name && (
     c.name.includes('茶') ||
-    /[\u4e00-\u9fff]/.test(c.name) ||
     (c.name.includes('ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ') && c.name !== '🧾ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ')
   ));
 
@@ -50,7 +52,6 @@ async function cleanDuplicateCategories() {
   state.transactions.forEach(t => {
     if (t.category && (
       t.category.includes('茶') ||
-      /[\u4e00-\u9fff]/.test(t.category) ||
       (t.category.includes('ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ') && t.category !== '🧾ΦΟΡΟΙ/ΛΟΓΙΣΤΗΣ')
     )) {
       badCategoryNamesInTrans.add(t.category);
@@ -519,6 +520,18 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
   // ---------------------------------------------------------------------------
   const _DELETED_CATEGORIES_LS_KEY = 'ba_deleted_categories';
   const _DELETED_SUBCATEGORIES_LS_KEY = 'ba_deleted_subcategories';
+  const _UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Re-created categories/subcategories: key -> ISO time of the re-creation. A
+  // cloud tombstone that is OLDER than the re-creation must not hide it again
+  // (the cloud tombstone may still exist if the re-create happened offline or
+  // the old app wrote it under a differently-normalised key).
+  const _RECREATED_CATEGORIES_LS_KEY = 'ba_recreated_categories';
+  const _RECREATED_SUBCATEGORIES_LS_KEY = 'ba_recreated_subcategories';
+  // Cloud table name for subcategory tombstones written by this version onward.
+  // The legacy 'subcategories' rows were never read by any app version, so they
+  // are intentionally left unread: reading them now would suddenly hide old
+  // subcategories on other devices, changing what users already see.
+  const SUBCATEGORY_TOMBSTONE_TABLE = 'subcategories_v2';
 
   // Tombstones are scoped per account (and separately for guest sessions) so that
   // logout never wipes a user's delete history, while one account's deleted
@@ -638,7 +651,144 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
     }
   }
 
-  function recordDeletedCategory(id, name, type, { writeCloudTombstone = true } = {}) {
+  // Keys of tombstones recorded before type-strict deletes existed. Only these
+  // keep the old behaviour of also hiding a same-named category of the OTHER type,
+  // so nothing that is hidden today becomes visible after the update.
+  function _getLegacyDeletedCategoryKeys() {
+    try {
+      const raw = _readTombstoneRaw(_DELETED_CATEGORIES_LS_KEY);
+      if (!raw) return new Set();
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return new Set();
+      const keys = new Set();
+      list.forEach(item => {
+        if (typeof item === 'string') {
+          if (item.includes(':::')) keys.add(item);
+        } else if (item && !item.strictType && (item.key || item.name)) {
+          keys.add(item.key || _getCategoryKey(item.name, item.type));
+        }
+      });
+      return keys;
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function _readRecreatedMap(baseKey) {
+    try {
+      const raw = _readTombstoneRaw(baseKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function _markRecreated(baseKey, key) {
+    if (!key) return;
+    const map = _readRecreatedMap(baseKey);
+    map[key] = new Date().toISOString();
+    _writeTombstoneRaw(baseKey, JSON.stringify(map));
+  }
+
+  function _clearRecreated(baseKey, key) {
+    if (!key) return;
+    const map = _readRecreatedMap(baseKey);
+    if (map[key]) {
+      delete map[key];
+      _writeTombstoneRaw(baseKey, JSON.stringify(map));
+    }
+  }
+
+  /** Canonical cloud/local tombstone key for a category: "<type>:::<normalised name>". */
+  function getCategoryTombstoneKey(name, type) {
+    return _getCategoryKey(name, type);
+  }
+
+  // ---------------------------------------------------------------------------
+  // NAME-DERIVED TOMBSTONE IDS
+  // sync_tombstones.row_id is a UUID column, so a name key such as
+  // "expense:::δωρα" (or "cat:::sub") can never be stored there: the whole
+  // upsert used to fail, taking the category's own id tombstone down with it.
+  // Instead a deterministic UUID is derived from the normalised key. Every
+  // device derives the same UUID for the same name and matches it against the
+  // categories/subcategories it knows. Valid in a uuid AND in a text column.
+  // ---------------------------------------------------------------------------
+  function _hash53(str, seed) {
+    let h1 = 0xdeadbeef ^ seed;
+    let h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+
+  function _uuidFromString(str) {
+    const hex = [0x9e3779b1, 0x85ebca6b, 0xc2b2ae35]
+      .map(seed => _hash53(String(str), seed).toString(16).padStart(14, '0'))
+      .join('')
+      .slice(0, 32);
+    const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  }
+
+  /** Cloud tombstone row id for a deleted category name (type-scoped). */
+  function getCategoryTombstoneUuid(name, type) {
+    return _uuidFromString('ba-tomb:categories:' + _getCategoryKey(name, type));
+  }
+
+  function _subcategoryKey(categoryName, subcategoryName) {
+    return `${_cleanStr(categoryName)}:::${_cleanStr(subcategoryName)}`;
+  }
+
+  /** Cloud tombstone row id for a deleted subcategory of a category. */
+  function getSubcategoryTombstoneUuid(categoryName, subcategoryName) {
+    return _uuidFromString('ba-tomb:subcategories:' + _subcategoryKey(categoryName, subcategoryName));
+  }
+
+  /**
+   * Map name-derived tombstone UUID -> { name, type, key } for every category the
+   * device knows about, so a cloud name tombstone can be resolved back.
+   */
+  function buildCategoryTombstoneUuidIndex(categoryLists) {
+    const index = new Map();
+    (Array.isArray(categoryLists) ? categoryLists : []).forEach(list => {
+      (Array.isArray(list) ? list : []).forEach(c => {
+        if (!c || !c.name) return;
+        const type = c.type || 'expense';
+        const uuid = getCategoryTombstoneUuid(c.name, type);
+        if (!index.has(uuid)) index.set(uuid, { name: c.name, type, key: _getCategoryKey(c.name, type) });
+      });
+    });
+    return index;
+  }
+
+  /**
+   * True when a cloud tombstone (row_id + deleted_at) predates a local
+   * re-creation of the same category, i.e. it must be ignored.
+   */
+  function isCategoryTombstoneSuperseded(rowId, deletedAt) {
+    if (!rowId || !String(rowId).includes(':::')) return false;
+    return _isSupersededByRecreation(_RECREATED_CATEGORIES_LS_KEY, String(rowId), deletedAt);
+  }
+
+  function _isSupersededByRecreation(baseKey, key, deletedAt) {
+    const recreatedAt = _readRecreatedMap(baseKey)[key];
+    if (!recreatedAt) return false;
+    if (!deletedAt) return true;
+    // Compare as instants: Postgres ("…+00:00", microseconds) and JS ("…Z")
+    // timestamps are not lexicographically comparable.
+    const del = Date.parse(deletedAt);
+    const rec = Date.parse(recreatedAt);
+    if (isNaN(del) || isNaN(rec)) return true;
+    return del <= rec;
+  }
+
+  function recordDeletedCategory(id, name, type, { writeCloudTombstone = true, strictType = true } = {}) {
     try {
       const raw = _readTombstoneRaw(_DELETED_CATEGORIES_LS_KEY);
       const list = raw ? JSON.parse(raw) : [];
@@ -651,17 +801,23 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
         key: key,
         name: name || '',
         type: type || 'expense',
-        deleted_at: new Date().toISOString()
+        deleted_at: new Date().toISOString(),
+        // Type-strict: deleting the expense "X" must not hide the income "X".
+        strictType: !!strictType
       };
       const exists = cleanList.some(c => (id && c.id && String(c.id) === String(id)) || (key && c.key === key));
       if (!exists) {
         cleanList.push(item);
         _writeTombstoneRaw(_DELETED_CATEGORIES_LS_KEY, JSON.stringify(cleanList.slice(-500)));
       }
+      // A fresh local delete cancels an earlier re-creation marker for the name.
+      if (writeCloudTombstone && key) _clearRecreated(_RECREATED_CATEGORIES_LS_KEY, key);
       if (writeCloudTombstone) {
+        // UUIDs only: a non-UUID value in the batch makes the uuid column reject
+        // the whole upsert (including the category's own id tombstone).
         const tombstoneIds = [];
-        if (id) tombstoneIds.push(String(id));
-        if (key) tombstoneIds.push(String(key));
+        if (id && _UUID_RE.test(String(id))) tombstoneIds.push(String(id));
+        if (name) tombstoneIds.push(getCategoryTombstoneUuid(name, type));
         const tombFn = (typeof writeSyncTombstones === 'function')
           ? writeSyncTombstones
           : ((typeof window !== 'undefined' && typeof window.writeSyncTombstones === 'function')
@@ -670,7 +826,10 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
               ? window.SupabaseRealtimeService.writeSyncTombstones
               : null));
         if (tombFn && tombstoneIds.length > 0) {
-          tombFn('categories', tombstoneIds).catch(e => console.warn('[DataIntegrity] Category tombstone write failed:', e));
+          // refreshDeletedAt: a repeat delete (after a re-create) must carry a
+          // NEW deleted_at, otherwise it looks older than the re-creation.
+          const p = tombFn('categories', tombstoneIds, { refreshDeletedAt: true });
+          if (p && typeof p.catch === 'function') p.catch(e => console.warn('[DataIntegrity] Category tombstone write failed:', e));
         }
       }
     } catch (e) {
@@ -698,8 +857,11 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
       const key = _getCategoryKey(name, type);
       const keys = getDeletedCategoryKeys();
       if (keys.has(key)) return true;
+      // Cross-type match only for legacy (pre type-strict) tombstones, so every
+      // category hidden today stays hidden, while new deletes stay in their type.
       const cleanName = _cleanStr(name);
-      if (keys.has('expense:::' + cleanName) || keys.has('income:::' + cleanName)) return true;
+      const legacyKeys = _getLegacyDeletedCategoryKeys();
+      if (legacyKeys.has('expense:::' + cleanName) || legacyKeys.has('income:::' + cleanName)) return true;
     }
     return false;
   }
@@ -712,6 +874,7 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
       if (!Array.isArray(list)) return;
       const targetKey = name ? _getCategoryKey(name, type) : null;
       const cleanName = name ? _cleanStr(name) : '';
+      const targetType = String(type || 'expense').trim().toLowerCase();
       const targetId = id ? String(id).trim() : null;
       const filtered = list.filter(item => {
         if (!item) return false;
@@ -719,17 +882,23 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
           const s = item.trim();
           if (targetId && s === targetId) return false;
           if (targetKey && s === targetKey) return false;
-          if (cleanName && (s.endsWith(':::' + cleanName) || s === cleanName)) return false;
+          // Type-less legacy strings: the bare name only.
+          if (cleanName && s === cleanName) return false;
           return true;
         }
         if (targetId && item.id && String(item.id).trim() === targetId) return false;
         const itemKey = item.key || (item.name ? _getCategoryKey(item.name, item.type) : '');
         if (targetKey && itemKey === targetKey) return false;
-        if (cleanName && itemKey && itemKey.endsWith(':::' + cleanName)) return false;
-        if (cleanName && item.name && _cleanStr(item.name) === cleanName) return false;
+        // Same name, same type only: re-creating the expense "X" must not
+        // un-delete the income "X".
+        const itemType = String(item.type || 'expense').trim().toLowerCase();
+        if (cleanName && item.name && _cleanStr(item.name) === cleanName && itemType === targetType) return false;
         return true;
       });
       _writeTombstoneRaw(_DELETED_CATEGORIES_LS_KEY, JSON.stringify(filtered));
+      // Remember the re-creation so an older cloud tombstone cannot hide it again
+      // on the next sync (even if the cloud cleanup below never reaches the server).
+      if (targetKey) _markRecreated(_RECREATED_CATEGORIES_LS_KEY, targetKey);
     } catch (e) {
       console.warn('[DataIntegrity] removeDeletedCategoryTombstone failed:', e);
     }
@@ -758,7 +927,11 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
       _writeTombstoneRaw(_DELETED_SUBCATEGORIES_LS_KEY, JSON.stringify(registry));
 
       if (writeCloudTombstone) {
-        const slug = `${catKey}:::${subKey}`;
+        // A fresh local delete cancels an earlier re-add marker.
+        _clearRecreated(_RECREATED_SUBCATEGORIES_LS_KEY, `${catKey}:::${subKey}`);
+        // Name-derived UUID row id (valid in the uuid column); other devices
+        // resolve it against the subcategories they know.
+        const rowId = getSubcategoryTombstoneUuid(categoryName, subcategoryName);
         const tombFn = (typeof writeSyncTombstones === 'function')
           ? writeSyncTombstones
           : ((typeof window !== 'undefined' && typeof window.writeSyncTombstones === 'function')
@@ -767,7 +940,8 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
               ? window.SupabaseRealtimeService.writeSyncTombstones
               : null));
         if (tombFn) {
-          tombFn('subcategories', [slug]).catch(e => console.warn('[DataIntegrity] Subcategory tombstone write failed:', e));
+          const p = tombFn(SUBCATEGORY_TOMBSTONE_TABLE, [rowId], { refreshDeletedAt: true });
+          if (p && typeof p.catch === 'function') p.catch(e => console.warn('[DataIntegrity] Subcategory tombstone write failed:', e));
         }
       }
     } catch (e) {
@@ -805,24 +979,104 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
     if (!categoryName || !subcategoryName) return;
     try {
       const raw = _readTombstoneRaw(_DELETED_SUBCATEGORIES_LS_KEY);
-      if (!raw) return;
-      const registry = JSON.parse(raw);
-      if (!registry || typeof registry !== 'object') return;
-      const targetCat = _cleanStr(categoryName);
-      const targetSub = _cleanStr(subcategoryName);
-      let changed = false;
-      for (const [key, subs] of Object.entries(registry)) {
-        if (_cleanStr(key) === targetCat && Array.isArray(subs)) {
-          registry[key] = subs.filter(s => _cleanStr(s) !== targetSub);
-          changed = true;
+      const registry = raw ? JSON.parse(raw) : null;
+      if (registry && typeof registry === 'object') {
+        const targetCat = _cleanStr(categoryName);
+        const targetSub = _cleanStr(subcategoryName);
+        let changed = false;
+        for (const [key, subs] of Object.entries(registry)) {
+          if (_cleanStr(key) === targetCat && Array.isArray(subs)) {
+            registry[key] = subs.filter(s => _cleanStr(s) !== targetSub);
+            changed = true;
+          }
         }
-      }
-      if (changed) {
-        _writeTombstoneRaw(_DELETED_SUBCATEGORIES_LS_KEY, JSON.stringify(registry));
+        if (changed) {
+          _writeTombstoneRaw(_DELETED_SUBCATEGORIES_LS_KEY, JSON.stringify(registry));
+        }
       }
     } catch (e) {
       console.warn('[DataIntegrity] removeDeletedSubcategoryTombstone failed:', e);
     }
+    // The subcategory was re-added: an older cloud tombstone must not hide it
+    // again, and the cloud row is removed best-effort.
+    try {
+      const catKey = _cleanStr(categoryName);
+      const subKey = _cleanStr(subcategoryName);
+      _markRecreated(_RECREATED_SUBCATEGORIES_LS_KEY, `${catKey}:::${subKey}`);
+      const s = (typeof state !== 'undefined' && state) ? state : (typeof window !== 'undefined' ? window.state : null);
+      if (s && s.supabaseClient && s.currentUser) {
+        const q = s.supabaseClient
+          .from('sync_tombstones')
+          .delete()
+          .eq('table_name', SUBCATEGORY_TOMBSTONE_TABLE)
+          .eq('row_id', getSubcategoryTombstoneUuid(categoryName, subcategoryName));
+        if (q && typeof q.then === 'function') q.then(() => {}, () => {});
+      }
+    } catch (_) { /* best effort */ }
+  }
+
+  /**
+   * Every (category, subcategory) pair this device knows: default map, the
+   * categories' own lists and the transactions. Used to resolve name-derived
+   * subcategory tombstone UUIDs back to names.
+   */
+  function _knownSubcategoryPairs() {
+    const s = (typeof state !== 'undefined' && state) ? state : (typeof window !== 'undefined' ? window.state : null);
+    const pairs = [];
+    const add = (cat, sub) => {
+      if (cat && sub && String(sub).trim()) pairs.push([String(cat), String(sub).trim()]);
+    };
+    const defaults = (typeof DEFAULT_SUBCATEGORIES_MAP !== 'undefined' && DEFAULT_SUBCATEGORIES_MAP)
+      ? DEFAULT_SUBCATEGORIES_MAP
+      : ((typeof window !== 'undefined' && window.DEFAULT_SUBCATEGORIES_MAP) || {});
+    const categories = (s && Array.isArray(s.categories)) ? s.categories : [];
+    const catNames = new Set(categories.filter(c => c && c.name).map(c => c.name));
+    Object.keys(defaults).forEach(k => catNames.add(k));
+    // Defaults are keyed by their own spelling; pair them with every known
+    // category name that normalises the same way.
+    const defaultsByKey = new Map();
+    Object.keys(defaults).forEach(k => defaultsByKey.set(_cleanStr(k), defaults[k] || []));
+    catNames.forEach(name => {
+      (defaultsByKey.get(_cleanStr(name)) || []).forEach(sub => add(name, sub));
+    });
+    categories.forEach(c => {
+      if (c && c.name && Array.isArray(c.subcategories)) {
+        c.subcategories.forEach(sub => add(c.name, typeof sub === 'string' ? sub : (sub && sub.name)));
+      }
+    });
+    ((s && Array.isArray(s.transactions)) ? s.transactions : []).forEach(t => {
+      if (t && t.category && t.subcategory) add(t.category, t.subcategory);
+    });
+    return pairs;
+  }
+
+  /**
+   * Apply cloud subcategory tombstones (table 'subcategories_v2' only, written
+   * by this version onward) to the local registry, skipping any that predate a
+   * local re-add. Rows that match no subcategory known here are ignored.
+   * @returns {number} how many were applied
+   */
+  function applySubcategoryTombstones(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return 0;
+    const wanted = new Map();
+    rows.forEach(tb => {
+      if (tb && tb.table_name === SUBCATEGORY_TOMBSTONE_TABLE && tb.row_id) wanted.set(String(tb.row_id), tb);
+    });
+    if (wanted.size === 0) return 0;
+    let applied = 0;
+    const seen = new Set();
+    _knownSubcategoryPairs().forEach(([cat, sub]) => {
+      const uuid = getSubcategoryTombstoneUuid(cat, sub);
+      const tb = wanted.get(uuid);
+      if (!tb) return;
+      const dedupe = uuid + '|' + sub.toLowerCase();
+      if (seen.has(dedupe)) return;
+      seen.add(dedupe);
+      if (_isSupersededByRecreation(_RECREATED_SUBCATEGORIES_LS_KEY, _subcategoryKey(cat, sub), tb.deleted_at)) return;
+      recordDeletedSubcategory(cat, sub, { writeCloudTombstone: false });
+      applied++;
+    });
+    return applied;
   }
 
   // Global browser exports
@@ -846,9 +1100,23 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
     window.isSubcategoryDeleted = isSubcategoryDeleted;
     window.getDeletedSubcategoriesForCategory = getDeletedSubcategoriesForCategory;
     window.removeDeletedSubcategoryTombstone = removeDeletedSubcategoryTombstone;
+    window.getCategoryTombstoneKey = getCategoryTombstoneKey;
+    window.getCategoryTombstoneUuid = getCategoryTombstoneUuid;
+    window.getSubcategoryTombstoneUuid = getSubcategoryTombstoneUuid;
+    window.buildCategoryTombstoneUuidIndex = buildCategoryTombstoneUuidIndex;
+    window.isCategoryTombstoneSuperseded = isCategoryTombstoneSuperseded;
+    window.applySubcategoryTombstones = applySubcategoryTombstones;
+    window.SUBCATEGORY_TOMBSTONE_TABLE = SUBCATEGORY_TOMBSTONE_TABLE;
   }
 
   return {
+    getCategoryTombstoneKey,
+    getCategoryTombstoneUuid,
+    getSubcategoryTombstoneUuid,
+    buildCategoryTombstoneUuidIndex,
+    isCategoryTombstoneSuperseded,
+    applySubcategoryTombstones,
+    SUBCATEGORY_TOMBSTONE_TABLE,
     _PERMANENT_DELETED_LS_KEY,
     _RECENTLY_DELETED_LS_KEY,
     _DELETED_CATEGORIES_LS_KEY,

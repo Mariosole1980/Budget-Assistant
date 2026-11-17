@@ -18,6 +18,14 @@
   var window = rootObj;
   var windowObj = rootObj;
 
+  // Category/subcategory names are user (and family-member) controlled text.
+  function _escHtml(s) {
+    if (typeof escapeHtml === 'function') return escapeHtml(s);
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
 function openSettingsCategoryManager() {
   window._categoryManagerType = 'expense';
   try {
@@ -134,7 +142,7 @@ function renderCategoryManagerList() {
       <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
         <i class="fa-solid fa-grip-lines drag-handle" style="color: var(--text-muted); cursor: grab; padding: 4px; font-size: 14px;"></i>
         ${catBadgeHtml}
-        <span style="font-weight: 600; font-size: 14px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}</span>
+        <span style="font-weight: 600; font-size: 14px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${_escHtml(displayName)}</span>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;" class="category-mgr-actions">
         <span style="font-size: 11px; color: var(--text-muted); background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 20px; font-weight:600; flex-shrink:0;">
@@ -146,7 +154,7 @@ function renderCategoryManagerList() {
         <button type="button" class="btn-delete-cat icon-btn" style="font-size: 13px; color: var(--red-negative); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="${lang === 'el' ? 'Διαγραφή' : 'Delete'}">
           <i class="fa-solid fa-trash-can"></i>
         </button>
-        <i class="fa-solid fa-chevron-down category-mgr-chevron" id="chevron-${safeId}" style="font-size: 12px; color: var(--text-muted); margin-left: 4px; transition: transform 0.2s; padding: 4px;"></i>
+        <i class="fa-solid fa-chevron-down category-mgr-chevron" id="chevron-${_escHtml(safeId)}" style="font-size: 12px; color: var(--text-muted); margin-left: 4px; transition: transform 0.2s; padding: 4px;"></i>
       </div>
     `;
 
@@ -284,7 +292,7 @@ function renderCategoryManagerSubcategories(categoryName) {
         <div style="display: flex; align-items: center; gap: 8px;">
           <i class="fa-solid fa-grip-lines drag-handle-sub" style="color: var(--text-muted); cursor: grab; padding: 4px; font-size: 14px;"></i>
           <div style="display: flex; flex-direction: column; gap: 2px;">
-          <span style="font-weight: 500; font-size: 14px; color: var(--text-primary);">${sub}</span>
+          <span style="font-weight: 500; font-size: 14px; color: var(--text-primary);">${_escHtml(sub)}</span>
           <span style="font-size: 11px; color: var(--text-muted);">${usageText}</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -300,7 +308,7 @@ function renderCategoryManagerSubcategories(categoryName) {
       const editView = document.createElement('div');
       editView.style = 'display: none; align-items: center; gap: 8px; width: 100%;';
       editView.innerHTML = `
-        <input type="text" class="form-input" value="${sub}" style="flex: 1; padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid var(--accent); background: var(--bg-main); color: var(--text-primary);">
+        <input type="text" class="form-input" value="${_escHtml(sub)}" style="flex: 1; padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid var(--accent); background: var(--bg-main); color: var(--text-primary);">
         <button class="btn btn-primary" style="padding: 6px 10px; font-size: 12px; border-radius: 6px;"><i class="fa-solid fa-check"></i></button>
         <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 12px; border-radius: 6px;"><i class="fa-solid fa-xmark"></i></button>
       `;
@@ -335,8 +343,8 @@ function renderCategoryManagerSubcategories(categoryName) {
 
       deleteBtn.onclick = async () => {
         const confirmMsg = state.lang === 'el'
-          ? `Θέλετε σίγουρα να διαγράψετε την υποκατηγορία "${sub}";`
-          : `Are you sure you want to delete subcategory "${sub}"?`;
+          ? `Θέλετε σίγουρα να διαγράψετε την υποκατηγορία "${_escHtml(sub)}";`
+          : `Are you sure you want to delete subcategory "${_escHtml(sub)}"?`;
 
         const confirmed = await showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Υποκατηγορίας' : 'Delete Subcategory', '🗑️');
         if (confirmed) {
@@ -421,8 +429,8 @@ async function handleCategoryManagerSubcategoryRename(categoryName, oldSub, newS
   const existingSubcats = getSortedSubcategoriesForCategory(categoryName);
   if (existingSubcats.includes(newSub)) {
     const confirmMsg = state.lang === 'el'
-      ? `Η υποκατηγορία "${newSub}" υπάρχει ήδη. Θέλετε να συγχωνεύσετε την υποκατηγορία "${oldSub}" με την "${newSub}"; Όλες οι συναλλαγές θα ενημερωθούν.`
-      : `Subcategory "${newSub}" already exists. Do you want to merge "${oldSub}" into "${newSub}"? All transactions will be updated.`;
+      ? `Η υποκατηγορία "${_escHtml(newSub)}" υπάρχει ήδη. Θέλετε να συγχωνεύσετε την υποκατηγορία "${_escHtml(oldSub)}" με την "${_escHtml(newSub)}"; Όλες οι συναλλαγές θα ενημερωθούν.`
+      : `Subcategory "${_escHtml(newSub)}" already exists. Do you want to merge "${_escHtml(oldSub)}" into "${_escHtml(newSub)}"? All transactions will be updated.`;
 
     const confirmed = await showConfirm(confirmMsg, state.lang === 'el' ? 'Συγχώνευση Υποκατηγοριών' : 'Merge Subcategories', '🔄');
     if (!confirmed) return;
@@ -446,12 +454,20 @@ function addSubcategoryToCategory(categoryName, subcatName) {
   const cleanSub = subcatName.trim();
   if (!cleanSub) return;
 
+  // Shared family categories: only the family admin may update the row (RLS).
+  if (cat && typeof window.isFamilyCategoryEditBlocked === 'function' && window.isFamilyCategoryEditBlocked(cat)) {
+    if (typeof window.alertFamilyCategoryAdminOnly === 'function') window.alertFamilyCategoryAdminOnly();
+    return;
+  }
+
   const now = new Date().toISOString();
   if (!cat) {
     cat = {
       id: typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID(),
       name: categoryName,
-      type: 'expense',
+      // Not "expense" by default: an income category's subcategory must not
+      // create a phantom expense category.
+      type: (window._categoryManagerType === 'income') ? 'income' : 'expense',
       subcategories: [cleanSub],
       deleted_subcategories: [],
       user_id: state.currentUser ? state.currentUser.id : null,
