@@ -210,6 +210,8 @@ function updateCategoryDisplay() {
   const categoryVal = categoryHidden.value;
   if (!categoryVal) {
     categoryDisplay.innerHTML = `<span class="custom-select-placeholder">${(TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['label_select']) || 'Επιλέξτε...'}</span>`;
+    const emptyIconBox = document.getElementById('trans-category-icon');
+    if (emptyIconBox) emptyIconBox.innerHTML = '<i class="fa-solid fa-shapes"></i>';
     return;
   }
 
@@ -227,6 +229,18 @@ function updateCategoryDisplay() {
     subcatText = subcatCustom.trim();
   } else if (subcatSelect) {
     subcatText = getSubcategoryDisplayName(subcatSelect.trim(), categoryVal);
+  }
+
+  const iconBox = document.getElementById('trans-category-icon');
+  if (iconBox) {
+    // New form: the category icon sits in its own box, the text reads "Category › Sub".
+    iconBox.innerHTML = (typeof renderCategoryIconHtml === 'function')
+      ? renderCategoryIconHtml(categoryVal, { size: 'sm', transType: type })
+      : '<i class="fa-solid fa-shapes"></i>';
+    categoryDisplay.innerHTML = subcatText
+      ? `<span class="txv2-cat-text">${_escHtml(cleanName)}<span class="txv2-cat-sep">›</span>${_escHtml(subcatText)}</span>`
+      : `<span class="txv2-cat-text">${_escHtml(cleanName)}</span>`;
+    return;
   }
 
   const fullText = subcatText ? `${cleanName} > ${subcatText}` : cleanName;
@@ -296,7 +310,14 @@ function setTransactionFormType(type) {
 
     const titleEl = document.getElementById('modal-trans-title');
     if (titleEl) {
-      titleEl.textContent = typeLabel;
+      if (modalEl && modalEl.classList.contains('tx-v2')) {
+        const isEdit = !!(document.getElementById('trans-id') && document.getElementById('trans-id').value);
+        titleEl.textContent = isEdit
+          ? (langDict['tx_title_edit'] || (currentLang === 'en' ? 'Edit transaction' : 'Επεξεργασία'))
+          : (langDict['tx_title_new'] || (currentLang === 'en' ? 'New transaction' : 'Νέα κίνηση'));
+      } else {
+        titleEl.textContent = typeLabel;
+      }
     }
 
     const catGroup = document.getElementById('form-row-category');
@@ -727,11 +748,49 @@ function selectCategory(name, icon, color, isManual = false) {
   updateSubcategoryRowVisibility();
 
   if (isManual) {
+    const subs = (typeof window !== 'undefined' && typeof window.getSortedSubcategoriesForCategory === 'function')
+      ? (window.getSortedSubcategoriesForCategory(name) || [])
+      : [];
+    if (subs.length > 0 && document.getElementById('category-sheet-sub-section')) {
+      // Same sheet: show this category's subcategories right under the grid.
+      showCategorySheetSubcategories(true);
+      return;
+    }
     closeModal('category-picker-modal');
-    openSubcategoryModal();
+    if (!document.getElementById('category-sheet-sub-section')) openSubcategoryModal();
   } else {
     closeModal('category-picker-modal');
   }
+}
+
+function showCategorySheetSubcategories(scrollIntoView) {
+  const section = document.getElementById('category-sheet-sub-section');
+  if (!section) return;
+  const cat = document.getElementById('trans-category')?.value || '';
+  if (!cat) {
+    section.style.display = 'none';
+    return;
+  }
+  const titleEl = document.getElementById('category-sheet-sub-title');
+  if (titleEl) titleEl.textContent = getCategoryDisplayName(cat);
+  updateSubcategorySuggestions();
+  section.style.display = 'flex';
+  if (scrollIntoView && typeof section.scrollIntoView === 'function') {
+    setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+  }
+}
+
+function filterCategoryPicker(query) {
+  const grid = document.getElementById('category-picker-grid');
+  if (!grid) return;
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ').trim();
+  const q = norm(query);
+  Array.from(grid.children).forEach(item => {
+    if (!item.classList || item.classList.contains('category-picker-add')) return;
+    const nameEl = item.querySelector ? item.querySelector('.category-picker-name') : null;
+    const text = norm((nameEl && nameEl.textContent) || item.getAttribute('data-category-name'));
+    item.classList.toggle('txv2-hidden-by-search', !!q && text.indexOf(q) === -1);
+  });
 }
 
 function selectSubcategory(name) {
@@ -742,6 +801,7 @@ function selectSubcategory(name) {
   updateCategoryDisplay();
   updateSubcategoryRowVisibility();
   closeModal('subcategory-picker-modal');
+  closeModal('category-picker-modal');
 }
 
 function openCategoryModal() {
@@ -763,6 +823,12 @@ function openCategoryModal() {
   // Force update to prevent any stale flash or lag when switching tabs
   updateCategoryDropdowns(currentType, true);
   closeNewCategoryDialog(); // Reset dialog state
+  const search = document.getElementById('category-picker-search');
+  if (search) {
+    search.value = '';
+    filterCategoryPicker('');
+  }
+  showCategorySheetSubcategories(false);
   openModal('category-picker-modal');
 }
 
@@ -1461,12 +1527,19 @@ function openSubcategoryModal() {
     window.showAlert(TRANSLATIONS[state.lang]['alert_select_category_first']);
     return;
   }
+  if (document.getElementById('category-sheet-sub-section')) {
+    openCategoryModal();
+    showCategorySheetSubcategories(true);
+    return;
+  }
   updateSubcategorySuggestions();
   openModal('subcategory-picker-modal');
 }
 
   // Window Bindings
   window.updateCategoryDisplay = updateCategoryDisplay;
+  window.filterCategoryPicker = filterCategoryPicker;
+  window.showCategorySheetSubcategories = showCategorySheetSubcategories;
   window.updateSubcategoryRowVisibility = updateSubcategoryRowVisibility;
   window.setTransactionFormType = setTransactionFormType;
   window.toggleCategoryPickerEditMode = toggleCategoryPickerEditMode;

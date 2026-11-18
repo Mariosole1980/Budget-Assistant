@@ -90,6 +90,7 @@
     newOpt.onclick = () => {
       if (typeof window !== 'undefined' && typeof window.closeModal === 'function') {
         window.closeModal('subcategory-picker-modal');
+        window.closeModal('category-picker-modal');
       }
       showSubcategorySelect();
     };

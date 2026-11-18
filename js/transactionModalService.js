@@ -133,6 +133,8 @@ function openAddTransactionModal({ instant = false } = {}) {
   // Reset Category
   document.getElementById('trans-category').value = '';
   document.getElementById('trans-category-display').innerHTML = `<span class="custom-select-placeholder">${(TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['label_select']) || 'Επιλέξτε...'}</span>`;
+  const catIconBox = document.getElementById('trans-category-icon');
+  if (catIconBox) catIconBox.innerHTML = '<i class="fa-solid fa-shapes"></i>';
 
   // Reset Subcategory
   const customInput = document.getElementById('trans-subcategory-custom');
@@ -196,6 +198,17 @@ function openAddTransactionModal({ instant = false } = {}) {
   openModal('transaction-modal', { instant });
   updateAmountCurrencySymbol();
   setTimeout(() => initNoteAutocomplete(), 50);
+
+  // New design: the number keypad is part of the form and is ready from the start.
+  const txModal = document.getElementById('transaction-modal');
+  if (txModal && txModal.classList && typeof txModal.classList.contains === 'function' &&
+      txModal.classList.contains('tx-v2') && typeof window.openCalculatorKeypad === 'function') {
+    setTimeout(() => {
+      const stillOpen = txModal.classList.contains('active');
+      const isNew = !document.getElementById('trans-id').value;
+      if (stillOpen && isNew) window.openCalculatorKeypad();
+    }, 120);
+  }
 }
 window.openAddTransactionModal = openAddTransactionModal;
 
@@ -232,19 +245,13 @@ function openEditTransactionModal(t, { instant = false } = {}) {
       });
       if (typeof _pendingRecurringSettings !== 'undefined') _pendingRecurringSettings = sharedPending;
       if (typeof window !== 'undefined') window._pendingRecurringSettings = sharedPending;
-      repInstBtn.style.background = '#3b82f6';
-      repInstBtn.style.color = '#ffffff';
-      repInstBtn.style.borderColor = '#3b82f6';
-      const isEl = (state.lang || 'el') === 'el';
-      const preset = recTemplate.preset || 'monthly';
-      let presetLabel = '';
-      if (preset === 'daily') presetLabel = isEl ? 'Ημερήσια' : 'Daily';
-      else if (preset === 'weekly') presetLabel = isEl ? 'Εβδομαδιαία' : 'Weekly';
-      else if (preset === 'monthly') presetLabel = isEl ? 'Μηνιαία' : 'Monthly';
-      else if (preset === 'yearly') presetLabel = isEl ? 'Ετήσια' : 'Yearly';
-      else if (preset === 'specific_months') presetLabel = isEl ? 'Μήνες' : 'Months';
-      else presetLabel = isEl ? 'Custom' : 'Custom';
-      repInstBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> ${isEl ? 'Επαναλαμβανόμενη' : 'Recurring'} (${presetLabel})`;
+      // Readable summary ("Κάθε μήνα στις 17", "18 δόσεις έως 05/28") on the form card.
+      // Written after the date field is filled below, so the day/weekday is right.
+      setTimeout(() => {
+        if (typeof window !== 'undefined' && typeof window.updateRepInstSummary === 'function') {
+          window.updateRepInstSummary();
+        }
+      }, 0);
       repInstBtn.onclick = (e) => {
         if (e && e.stopPropagation) e.stopPropagation();
         openRecurringModal(e);
