@@ -37,6 +37,15 @@ public class BankNotificationPlugin extends Plugin {
             liveReceiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
+                    if (intent != null && BankNotificationIngest.ACTION_RECORDED.equals(intent.getAction())) {
+                        try {
+                            String payload = intent.getStringExtra(BankNotificationIngest.EXTRA_RECORDED_PAYLOAD);
+                            notifyListeners("bankNotificationRecorded", new JSObject(payload != null ? payload : "{}"));
+                        } catch (Exception e) {
+                            Log.e(TAG, "Failed to forward recorded payload", e);
+                        }
+                        return;
+                    }
                     if (intent == null || !BankNotificationListenerService.ACTION_BANK_NOTIFICATION_RECEIVED.equals(intent.getAction())) {
                         return;
                     }
@@ -62,6 +71,7 @@ public class BankNotificationPlugin extends Plugin {
             };
 
             IntentFilter filter = new IntentFilter(BankNotificationListenerService.ACTION_BANK_NOTIFICATION_RECEIVED);
+            filter.addAction(BankNotificationIngest.ACTION_RECORDED);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 getContext().registerReceiver(liveReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
             } else {
@@ -190,5 +200,45 @@ public class BankNotificationPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Failed to check bank notification enabled", e);
         }
+    }
+
+    // ---- Automatic recording (device registered with /api/device-token) ----
+
+    @PluginMethod
+    public void getIngestStatus(PluginCall call) {
+        Context context = getContext();
+        JSObject ret = new JSObject();
+        ret.put("configured", BankNotificationIngest.isConfigured(context));
+        ret.put("queued", BankNotificationIngest.queuedCount(context));
+        ret.put("deviceId", BankNotificationIngest.getDeviceId(context));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void configureIngest(PluginCall call) {
+        String token = call.getString("token", "");
+        String baseUrl = call.getString("baseUrl", "");
+        if (token == null || token.isEmpty() || baseUrl == null || !baseUrl.startsWith("https://")) {
+            call.reject("token and https baseUrl are required");
+            return;
+        }
+        BankNotificationIngest.configure(getContext(), token, baseUrl);
+        JSObject ret = new JSObject();
+        ret.put("configured", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void clearIngest(PluginCall call) {
+        BankNotificationIngest.clear(getContext());
+        JSObject ret = new JSObject();
+        ret.put("configured", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void flushIngestQueue(PluginCall call) {
+        BankNotificationIngest.flushAsync(getContext());
+        call.resolve();
     }
 }

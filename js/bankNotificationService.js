@@ -76,6 +76,197 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Automatic recording (no user action)
+  //
+  // Newer APKs expose configureIngest(): the phone gets a device token from
+  // /api/device-token and the native listener then records every real bank
+  // transaction server-side, even while the app is closed. The review sheet
+  // below stays as the fallback for older APKs or when registration fails.
+  // ---------------------------------------------------------------------------
+  var AUTO_RECORD_USER_KEY = 'bank_autorecord_user';
+  var API_ORIGIN = 'https://www.budgetassistant.org';
+  var REGISTER_RETRY_MS = 5000;
+  var REGISTER_MAX_WAIT_ATTEMPTS = 24; // ~2 minutes waiting for sign-in
+  var _registerInFlight = null;
+  var _registerWaitTimer = null;
+  var _recordedListenerAttached = false;
+
+  function supportsAutoRecord(plugin) {
+    return !!(plugin && typeof plugin.configureIngest === 'function' && typeof plugin.getIngestStatus === 'function');
+  }
+
+  function getAppState() {
+    try {
+      if (typeof state !== 'undefined' && state) return state;
+    } catch (e) {}
+    return (typeof window !== 'undefined' && window.state) ? window.state : null;
+  }
+
+  function getSignedInUser() {
+    var st = getAppState();
+    return st ? (st.currentUser || st.user || null) : null;
+  }
+
+  async function getAccessToken() {
+    try {
+      var st = getAppState();
+      if (st && st.session && st.session.access_token) return st.session.access_token;
+      var client = st && st.supabaseClient;
+      if (client && client.auth && typeof client.auth.getSession === 'function') {
+        var res = await client.auth.getSession();
+        return res && res.data && res.data.session ? res.data.session.access_token : null;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function apiUrl(path) {
+    if (typeof window !== 'undefined' && typeof window.getBackendApiUrl === 'function') {
+      return window.getBackendApiUrl(path);
+    }
+    return API_ORIGIN + path;
+  }
+
+  function readMarker() {
+    try { return localStorage.getItem(AUTO_RECORD_USER_KEY); } catch (e) { return null; }
+  }
+
+  function writeMarker(value) {
+    try {
+      if (value) localStorage.setItem(AUTO_RECORD_USER_KEY, value);
+      else localStorage.removeItem(AUTO_RECORD_USER_KEY);
+    } catch (e) {}
+  }
+
+  function refreshTransactionsFromCloud() {
+    var g = typeof window !== 'undefined' ? window : {};
+    try {
+      if (typeof g.syncCloudTransactions === 'function') return g.syncCloudTransactions(true);
+      if (typeof g.forceSyncNow === 'function') return g.forceSyncNow(true);
+    } catch (e) {
+      console.warn('[BankNotificationService] cloud refresh failed:', e);
+    }
+    return null;
+  }
+
+  function formatRecordedLine(tx) {
+    var amount = Math.abs(Number(tx.amount) || 0).toFixed(2).replace('.', ',');
+    var sign = tx.type === 'income' ? '+' : '−';
+    return sign + amount + ' €' + (tx.note ? ' · ' + tx.note : '');
+  }
+
+  /** Native event: the listener recorded (or undid) a transaction server-side. */
+  function handleRecordedEvent(payload) {
+    refreshTransactionsFromCloud();
+    if (!payload || payload.undone) return;
+    var isEl = isGreekUi();
+    if (typeof showSyncToast === 'function') {
+      showSyncToast((isEl ? '✓ Καταγράφηκε αυτόματα: ' : '✓ Recorded automatically: ') + formatRecordedLine(payload), 3000);
+    }
+  }
+
+  function attachRecordedListener(plugin) {
+    if (_recordedListenerAttached || !plugin || typeof plugin.addListener !== 'function') return;
+    try {
+      plugin.addListener('bankNotificationRecorded', handleRecordedEvent);
+      _recordedListenerAttached = true;
+    } catch (e) {
+      console.warn('[BankNotificationService] Failed to add recorded listener:', e);
+    }
+  }
+
+  /**
+   * Make sure this phone can record bank notifications without the app.
+   * Resolves true when automatic mode is active, false when the caller should
+   * fall back to the in-app review flow (old APK, signed out, server error).
+   */
+  function ensureAutoRecordRegistered(attempt) {
+    if (_registerInFlight) return _registerInFlight;
+    attempt = attempt || 1;
+
+    _registerInFlight = (async function () {
+      if (!isNativeAndroid() || !isBankNotificationEnabled()) return false;
+      var plugin = getPlugin();
+      if (!supportsAutoRecord(plugin)) return false;
+      attachRecordedListener(plugin);
+
+      var user = getSignedInUser();
+      if (!user || !user.id) {
+        // Cold start: the Supabase session is restored a moment later.
+        if (attempt < REGISTER_MAX_WAIT_ATTEMPTS && typeof setTimeout === 'function') {
+          if (_registerWaitTimer) clearTimeout(_registerWaitTimer);
+          _registerWaitTimer = setTimeout(function () {
+            _registerWaitTimer = null;
+            startCapture(attempt + 1);
+          }, REGISTER_RETRY_MS);
+        }
+        return false;
+      }
+
+      var status = await plugin.getIngestStatus();
+      if (status && status.configured && readMarker() === user.id) {
+        if (typeof plugin.flushIngestQueue === 'function') plugin.flushIngestQueue();
+        return true;
+      }
+
+      var accessToken = await getAccessToken();
+      if (!accessToken || !status || !status.deviceId) return false;
+
+      var res = await fetch(apiUrl('/api/device-token'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+        body: JSON.stringify({ deviceId: status.deviceId })
+      });
+      if (!res.ok) {
+        console.warn('[BankNotificationService] device registration failed: HTTP ' + res.status);
+        return false;
+      }
+      var data = await res.json();
+      if (!data || !data.token) return false;
+
+      await plugin.configureIngest({ token: data.token, baseUrl: API_ORIGIN });
+      writeMarker(user.id);
+      return true;
+    })().catch(function (err) {
+      console.warn('[BankNotificationService] auto-record registration error:', err);
+      return false;
+    }).then(function (ok) {
+      _registerInFlight = null;
+      return ok;
+    });
+
+    return _registerInFlight;
+  }
+
+  /** Start automatic mode; if it cannot run, keep the review flow working. */
+  function startCapture(attempt) {
+    attachNativeListeners();
+    var plugin = getPlugin();
+    if (!supportsAutoRecord(plugin)) {
+      checkPendingBankNotifications();
+      return Promise.resolve(false);
+    }
+    return ensureAutoRecordRegistered(attempt).then(function (ok) {
+      // Signed in but registration failed (e.g. server not updated yet):
+      // show captured notifications for review as before.
+      if (!ok && getSignedInUser()) checkPendingBankNotifications();
+      return ok;
+    });
+  }
+
+  /** Sign-out / account switch: stop recording into the previous account. */
+  function disableAutoRecord() {
+    writeMarker(null);
+    var plugin = getPlugin();
+    if (plugin && typeof plugin.clearIngest === 'function') {
+      try {
+        var r = plugin.clearIngest();
+        if (r && typeof r.catch === 'function') r.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
   /**
    * Mirrors the JS preference into the native SharedPreferences flag read by
    * BankNotificationListenerService. Fire-and-forget, never throws.
@@ -116,8 +307,7 @@
     }
 
     if (enabled) {
-      attachNativeListeners();
-      checkPendingBankNotifications();
+      startCapture();
     }
 
     // Re-check whenever the app comes back to the foreground (e.g. the user just
@@ -127,8 +317,7 @@
       document.addEventListener('visibilitychange', function () {
         if (document.hidden || !isBankNotificationEnabled()) return;
         syncNativeEnabledState(true);
-        attachNativeListeners();
-        checkPendingBankNotifications();
+        startCapture();
       });
     }
   }
@@ -481,6 +670,7 @@
 
     if (!checked) {
       syncNativeEnabledState(false);
+      disableAutoRecord();
       if (typeof showSyncToast === 'function') {
         showSyncToast(isEl ? '✕ Αυτόματη καταγραφή απενεργοποιήθηκε' : '✕ Bank notifications auto-capture disabled', 2000);
       }
@@ -515,10 +705,16 @@
       attachNativeListeners();
 
       if (res && res.granted) {
-        checkPendingBankNotifications();
-        if (typeof showSyncToast === 'function') {
-          showSyncToast(isEl ? '✓ Αυτόματη καταγραφή τραπεζών ενεργή' : '✓ Bank notification auto-capture active', 2000);
-        }
+        startCapture().then(function (auto) {
+          if (typeof showSyncToast !== 'function') return;
+          if (auto) {
+            showSyncToast(isEl
+              ? '✓ Οι κινήσεις από ειδοποιήσεις τράπεζας θα καταγράφονται αυτόματα'
+              : '✓ Bank notification transactions will be recorded automatically', 3000);
+          } else {
+            showSyncToast(isEl ? '✓ Αυτόματη καταγραφή τραπεζών ενεργή' : '✓ Bank notification auto-capture active', 2000);
+          }
+        });
       } else {
         // Permission not yet granted in Android Settings
         promptNotificationAccessPermission();
@@ -576,6 +772,9 @@
     handleRawNotification: handleRawBankNotification,
     acceptTransaction: acceptBankTransaction,
     dismissTransaction: dismissBankTransaction,
-    handleToggle: handleToggleBankNotifications
+    handleToggle: handleToggleBankNotifications,
+    ensureAutoRecordRegistered: ensureAutoRecordRegistered,
+    handleRecordedEvent: handleRecordedEvent,
+    onLogout: disableAutoRecord
   };
 }));

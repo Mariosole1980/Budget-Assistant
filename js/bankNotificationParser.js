@@ -267,8 +267,52 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Auto-record gate
+  //
+  // parse() accepts ANY bank notification that contains an amount. That was fine
+  // while the user confirmed every capture, but transactions are now recorded
+  // automatically, so balance alerts, declined payments, one-time codes, 3-D
+  // Secure "approve this payment" prompts and promotions must never become
+  // transactions. A notification is recorded only when it clearly describes a
+  // completed movement of money and none of the blockers apply.
+  // ---------------------------------------------------------------------------
+  var AUTO_RECORD_BLOCKERS = [
+    { reason: 'DECLINED', re: /(απορριφθ|απορριψη|αποριφθ|ανεπιτυχ|αποτυχ|δεν (?:ολοκληρωθηκε|εγκριθηκε|πραγματοποιηθηκε)|ακυρωθηκε|ακυρωση|ανεπαρκ|declined|rejected|failed|unsuccessful|insufficient|was not completed|cancell?ed|reversed)/ },
+    { reason: 'SECURITY_CODE', re: /(κωδικ|otp\b|one[- ]time|passcode|verification code|security code|\bpin\b|συνδεση στο|νεα συνδεση|login|sign[- ]in)/ },
+    { reason: 'NEEDS_APPROVAL', re: /(εγκρινετε|εγκρινε |επιβεβαιωστε|επιβεβαιωσε |approve (?:this|the|your)|confirm (?:this|the|your)|tap to (?:approve|confirm)|πατηστε για (?:εγκριση|επιβεβαιωση))/ },
+    { reason: 'PROMOTION', re: /(προσφορα|κερδισ|διαγωνισμ|δωρο|earn |\bwin\b|offer|promo|invite|προσκαλεσ|επιτοκι|interest rate|cashback up to|\d+\s?% )/ },
+    { reason: 'FUTURE_OR_REMINDER', re: /(θα χρεωθ|θα πιστωθ|υπενθυμισ|ληγει|ληξη|προθεσμια|πληρωτε|reminder|is due|due (?:on|date)|will be (?:charged|debited|credited)|upcoming|scheduled)/ }
+  ];
+
+  var AUTO_RECORD_MOVEMENT = /(αγορα|χρεωση|χρεωθηκε|πληρωμη|πληρωσατε|πληρωσες|ξοδεψατε|ξοδεψες|εγκριση συναλλαγης|εγκεκριμενη συναλλαγη|συναλλαγη με (?:την )?καρτα|αναληψη|καταθεση|πιστωση|πιστωθηκε|μεταφορα|εμβασμα|ελαβες|ελαβατε|λαβατε|εστειλες|στειλατε|μισθοδοσια|επιστροφη χρηματων|spent|you paid|paid|payment|purchase|withdrawal|withdrew|received|you sent|sent you|transfer|refund|card transaction|contactless|charged|debited|credited)|(?:€|eur)\s?\d[\d.,]*\s+(?:at|στο|στη|στην|σε|προς)\s|\d[\d.,]*\s?(?:€|eur)\s+(?:at|στο|στη|στην|σε|προς)\s/;
+
+  /**
+   * Decide whether a captured notification may be recorded without the user.
+   * @param {object} rawNotification {packageName,title,text,bigText}
+   * @returns {{ok:boolean, reason:string, parsed:(object|null)}}
+   */
+  function classifyForAutoRecord(rawNotification) {
+    var parsed = parse(rawNotification);
+    if (!parsed || !parsed.isValid || !parsed.amount) {
+      return { ok: false, reason: 'NO_AMOUNT', parsed: null };
+    }
+    var norm = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || '')).replace(/ς/g, 'σ');
+    var normFinal = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || ''));
+    for (var i = 0; i < AUTO_RECORD_BLOCKERS.length; i++) {
+      if (AUTO_RECORD_BLOCKERS[i].re.test(normFinal) || AUTO_RECORD_BLOCKERS[i].re.test(norm)) {
+        return { ok: false, reason: AUTO_RECORD_BLOCKERS[i].reason, parsed: parsed };
+      }
+    }
+    if (!AUTO_RECORD_MOVEMENT.test(normFinal) && !AUTO_RECORD_MOVEMENT.test(norm)) {
+      return { ok: false, reason: 'NOT_A_TRANSACTION', parsed: parsed };
+    }
+    return { ok: true, reason: 'OK', parsed: parsed };
+  }
+
   return {
     parse: parse,
+    classifyForAutoRecord: classifyForAutoRecord,
     parseAmount: parseAmount,
     detectBank: detectBank,
     detectTransactionType: detectTransactionType,

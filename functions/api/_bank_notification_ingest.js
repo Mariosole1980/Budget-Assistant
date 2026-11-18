@@ -1,0 +1,276 @@
+// Automatic recording of transactions from bank-app notifications.
+//
+// The Android NotificationListenerService captures a bank notification and,
+// even while the app is closed, POSTs its text to /api/bank-notification with a
+// per-device token. This module turns it into a transaction server-side:
+//
+//   classify (strict gate in js/bankNotificationParser.js)
+//     → idempotency key `notif:<hash>` stored in transactions.bank_transaction_id
+//       (the existing unique index makes re-deliveries harmless)
+//     → account + category resolved against the user's own lists
+//     → insert with the service-role key, exactly like the Open Banking import.
+//
+// When Open Banking later imports the booked bank transaction,
+// linkNotificationTransactions() in _bank_service.js (used by
+// importBankTransactions) attaches the bank id to the notification row instead
+// of inserting a duplicate.
+
+import parserModule from '../../js/bankNotificationParser.js';
+import { inferCategoryFromDescription, NOTIFICATION_TX_PREFIX, linkNotificationTransactions } from './_bank_service.js';
+
+const BankNotificationParser = parserModule && parserModule.classifyForAutoRecord
+  ? parserModule
+  : (parserModule && parserModule.default) || parserModule;
+
+export const NOTIFICATION_ID_PREFIX = NOTIFICATION_TX_PREFIX;
+export { linkNotificationTransactions };
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sbHeaders(serviceRoleKey, extra = {}) {
+  return Object.assign({
+    'apikey': serviceRoleKey,
+    'Authorization': `Bearer ${serviceRoleKey}`
+  }, extra);
+}
+
+function toHex(buffer) {
+  return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function sha256Hex(value) {
+  return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(value))));
+}
+
+/** 256-bit random device token (base64url). Only its SHA-256 is stored. */
+export function generateDeviceToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function normalizeKey(value) {
+  let str = String(value || '');
+  try { str = str.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (_) {}
+  return str.toLowerCase().replace(/ς/g, 'σ').replace(/[^0-9a-zͰ-Ͽ]+/g, ' ').trim();
+}
+
+/** yyyy-mm-dd of `ms` in Greece (the server runs in UTC). */
+export function athensDate(ms) {
+  const d = new Date(Number.isFinite(ms) ? ms : Date.now());
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  } catch (_) {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+const BANK_KEYWORDS = {
+  'Eurobank': ['eurobank'],
+  'Τράπεζα Πειραιώς': ['πειραιωσ', 'piraeus', 'winbank'],
+  'Alpha Bank': ['alpha'],
+  'Εθνική Τράπεζα': ['εθνικη', 'nbg', 'national bank'],
+  'Revolut': ['revolut']
+};
+
+/**
+ * Which of the user's accounts the notification belongs to:
+ * card suffix in the name → bank name in the name → the only bank/card account
+ * → the first active account. Never creates accounts.
+ */
+export function resolveAccountName(accounts, parsed) {
+  const active = (Array.isArray(accounts) ? accounts : []).filter(a => a && a.name && a.is_active !== false);
+  if (parsed && parsed.cardSuffix) {
+    const digits = String(parsed.cardSuffix).replace(/\D/g, '').slice(-4);
+    if (digits.length === 4) {
+      const byCard = active.find(a => String(a.name).replace(/\D/g, '').endsWith(digits));
+      if (byCard) return byCard.name;
+    }
+  }
+  const keywords = BANK_KEYWORDS[parsed && parsed.bank] || [];
+  if (keywords.length) {
+    const byBank = active.find(a => keywords.some(k => normalizeKey(a.name).includes(k)));
+    if (byBank) return byBank.name;
+  }
+  const bankOrCard = active.filter(a => a.type === 'bank' || a.type === 'card');
+  if (bankOrCard.length === 1) return bankOrCard[0].name;
+  if (active.length > 0) return active[0].name;
+  return (parsed && parsed.bank) || 'Τράπεζα';
+}
+
+/** Match the parser's suggestion against the user's real categories. */
+export function resolveCategoryName(categories, parsed) {
+  const type = parsed.type === 'income' ? 'income' : 'expense';
+  const pool = (Array.isArray(categories) ? categories : []).filter(c => c && c.name && !c.hidden && (!c.type || c.type === type));
+  const wanted = [parsed.suggestedCategory, inferCategoryFromDescription(`${parsed.merchant || ''} ${parsed.rawText || ''}`, type === 'income')]
+    .filter(Boolean)
+    .map(normalizeKey)
+    .filter(Boolean);
+  for (const w of wanted) {
+    const exact = pool.find(c => normalizeKey(c.name) === w);
+    if (exact) return exact.name;
+  }
+  for (const w of wanted) {
+    const partial = pool.find(c => {
+      const k = normalizeKey(c.name);
+      return k && (k.includes(w) || w.includes(k));
+    });
+    if (partial) return partial.name;
+  }
+  return parsed.suggestedCategory || (type === 'income' ? 'Άλλα Έσοδα' : 'Διάφορα');
+}
+
+/**
+ * Stable id of one captured notification. `key` + `when` identify the
+ * Android notification (both survive the re-delivery from the offline queue);
+ * amount/type stop a re-used notification slot from colliding.
+ */
+export async function notificationFingerprint(userId, n, parsed) {
+  const raw = [userId, n.packageName || '', n.key || '', n.when || n.postTime || n.timestamp || '', parsed.amount, parsed.type].join('|');
+  return NOTIFICATION_ID_PREFIX + (await sha256Hex(raw)).slice(0, 40);
+}
+
+/** @returns {Promise<null|{tokenId:string,userId:string}>} */
+export async function verifyDeviceToken({ supabaseUrl, serviceRoleKey }, token) {
+  if (!token || typeof token !== 'string' || token.length < 20) return null;
+  const hash = await sha256Hex(token);
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/device_ingest_tokens?token_hash=eq.${hash}&revoked_at=is.null&select=id,user_id&limit=1`,
+    { headers: sbHeaders(serviceRoleKey) }
+  );
+  if (!res.ok) return null;
+  const rows = await res.json();
+  const row = Array.isArray(rows) && rows[0];
+  if (!row || !row.user_id) return null;
+  fetch(`${supabaseUrl}/rest/v1/device_ingest_tokens?id=eq.${encodeURIComponent(row.id)}`, {
+    method: 'PATCH',
+    headers: sbHeaders(serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+    body: JSON.stringify({ last_used_at: new Date().toISOString() })
+  }).catch(() => {});
+  return { tokenId: row.id, userId: row.user_id };
+}
+
+/**
+ * Issue a token for (user, device). Earlier tokens of the same device are
+ * revoked, whoever they belonged to (account switch on the same phone).
+ */
+export async function issueDeviceToken({ supabaseUrl, serviceRoleKey }, userId, deviceId) {
+  const nowIso = new Date().toISOString();
+  await fetch(`${supabaseUrl}/rest/v1/device_ingest_tokens?device_id=eq.${encodeURIComponent(deviceId)}&revoked_at=is.null`, {
+    method: 'PATCH',
+    headers: sbHeaders(serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+    body: JSON.stringify({ revoked_at: nowIso })
+  });
+  const token = generateDeviceToken();
+  const res = await fetch(`${supabaseUrl}/rest/v1/device_ingest_tokens`, {
+    method: 'POST',
+    headers: sbHeaders(serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+    body: JSON.stringify({ user_id: userId, device_id: deviceId, token_hash: await sha256Hex(token) })
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Could not store device token (${res.status}): ${text.slice(0, 200)}`);
+  }
+  return token;
+}
+
+/**
+ * Record one captured notification for `userId`.
+ * @returns {Promise<{recorded:boolean, reason:string, transaction?:object, fingerprint?:string}>}
+ */
+export async function ingestBankNotification(db, userId, notification) {
+  const n = notification || {};
+  const verdict = BankNotificationParser.classifyForAutoRecord({
+    packageName: String(n.packageName || ''),
+    title: String(n.title || '').slice(0, 500),
+    text: String(n.text || '').slice(0, 2000),
+    bigText: String(n.bigText || '').slice(0, 4000)
+  });
+  if (!verdict.ok) return { recorded: false, reason: verdict.reason };
+
+  const parsed = verdict.parsed;
+  const fingerprint = await notificationFingerprint(userId, n, parsed);
+  const headers = sbHeaders(db.serviceRoleKey);
+
+  const existingRes = await fetch(
+    `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}&bank_transaction_id=eq.${encodeURIComponent(fingerprint)}&select=id&limit=1`,
+    { headers }
+  );
+  if (existingRes.ok) {
+    const rows = await existingRes.json();
+    if (Array.isArray(rows) && rows.length) return { recorded: false, reason: 'DUPLICATE', fingerprint, transactionId: rows[0].id };
+  }
+
+  const [accountsRes, categoriesRes] = await Promise.all([
+    fetch(`${db.supabaseUrl}/rest/v1/accounts?user_id=eq.${encodeURIComponent(userId)}&select=name,type,is_active`, { headers }),
+    fetch(`${db.supabaseUrl}/rest/v1/categories?user_id=eq.${encodeURIComponent(userId)}&select=name,type,hidden`, { headers })
+  ]);
+  const accounts = accountsRes.ok ? await accountsRes.json() : [];
+  const categories = categoriesRes.ok ? await categoriesRes.json() : [];
+
+  const when = Number(n.when || n.postTime || n.timestamp);
+  const date = DATE_RE.test(String(n.localDate || '')) ? n.localDate : athensDate(when);
+  const row = {
+    user_id: userId,
+    date,
+    type: parsed.type === 'income' ? 'income' : 'expense',
+    amount: parsed.amount,
+    category: resolveCategoryName(categories, parsed),
+    account_from: resolveAccountName(accounts, parsed),
+    note: (parsed.merchant || parsed.bank || 'Τραπεζική συναλλαγή').slice(0, 200),
+    currency: parsed.currency || 'EUR',
+    bank_transaction_id: fingerprint,
+    status: 'active'
+  };
+
+  const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
+    method: 'POST',
+    headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+    body: JSON.stringify(row)
+  });
+  if (insertRes.status === 409) return { recorded: false, reason: 'DUPLICATE', fingerprint };
+  if (!insertRes.ok) {
+    const text = await insertRes.text().catch(() => '');
+    throw new Error(`Insert failed (${insertRes.status}): ${text.slice(0, 200)}`);
+  }
+  const created = await insertRes.json();
+  const tx = (Array.isArray(created) && created[0]) || row;
+  return {
+    recorded: true,
+    reason: 'OK',
+    fingerprint,
+    transaction: {
+      id: tx.id,
+      date: tx.date,
+      type: tx.type,
+      amount: tx.amount,
+      currency: tx.currency,
+      note: tx.note,
+      category: tx.category,
+      account_from: tx.account_from,
+      bank: parsed.bank
+    }
+  };
+}
+
+/**
+ * "Αναίρεση" from the notification: move the auto-recorded row to the app's
+ * trash (status 'deleted', restorable). Only rows this feature created.
+ */
+export async function undoNotificationTransaction(db, userId, transactionId) {
+  if (!transactionId) return { undone: false };
+  const res = await fetch(
+    `${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(transactionId)}` +
+    `&user_id=eq.${encodeURIComponent(userId)}&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_ID_PREFIX)}*&status=eq.active`,
+    {
+      method: 'PATCH',
+      headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+      body: JSON.stringify({ status: 'deleted', deleted_at: new Date().toISOString(), deleted_by: userId })
+    }
+  );
+  if (!res.ok) return { undone: false };
+  const rows = await res.json().catch(() => []);
+  return { undone: Array.isArray(rows) && rows.length > 0 };
+}
