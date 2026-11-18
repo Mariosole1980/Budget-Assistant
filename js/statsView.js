@@ -585,8 +585,11 @@ function renderCategoryBudgetsView(catGroups = {}) {
   const now = new Date();
   const startDay = parseInt(localStorage.getItem('app_month_start') || '1', 10);
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + (now.getDate() >= startDay ? 1 : 0), startDay - 1);
-  const diffTime = endOfMonth.getTime() - now.getTime();
-  const remainingDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+  // Count calendar days INCLUDING today and the period's last day (same rule as the
+  // Safe-to-Spend card): measuring from "now" to 00:00 of the last day dropped a day
+  // (e.g. 17 Nov showed 13 instead of 14). Math.round absorbs DST hour shifts.
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const remainingDays = Math.max(1, Math.round((endOfMonth.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24)) + 1);
 
   let totalSpentInCurrency = 0;
   let totalBudgetInCurrency = 0;

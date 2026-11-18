@@ -1869,9 +1869,14 @@ function renderGroupedTransactions(transactions, container) {
           : '';
       const datePart = (t.date || '').split('T')[0];
 
+      // catInfo.icon is a FontAwesome class ("fa-solid fa-house") or an emoji — render it as a
+      // glyph instead of printing the class name as text.
+      const catIconHtml = !catInfo.icon ? ''
+        : (typeof renderIconGlyph === 'function') ? renderIconGlyph(catInfo.icon)
+          : (String(catInfo.icon).startsWith('fa-') ? `<i class="${escapeHtml(catInfo.icon)}"></i>` : escapeHtml(catInfo.icon));
       const catSubLine = t.subcategory
-        ? `${catInfo.icon || ''} ${escapeHtml(translatedCat)}/${escapeHtml(translatedSub)}`
-        : `${catInfo.icon || ''} ${escapeHtml(translatedCat)}`;
+        ? `${catIconHtml} ${escapeHtml(translatedCat)}/${escapeHtml(translatedSub)}`
+        : `${catIconHtml} ${escapeHtml(translatedCat)}`;
 
       const selectIndicator = state.searchSelectMode
         ? `<div class="search-item-select-circle" style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid ${isSelected ? 'var(--primary)' : 'var(--text-secondary)'}; display: flex; align-items: center; justify-content: center; margin-right: 12px; flex-shrink: 0; background: ${isSelected ? 'var(--primary)' : 'transparent'}; color: white; font-size: 11px; font-weight: bold; box-sizing: border-box;">${isSelected ? '✓' : ''}</div>`
