@@ -1,0 +1,308 @@
+// Automatic transactions from bank-app notifications: strict gate, server
+// ingest (device token, idempotency, account/category), undo, and linking with
+// the Open Banking import so the same purchase is never counted twice.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+
+const Parser = require('../js/bankNotificationParser.js');
+
+// ---------------------------------------------------------------------------
+// 1. Gate: only completed movements of money are recorded
+// ---------------------------------------------------------------------------
+
+const RECORD = [
+  ['Eurobank', 'Αγορά 15,50 EUR στην επιχείρηση SKLAVENITIS με την κάρτα ...1234'],
+  ['winbank', 'Χρέωση κάρτας ...5678 ποσού 23,40 EUR στην επιχείρηση AB VASSILOPOULOS'],
+  ['Alpha Bank Alerts', 'Έγκριση συναλλαγής 8,50 EUR στην επιχείρηση GREGORYS'],
+  ['Εθνική Τράπεζα', 'Χρέωση 18,90 EUR - EFOOD'],
+  ['Revolut', 'Ξοδέψατε 5,20 € στο Coffee Island'],
+  ['Revolut', 'You spent €12.50 at Zara'],
+  ['Revolut', '€4.50 at Coffee Island'],
+  ['Eurobank', 'Κατάθεση ποσού 1.250,00 EUR - Μισθοδοσία'],
+  ['Eurobank', 'Αγορά 15,50 EUR στο SKLAVENITIS. Διαθέσιμο υπόλοιπο 1.200,00 EUR']
+];
+
+const SKIP = [
+  ['Eurobank', 'Το υπόλοιπο του λογαριασμού σας είναι 1.250,00 EUR', 'NOT_A_TRANSACTION'],
+  ['Alpha Bank', 'Η συναλλαγή 50,00 EUR στο ZARA απορρίφθηκε', 'DECLINED'],
+  ['Revolut', 'Your card payment of €30.00 at Amazon was declined', 'DECLINED'],
+  ['Piraeus', 'Κωδικός μίας χρήσης 123456 για αγορά 40,00 EUR', 'SECURITY_CODE'],
+  ['Eurobank', 'Εγκρίνετε την αγορά 99,00 EUR στο SKROUTZ', 'NEEDS_APPROVAL'],
+  ['Revolut', 'Earn 4% on savings — deposit €100 today', 'PROMOTION'],
+  ['NBG', 'Η κάρτα σας θα χρεωθεί 12,00 EUR για συνδρομή', 'FUTURE_OR_REMINDER'],
+  ['Revolut', 'Καλώς ήρθατε στο Revolut', 'NO_AMOUNT']
+];
+
+test('classifyForAutoRecord records real payments and deposits', () => {
+  for (const [title, text] of RECORD) {
+    const r = Parser.classifyForAutoRecord({ title, text });
+    assert.equal(r.ok, true, `should record: ${text} (got ${r.reason})`);
+    assert.ok(r.parsed.amount > 0);
+  }
+  assert.equal(Parser.classifyForAutoRecord({ title: 'Eurobank', text: RECORD[7][1] }).parsed.type, 'income');
+});
+
+test('classifyForAutoRecord never records balances, declines, codes, approvals, promos, reminders', () => {
+  for (const [title, text, reason] of SKIP) {
+    const r = Parser.classifyForAutoRecord({ title, text });
+    assert.equal(r.ok, false, `must not record: ${text}`);
+    assert.equal(r.reason, reason, text);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 2. Server ingest against a fake Supabase
+// ---------------------------------------------------------------------------
+
+const DB = { supabaseUrl: 'https://sb.test', serviceRoleKey: 'service-role' };
+const USER = '11111111-1111-1111-1111-111111111111';
+
+function res(status, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body))
+  };
+}
+
+function fakeSupabase(world) {
+  const log = { inserts: [], patches: [], tokenRows: world.tokenRows || [] };
+  global.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const method = (init.method || 'GET').toUpperCase();
+    assert.equal(u.host, 'sb.test', `unexpected host ${u.host}`);
+    assert.equal(init.headers.Authorization, 'Bearer service-role');
+    const q = (k) => u.searchParams.get(k);
+    switch (`${method} ${u.pathname}`) {
+      case 'GET /rest/v1/accounts': return res(200, world.accounts || []);
+      case 'GET /rest/v1/categories': return res(200, world.categories || []);
+      case 'GET /rest/v1/transactions': {
+        const btx = q('bank_transaction_id') || '';
+        if (btx.startsWith('eq.')) {
+          const id = decodeURIComponent(btx.slice(3));
+          return res(200, (world.transactions || []).filter(t => t.bank_transaction_id === id));
+        }
+        if (btx.startsWith('like.')) {
+          return res(200, (world.transactions || []).filter(t => String(t.bank_transaction_id).startsWith('notif:') && t.status === 'active'));
+        }
+        if (btx.startsWith('in.')) return res(200, []);
+        return res(200, []);
+      }
+      case 'POST /rest/v1/transactions': {
+        const body = JSON.parse(init.body);
+        const rows = Array.isArray(body) ? body : [body];
+        for (const r of rows) {
+          if ((world.transactions || []).some(t => t.bank_transaction_id === r.bank_transaction_id)) return res(409, 'duplicate');
+        }
+        const created = rows.map((r, i) => ({ id: `tx-${log.inserts.length + i + 1}`, ...r }));
+        log.inserts.push(...created);
+        world.transactions = (world.transactions || []).concat(created);
+        return res(201, created);
+      }
+      case 'PATCH /rest/v1/transactions': {
+        const id = (q('id') || '').replace('eq.', '');
+        const body = JSON.parse(init.body);
+        log.patches.push({ id, body, query: u.search });
+        const row = (world.transactions || []).find(t => t.id === id);
+        if (!row) return res(200, []);
+        if ((q('status') === 'eq.active' && row.status !== 'active') ||
+            (q('bank_transaction_id') && !String(row.bank_transaction_id).startsWith('notif:'))) return res(200, []);
+        Object.assign(row, body);
+        return res(200, [row]);
+      }
+      case 'GET /rest/v1/device_ingest_tokens': {
+        const hash = (q('token_hash') || '').replace('eq.', '');
+        return res(200, log.tokenRows.filter(r => r.token_hash === hash && !r.revoked_at));
+      }
+      case 'PATCH /rest/v1/device_ingest_tokens': {
+        const body = JSON.parse(init.body);
+        const dev = (q('device_id') || '').replace('eq.', '');
+        const id = (q('id') || '').replace('eq.', '');
+        log.tokenRows.forEach(r => { if ((dev && r.device_id === decodeURIComponent(dev)) || (id && r.id === id)) Object.assign(r, body); });
+        return res(204, '');
+      }
+      case 'POST /rest/v1/device_ingest_tokens': {
+        const body = JSON.parse(init.body);
+        log.tokenRows.push({ id: `tok-${log.tokenRows.length + 1}`, revoked_at: null, ...body });
+        return res(201, '');
+      }
+      case 'PATCH /rest/v1/bank_accounts': return res(204, '');
+      default: throw new Error(`unexpected ${method} ${u.pathname}`);
+    }
+  };
+  return log;
+}
+
+const sampleNotification = (over = {}) => ({
+  packageName: 'com.EurobankEFG',
+  key: '0|com.EurobankEFG|42|null|10123',
+  when: Date.parse('2026-11-17T22:30:00Z'), // 00:30 on the 18th in Athens
+  title: 'Eurobank',
+  text: 'Αγορά 15,50 EUR στην επιχείρηση SKLAVENITIS με την κάρτα ...1234',
+  ...over
+});
+
+test('ingest records a purchase with the user\'s own account and category', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({
+    accounts: [
+      { name: 'Μετρητά', type: 'cash', is_active: true },
+      { name: 'Eurobank Visa ****1234', type: 'card', is_active: true },
+      { name: 'Eurobank Λογαριασμός', type: 'bank', is_active: true }
+    ],
+    categories: [{ name: '🛒 Σούπερ Μάρκετ', type: 'expense' }, { name: '💼 Μισθός', type: 'income' }]
+  });
+
+  const r = await ingestBankNotification(DB, USER, sampleNotification());
+
+  assert.equal(r.recorded, true);
+  assert.equal(log.inserts.length, 1);
+  const row = log.inserts[0];
+  assert.equal(row.user_id, USER);
+  assert.equal(row.type, 'expense');
+  assert.equal(row.amount, 15.5);
+  assert.equal(row.account_from, 'Eurobank Visa ****1234', 'card suffix wins');
+  assert.equal(row.category, '🛒 Σούπερ Μάρκετ');
+  assert.equal(row.date, '2026-11-18', 'date is the Greek calendar day, not UTC');
+  assert.equal(row.status, 'active');
+  assert.match(row.bank_transaction_id, /^notif:[0-9a-f]{40}$/);
+  assert.equal(r.transaction.note, row.note);
+});
+
+test('ingest is idempotent: the same capture delivered twice creates one row', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({ accounts: [{ name: 'Eurobank', type: 'bank' }] });
+  const first = await ingestBankNotification(DB, USER, sampleNotification());
+  const second = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(first.recorded, true);
+  assert.equal(second.recorded, false);
+  assert.equal(second.reason, 'DUPLICATE');
+  assert.equal(log.inserts.length, 1);
+
+  // A different purchase (new notification time) is a new row.
+  const third = await ingestBankNotification(DB, USER, sampleNotification({ when: Date.parse('2026-11-18T08:00:00Z') }));
+  assert.equal(third.recorded, true);
+});
+
+test('ingest ignores non-transactions without touching the database', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({});
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ text: 'Κωδικός μίας χρήσης 123456 για αγορά 40,00 EUR' }));
+  assert.deepEqual(r, { recorded: false, reason: 'SECURITY_CODE' });
+  assert.equal(log.inserts.length, 0);
+});
+
+test('ingest uses the phone\'s local date when the app sends it', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({});
+  await ingestBankNotification(DB, USER, sampleNotification({ localDate: '2026-11-17' }));
+  assert.equal(log.inserts[0].date, '2026-11-17');
+  assert.equal(log.inserts[0].account_from, 'Eurobank', 'no accounts at all → bank name');
+});
+
+test('account resolution order', async () => {
+  const { resolveAccountName } = await import('../functions/api/_bank_notification_ingest.js');
+  const p = { bank: 'Alpha Bank', cardSuffix: null };
+  assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'myAlpha', type: 'bank' }], p), 'myAlpha');
+  assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'Κάρτα', type: 'card' }], p), 'Κάρτα', 'only bank/card account');
+  assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'A', type: 'bank' }, { name: 'B', type: 'card' }], p), 'Μετρητά', 'ambiguous → first account');
+  assert.equal(resolveAccountName([{ name: 'Alpha παλιός', type: 'bank', is_active: false }, { name: 'Πορτοφόλι', type: 'cash' }], p), 'Πορτοφόλι', 'inactive accounts are skipped');
+});
+
+test('undo moves only a notification-recorded row to the trash', async () => {
+  const { undoNotificationTransaction } = await import('../functions/api/_bank_notification_ingest.js');
+  const world = {
+    transactions: [
+      { id: 'n1', user_id: USER, status: 'active', bank_transaction_id: 'notif:abc' },
+      { id: 'b1', user_id: USER, status: 'active', bank_transaction_id: 'bank-entry-1' }
+    ]
+  };
+  fakeSupabase(world);
+  assert.deepEqual(await undoNotificationTransaction(DB, USER, 'n1'), { undone: true });
+  assert.equal(world.transactions[0].status, 'deleted');
+  assert.equal(world.transactions[0].deleted_by, USER);
+  assert.deepEqual(await undoNotificationTransaction(DB, USER, 'b1'), { undone: false });
+  assert.equal(world.transactions[1].status, 'active');
+});
+
+test('device tokens: stored hashed, re-issue revokes the old one, verify maps to the user', async () => {
+  const { issueDeviceToken, verifyDeviceToken, sha256Hex } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({});
+  const t1 = await issueDeviceToken(DB, USER, 'device-aaaaaaaaaaaaaaaa');
+  assert.ok(t1.length >= 40);
+  assert.equal(log.tokenRows[0].token_hash, await sha256Hex(t1));
+  assert.ok(!JSON.stringify(log.tokenRows).includes(t1), 'raw token is never stored');
+
+  assert.deepEqual((await verifyDeviceToken(DB, t1)).userId, USER);
+
+  const t2 = await issueDeviceToken(DB, 'other-user', 'device-aaaaaaaaaaaaaaaa'); // account switch on same phone
+  assert.equal(await verifyDeviceToken(DB, t1), null, 'old token revoked');
+  assert.equal((await verifyDeviceToken(DB, t2)).userId, 'other-user');
+  assert.equal(await verifyDeviceToken(DB, 'short'), null);
+});
+
+test('POST /api/bank-notification rejects a missing or unknown device token', async () => {
+  const { onRequestPost } = await import('../functions/api/bank-notification.js');
+  fakeSupabase({});
+  const env = { SUPABASE_URL: 'https://sb.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service-role' };
+  for (const auth of [undefined, 'Device not-a-real-token-xxxxxxxxxxxxxxxx', 'Bearer user-jwt']) {
+    const request = new Request('https://www.budgetassistant.org/api/bank-notification', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, auth ? { Authorization: auth } : {}),
+      body: JSON.stringify({ action: 'record', notification: sampleNotification() })
+    });
+    const response = await onRequestPost({ request, env });
+    assert.equal(response.status, 401, String(auth));
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. Open Banking import links instead of duplicating
+// ---------------------------------------------------------------------------
+
+test('Open Banking import attaches the bank id to the notification row (no duplicate)', async () => {
+  const { importBankTransactions } = await import('../functions/api/_bank_service.js');
+  const world = {
+    transactions: [
+      // recorded from the notification on the 16th
+      { id: 'n-coffee-16', user_id: USER, date: '2026-11-16', type: 'expense', amount: 3.5, status: 'active', bank_transaction_id: 'notif:aaa' },
+      { id: 'n-coffee-17', user_id: USER, date: '2026-11-17', type: 'expense', amount: 3.5, status: 'active', bank_transaction_id: 'notif:bbb' },
+      { id: 'n-old', user_id: USER, date: '2026-11-01', type: 'expense', amount: 99, status: 'active', bank_transaction_id: 'notif:ccc' }
+    ]
+  };
+  const log = fakeSupabase(world);
+  const bankService = {
+    getAccountTransactions: async () => [
+      { transactionId: 'bank-1', date: '2026-11-18', amount: -3.5, currency: 'EUR', description: 'COFFEE ISLAND' }, // booked 1-2 days later
+      { transactionId: 'bank-2', date: '2026-11-18', amount: -42, currency: 'EUR', description: 'SHELL' },
+      { transactionId: 'bank-3', date: '2026-11-18', amount: -99, currency: 'EUR', description: 'TOO LATE' }
+    ]
+  };
+
+  const result = await importBankTransactions({
+    supabaseUrl: DB.supabaseUrl,
+    serviceRoleKey: DB.serviceRoleKey,
+    userId: USER,
+    bankService,
+    bankAccounts: [{ id: 'ba1', account_uid: 'acc-1', account_name: 'Eurobank' }]
+  });
+
+  assert.equal(result.syncedCount, 2, 'SHELL and the 17-day-old 99 € are new');
+  assert.deepEqual(log.inserts.map(r => r.bank_transaction_id).sort(), ['bank-2', 'bank-3']);
+  const linkPatch = log.patches.find(p => p.body.bank_transaction_id === 'bank-1');
+  assert.equal(linkPatch.id, 'n-coffee-17', 'nearest-date notification row wins');
+  assert.equal(linkPatch.body.bank_account_uid, 'acc-1');
+  assert.equal(result.linkedCount, 1);
+  assert.equal(world.transactions.find(t => t.id === 'n-coffee-16').bank_transaction_id, 'notif:aaa', 'the other coffee stays');
+});
+
+test('generateDeviceToken is random and url-safe', async () => {
+  const { generateDeviceToken } = await import('../functions/api/_bank_notification_ingest.js');
+  const a = generateDeviceToken();
+  const b = generateDeviceToken();
+  assert.notEqual(a, b);
+  assert.match(a, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(crypto.timingSafeEqual(Buffer.from(a), Buffer.from(a)));
+});

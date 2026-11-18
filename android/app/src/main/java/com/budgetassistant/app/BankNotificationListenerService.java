@@ -158,10 +158,20 @@ public class BankNotificationListenerService extends NotificationListenerService
             notifObj.put("text", text);
             notifObj.put("bigText", bigText);
             notifObj.put("postTime", sbn.getPostTime());
+            notifObj.put("when", notification.when);
             notifObj.put("timestamp", System.currentTimeMillis());
 
-            Log.i(TAG, "Captured bank notification from [" + packageName + "]: " + title + " - " + text);
+            Log.i(TAG, "Captured bank notification from [" + packageName + "]");
 
+            // Automatic mode: the app registered this device with the server, so
+            // the transaction is recorded right now, even with the app closed.
+            // The server ignores balances, OTPs, declines and promotions.
+            if (BankNotificationIngest.isConfigured(context)) {
+                BankNotificationIngest.submit(context, notifObj);
+                return;
+            }
+
+            // Fallback (device not registered yet): review flow inside the app.
             // 1. Enqueue in persistent queue (so it's available on startup/resume)
             enqueueNotification(context, notifObj);
 

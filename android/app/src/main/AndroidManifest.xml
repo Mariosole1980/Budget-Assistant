@@ -90,6 +90,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- "Αναίρεση" action of auto-recorded bank transactions -->
+        <receiver
+            android:name=".BankNotificationUndoReceiver"
+            android:exported="false" />
+
         <!-- Bank Push Notification Listener Service for Greek Banks & Revolut -->
         <service
             android:name=".BankNotificationListenerService"

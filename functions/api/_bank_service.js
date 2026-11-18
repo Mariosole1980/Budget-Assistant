@@ -1179,6 +1179,84 @@ async function insertTransactionRows({ supabaseUrl, serviceRoleKey, rows }) {
   return createdRows;
 }
 
+// ---------------------------------------------------------------------------
+// Notification-recorded transactions (see _bank_notification_ingest.js) carry
+// `bank_transaction_id = 'notif:<hash>'` until Open Banking imports the booked
+// transaction; then the real provider id replaces it (no duplicate row).
+// ---------------------------------------------------------------------------
+export const NOTIFICATION_TX_PREFIX = 'notif:';
+
+function notifSbHeaders(serviceRoleKey, extra = {}) {
+  return Object.assign({
+    'apikey': serviceRoleKey,
+    'Authorization': `Bearer ${serviceRoleKey}`
+  }, extra);
+}
+
+function addDays(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function dayDiff(a, b) {
+  return Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
+}
+
+
+/**
+ * Open Banking import ↔ notification rows. For each newly fetched bank
+ * transaction, find an active `notif:` row of the same user with the same type
+ * and amount, dated up to 4 days before (card payments book later) or 1 day
+ * after; attach the bank id to it instead of inserting a duplicate.
+ * Each notification row is used once; nearest date wins.
+ *
+ * @param {Array<{transactionId:string,date:string,amount:number}>} bankTxs mapped provider transactions not yet in the DB
+ * @returns {Promise<Set<string>>} provider transaction ids that were linked (do not insert them)
+ */
+export async function linkNotificationTransactions({ supabaseUrl, serviceRoleKey, userId, accountUid, bankTxs }) {
+  const linked = new Set();
+  const candidates = (bankTxs || []).filter(t => t && t.transactionId && t.date && Number(t.amount));
+  if (!candidates.length) return linked;
+
+  const minDate = candidates.reduce((m, t) => (t.date < m ? t.date : m), candidates[0].date);
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}` +
+    `&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_TX_PREFIX)}*&status=eq.active` +
+    `&date=gte.${addDays(String(minDate).slice(0, 10), -4)}&select=id,date,type,amount`,
+    { headers: notifSbHeaders(serviceRoleKey) }
+  );
+  if (!res.ok) return linked;
+  const rows = await res.json();
+  const pool = Array.isArray(rows) ? rows.slice() : [];
+  if (!pool.length) return linked;
+
+  for (const t of candidates) {
+    const amount = Math.round(Math.abs(Number(t.amount)) * 100);
+    const type = Number(t.amount) > 0 ? 'income' : 'expense';
+    let best = -1;
+    let bestDist = Infinity;
+    pool.forEach((r, i) => {
+      if (!r || r.type !== type || Math.round(Number(r.amount) * 100) !== amount) return;
+      const diff = dayDiff(String(t.date).slice(0, 10), String(r.date).slice(0, 10)); // booking - notification
+      if (diff < -1 || diff > 4) return;
+      if (Math.abs(diff) < bestDist) { best = i; bestDist = Math.abs(diff); }
+    });
+    if (best === -1) continue;
+    const match = pool[best];
+    const patch = await fetch(`${supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(match.id)}`, {
+      method: 'PATCH',
+      headers: notifSbHeaders(serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+      body: JSON.stringify({ bank_transaction_id: t.transactionId, bank_account_uid: accountUid || null })
+    });
+    if (patch.ok) {
+      linked.add(t.transactionId);
+      pool.splice(best, 1);
+    }
+  }
+  return linked;
+}
+
 /**
  * Import bank transactions for the given bank account rows into public.transactions.
  *
@@ -1232,6 +1310,18 @@ export async function importBankTransactions({
           if (Array.isArray(rows)) rows.forEach(r => existing.add(r.bank_transaction_id));
         }
       }
+
+      // A transaction already recorded from the bank-app notification gets the
+      // provider id attached instead of a second row.
+      const linked = await linkNotificationTransactions({
+        supabaseUrl,
+        serviceRoleKey,
+        userId,
+        accountUid: acct.account_uid,
+        bankTxs: recentTxs.filter(t => t && t.transactionId && !existing.has(t.transactionId))
+      });
+      linked.forEach(id => existing.add(id));
+      if (linked.size) result.linkedCount = (result.linkedCount || 0) + linked.size;
 
       const accountName = acct.account_name || 'Τράπεζα';
       const rows = [];

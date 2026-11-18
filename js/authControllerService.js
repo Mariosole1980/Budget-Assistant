@@ -782,6 +782,11 @@ async function handleLogout() {
   try {
     state.isLoggingOut = true;
     window._initialDataLoaded = false;
+    // Stop the Android bank-notification listener from recording into this
+    // account once it is signed out.
+    if (window.BankNotificationService && typeof window.BankNotificationService.onLogout === 'function') {
+      try { window.BankNotificationService.onLogout(); } catch (e) { /* best effort */ }
+    }
     try {
       await state.supabaseClient.auth.signOut();
     } catch (signOutErr) {
