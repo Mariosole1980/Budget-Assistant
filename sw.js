@@ -1,6 +1,6 @@
-// SW Version 1792
+// SW Version 1793
 const CACHE_VERSION = 'v' + Date.now();
-const CACHE_NAME = 'money-manager-v1792-' + Date.now();
+const CACHE_NAME = 'money-manager-v1793-' + Date.now();
 const ASSETS = [
   'index.html',
   'splash.html',
