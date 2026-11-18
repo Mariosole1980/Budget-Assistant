@@ -124,3 +124,30 @@ test('BankNotificationParser: returns null for non-transaction notifications', (
   assert.equal(BankNotificationParser.parse({ title: 'System', text: 'Μια νέα ενημέρωση είναι διαθέσιμη' }), null);
   assert.equal(BankNotificationParser.parse({ title: 'Revolut', text: 'Καλώς ήρθατε στο Revolut' }), null);
 });
+
+test('BankNotificationParser: recognises the banks\' CURRENT Android app ids', () => {
+  // Real package ids on Google Play (Nov 2026). The old ids never matched the
+  // installed apps, so no Greek bank notification was ever picked up.
+  const cases = {
+    'com.EurobankEFG': 'Eurobank',
+    'mbanking.NBG': 'Εθνική Τράπεζα',
+    'gr.nbg.socialpay': 'Εθνική Τράπεζα',
+    'com.mobileloft.alpha.droid': 'Alpha Bank',
+    'gr.winbank.mobile.redesign': 'Τράπεζα Πειραιώς',
+    'com.revolut.revolut': 'Revolut'
+  };
+  for (const [pkg, bank] of Object.entries(cases)) {
+    // Neutral title/text so detection must come from the package id.
+    assert.equal(BankNotificationParser.detectBank(pkg, 'Ειδοποίηση', 'Αγορά 10,00 EUR'), bank, pkg);
+  }
+});
+
+test('Native listener and JS parser accept the same current bank apps', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const java = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java',
+    'com', 'budgetassistant', 'app', 'BankNotificationListenerService.java'), 'utf8');
+  for (const pkg of ['com.EurobankEFG', 'mbanking.NBG', 'gr.nbg.socialpay', 'com.mobileloft.alpha.droid', 'gr.winbank.mobile.redesign', 'com.revolut.revolut']) {
+    assert.ok(java.includes(`"${pkg}"`), `native SUPPORTED_PACKAGES misses ${pkg}`);
+  }
+});

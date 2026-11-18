@@ -48,12 +48,21 @@ public class BankNotificationListenerService extends NotificationListenerService
     public static final String KEY_PENDING_QUEUE = "pending_bank_notifications_queue";
     public static final String BANK_CHANNEL_ID = "budget_assistant_bank_alerts_channel";
 
+    // Package ids of the banks' CURRENT Android apps (verified on Google Play,
+    // Nov 2026). The earlier ids did not match the real apps, so only Revolut
+    // notifications were ever captured. Legacy ids are kept for older installs.
     private static final Set<String> SUPPORTED_PACKAGES = new HashSet<>(Arrays.asList(
+        "com.EurobankEFG",              // Eurobank Mobile App
+        "mbanking.NBG",                 // NBG Mobile Banking
+        "gr.nbg.socialpay",             // Next by NBG
+        "com.mobileloft.alpha.droid",   // myAlpha Mobile
+        "gr.winbank.mobile.redesign",   // Piraeus app
+        "com.revolut.revolut",          // Revolut
+        // legacy ids
         "gr.eurobank.ebanking",
         "com.winbank.mobile",
         "gr.alphabank.mobilebanking",
-        "gr.nbg.mobilebanking",
-        "com.revolut.revolut"
+        "gr.nbg.mobilebanking"
     ));
 
     @Override

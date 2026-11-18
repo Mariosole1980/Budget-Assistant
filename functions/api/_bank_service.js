@@ -42,7 +42,7 @@ export const SUPPORTED_GREEK_BANKS = [
   },
   {
     name: 'Piraeus Bank',
-    name_el: 'Τράπεζα Πειραιώς',
+    name_el: 'Piraeus',
     code: 'PIRAEUS',
     country: 'GR',
     logo: 'https://enablebanking.com/brands/GR/Piraeus%20Bank/',

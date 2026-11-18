@@ -22,12 +22,21 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Package ids of the banks' CURRENT Android apps (verified on Google Play,
+  // Nov 2026). The previous ids (kept below for older installs) did not match
+  // the real apps, so Eurobank/NBG/Alpha/Piraeus notifications were never read.
   var BANK_PACKAGES = {
+    'com.EurobankEFG': 'Eurobank',                       // Eurobank Mobile App
+    'mbanking.NBG': 'Εθνική Τράπεζα',                    // NBG Mobile Banking
+    'gr.nbg.socialpay': 'Εθνική Τράπεζα',                // Next by NBG
+    'com.mobileloft.alpha.droid': 'Alpha Bank',          // myAlpha Mobile
+    'gr.winbank.mobile.redesign': 'Τράπεζα Πειραιώς',    // Piraeus app
+    'com.revolut.revolut': 'Revolut',
+    // legacy ids
     'gr.eurobank.ebanking': 'Eurobank',
     'com.winbank.mobile': 'Τράπεζα Πειραιώς',
     'gr.alphabank.mobilebanking': 'Alpha Bank',
-    'gr.nbg.mobilebanking': 'Εθνική Τράπεζα',
-    'com.revolut.revolut': 'Revolut'
+    'gr.nbg.mobilebanking': 'Εθνική Τράπεζα'
   };
 
   // Known merchant patterns and mapping to default category names.

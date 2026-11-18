@@ -106,10 +106,22 @@ export async function onRequestPost(context) {
       });
       const conns = (connsRes.ok && (await connsRes.json())) || [];
       let hadEmptySession = false;
+      let hadInvalidSession = false;
 
       for (const conn of conns) {
         if (!conn.session_id) continue;
         const session = await bankService.getSession(conn.session_id);
+
+        // getSession() returns null on ANY provider failure, and an expired /
+        // revoked consent comes back with a non-AUTHORIZED status. Both used to be
+        // reported as "you did not tick an account", which sent users after the
+        // wrong fix. Keep the two cases apart.
+        const sessionStatus = session && typeof session.status === 'string' ? session.status.toUpperCase() : '';
+        if (!session || (sessionStatus && sessionStatus !== 'AUTHORIZED')) {
+          hadInvalidSession = true;
+          continue;
+        }
+
         const rawAccounts = collectRawAccountsFromSession(session);
 
         if (rawAccounts.length === 0) {
@@ -211,13 +223,19 @@ export async function onRequestPost(context) {
       }
 
       if (accounts.length === 0) {
-        const errorMsg = hadEmptySession
-          ? 'Δεν βρέθηκαν επιλεγμένοι λογαριασμοί ή κάρτες στη σύνδεση. Αποσυνδέστε και επανασυνδέστε την τράπεζα, φροντίζοντας να επιλέξετε (τικ) τον λογαριασμό ή την κάρτα σας στην οθόνη της τράπεζας.'
-          : 'Δεν βρέθηκαν συνδεδεμένοι τραπεζικοί λογαριασμοί ή κάρτες. Παρακαλούμε συνδέστε την τράπεζά σας πρώτα.';
+        let errorMsg = 'Δεν βρέθηκαν συνδεδεμένοι τραπεζικοί λογαριασμοί ή κάρτες. Παρακαλούμε συνδέστε την τράπεζά σας πρώτα.';
+        let warning;
+        if (hadEmptySession) {
+          errorMsg = 'Δεν βρέθηκαν επιλεγμένοι λογαριασμοί ή κάρτες στη σύνδεση. Αποσυνδέστε και επανασυνδέστε την τράπεζα, φροντίζοντας να επιλέξετε (τικ) τον λογαριασμό ή την κάρτα σας στην οθόνη της τράπεζας.';
+          warning = 'NO_ACCOUNTS_SELECTED';
+        } else if (hadInvalidSession) {
+          errorMsg = 'Η άδεια πρόσβασης στην τράπεζα έχει λήξει ή ανακληθεί. Αποσυνδέστε και συνδέστε ξανά την τράπεζα για να συνεχιστεί η αυτόματη ενημέρωση κινήσεων.';
+          warning = 'SESSION_INVALID';
+        }
         return new Response(JSON.stringify({
           ok: true,
           message: errorMsg,
-          warning: hadEmptySession ? 'NO_ACCOUNTS_SELECTED' : undefined,
+          warning,
           syncedCount: 0
         }), {
           status: 200,

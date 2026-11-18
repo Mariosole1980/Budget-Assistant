@@ -249,23 +249,24 @@ test('OpenBankingService: loads official bank logos live from the provider endpo
   assert.equal(Object.prototype.hasOwnProperty.call(logos, 'insecurebank'), false);
 });
 
-test('OpenBankingService: every supported bank resolves to the current provider logo', async () => {
+test('OpenBankingService: every supported bank resolves to its current logo', async () => {
   const logos = await OpenBankingService.getInstitutionLogos();
 
   OpenBankingService.supportedBanks.forEach((bank) => {
     const url = OpenBankingService.resolveBankLogo(bank.name, logos);
-    assert.match(url, /^https:\/\/enablebanking\.com\/brands\//, bank.name + ' should resolve a provider logo, got: ' + url);
+    // Greek banks: the bundled official (post-rebrand) logo; others: provider artwork.
+    assert.match(url, /^(assets\/banks\/[a-z]+\.svg|https:\/\/enablebanking\.com\/brands\/.+)$/, bank.name + ' should resolve a logo, got: ' + url);
   });
 });
 
 test('OpenBankingService: resolveBankLogo rejects unsafe/unknown sources and tolerates name variants', () => {
-  assert.equal(OpenBankingService.resolveBankLogo('Eurobank', { eurobank: 'javascript:alert(1)' }), '');
-  assert.equal(OpenBankingService.resolveBankLogo('Eurobank', { eurobank: 'http://insecure.example/bank.png' }), '');
+  assert.equal(OpenBankingService.resolveBankLogo('Optima Bank', { optimabank: 'javascript:alert(1)' }), '');
+  assert.equal(OpenBankingService.resolveBankLogo('Optima Bank', { optimabank: 'http://insecure.example/bank.png' }), '');
   assert.equal(OpenBankingService.resolveBankLogo('Άγνωστη Τράπεζα', {}), '');
   assert.equal(OpenBankingService.resolveBankLogo('', {}), '');
   assert.equal(
-    OpenBankingService.resolveBankLogo('ALPHA BANK S.A.', { alphabank: 'https://enablebanking.com/brands/GR/Alpha%20Bank/' }),
-    'https://enablebanking.com/brands/GR/Alpha%20Bank/'
+    OpenBankingService.resolveBankLogo('OPTIMA BANK S.A.', { optimabank: 'https://enablebanking.com/brands/GR/Optima%20Bank/' }),
+    'https://enablebanking.com/brands/GR/Optima%20Bank/'
   );
 });
 
@@ -283,9 +284,9 @@ test('OpenBankingService: connect modal renders provider logos for connected and
   }
 
   const html = global.document.getElementById('open-banking-modal').innerHTML;
-  const eurobankLogo = 'https://enablebanking.com/brands/GR/Eurobank/';
+  const eurobankLogo = 'assets/banks/eurobank.svg';
 
-  assert.ok(html.includes(eurobankLogo), 'expected the official Eurobank logo in the modal');
+  assert.ok(html.includes(eurobankLogo), 'expected the bundled official Eurobank logo in the modal');
   assert.equal(
     html.split(eurobankLogo).length - 1,
     2,
@@ -297,7 +298,7 @@ test('OpenBankingService: connect modal renders provider logos for connected and
   assert.ok(html.includes('onerror="this.style.display=\'none\';"'));
   // Banks without a resolved logo still render an icon tile instead of nothing.
   assert.ok(html.includes('fa-solid fa-building-columns'));
-  assert.ok(OpenBankingService.resolveBankLogo('Eurobank').startsWith(eurobankLogo));
+  assert.equal(OpenBankingService.resolveBankLogo('Eurobank'), eurobankLogo);
 });
 
 test('OpenBankingService: connect modal lists banks known only to the provider catalogue', async () => {
@@ -362,4 +363,28 @@ test('OpenBankingService: registry keeps each bank country (Revolut is GB)', () 
   assert.equal(countries.piraeus, 'GR');
   assert.equal(countries.revolut, 'GB');
   assert.equal(OpenBankingService.resolveBankCountry('Eurobank'), 'GR');
+});
+
+test('OpenBankingService: bundled current official logos win over the provider artwork', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const providerMap = {
+    nationalbankofgreece: 'https://enablebanking.com/brands/GR/National%20Bank%20of%20Greece/',
+    eurobank: 'https://enablebanking.com/brands/GR/Eurobank/',
+    alphabank: 'https://enablebanking.com/brands/GR/Alpha%20Bank/',
+    piraeusbank: 'https://enablebanking.com/brands/GR/Piraeus%20Bank/',
+    revolut: 'https://enablebanking.com/brands/GR/Revolut/'
+  };
+  const cases = {
+    'National Bank of Greece': 'assets/banks/nbg.svg',
+    'Eurobank': 'assets/banks/eurobank.svg',
+    'ALPHA BANK S.A.': 'assets/banks/alpha.svg',
+    'Piraeus Bank': 'assets/banks/piraeus.svg'
+  };
+  for (const [name, src] of Object.entries(cases)) {
+    assert.equal(OpenBankingService.resolveBankLogo(name, providerMap), src, name);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', src)), `${src} is bundled`);
+  }
+  // No bundled logo → provider artwork is still used.
+  assert.equal(OpenBankingService.resolveBankLogo('Revolut', providerMap), providerMap.revolut);
 });

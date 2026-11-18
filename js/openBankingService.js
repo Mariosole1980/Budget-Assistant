@@ -61,7 +61,7 @@
     {
       id: 'piraeus',
       name: 'Piraeus Bank',
-      displayName: 'Τράπεζα Πειραιώς',
+      displayName: 'Piraeus', // brand name since the May 2024 rebrand
       country: 'GR',
       color: '#d49b00',
       icon: 'fa-solid fa-building-columns',
@@ -269,14 +269,44 @@
    * @param {Object<string,string>} [map] optional pre-fetched map
    * @returns {string} logo URL or '' when unknown/unsafe
    */
+  // Current official logos, bundled with the app (downloaded from each bank's
+  // own website, Nov 2026). The provider's brand library still serves the
+  // pre-rebrand artwork (NBG 2024, Piraeus 2024, Alpha Bank 2026), which looks
+  // like a fake to users — so ours always win. Keys are normalizeBankName()
+  // forms; matching is by substring so "ALPHA BANK S.A." etc. also resolve.
+  var LOCAL_BANK_LOGOS = [
+    { keys: ['nationalbankofgreece', 'nbg', 'εθνικη'], src: 'assets/banks/nbg.svg' },
+    { keys: ['eurobank'], src: 'assets/banks/eurobank.svg' },
+    { keys: ['alphabank', 'alpha'], src: 'assets/banks/alpha.svg' },
+    { keys: ['piraeus', 'πειραιως'], src: 'assets/banks/piraeus.svg' }
+  ];
+
+  function resolveLocalBankLogo(key) {
+    if (!key) return '';
+    for (var i = 0; i < LOCAL_BANK_LOGOS.length; i++) {
+      var entry = LOCAL_BANK_LOGOS[i];
+      for (var j = 0; j < entry.keys.length; j++) {
+        if (key.indexOf(entry.keys[j]) !== -1) return entry.src;
+      }
+    }
+    return '';
+  }
+
+  function isLocalBankLogo(url) {
+    return typeof url === 'string' && /^assets\/banks\/[a-z0-9_-]+\.svg$/.test(url);
+  }
+
   function resolveBankLogo(name, map) {
+    var key = normalizeBankName(name);
+    if (!key) return '';
+    var local = resolveLocalBankLogo(key);
+    if (local) return local;
+
     var logos = (map && typeof map === 'object') ? map : (function () {
       var cache = readLogoCache();
       return cache && cache.map ? cache.map : {};
     })();
 
-    var key = normalizeBankName(name);
-    if (!key) return '';
     if (isSafeLogoUrl(logos[key])) return logos[key];
 
     // Loose match: a connection may store "ALPHA BANK S.A." while the provider
@@ -303,9 +333,13 @@
     var radius = o.radius || 10;
     var icon = o.icon || 'fa-solid fa-building-columns';
     var color = o.color || '#475569';
-    var logo = isSafeLogoUrl(o.logo) ? o.logo : '';
+    var isLocal = isLocalBankLogo(o.logo);
+    var logo = (isLocal || isSafeLogoUrl(o.logo)) ? o.logo : '';
+    // The bundled official logos are full wordmarks (~5:1); a square tile would
+    // shrink them to an unreadable sliver, so give them a wide tile.
+    var width = isLocal ? Math.round(size * 2.6) : size;
 
-    var tileStyle = 'position:relative; width:' + size + 'px; height:' + size + 'px; ' +
+    var tileStyle = 'position:relative; width:' + width + 'px; height:' + size + 'px; ' +
       'border-radius:' + radius + 'px; overflow:hidden; background:#fff; ' +
       'display:flex; align-items:center; justify-content:center;';
 
@@ -330,10 +364,11 @@
     }
 
     var badge = o.badge
-      ? '<span aria-hidden="true" style="position:absolute; right:-3px; bottom:-3px; width:15px; height:15px; ' +
-        'border-radius:50%; background:#22c55e; color:#0f172a; font-size:8px; line-height:1; display:flex; ' +
+      // Wide wordmarks end bottom-right (e.g. "ΤΡΑΠΕΖΑ"), so their badge sits top-right.
+      ? '<span aria-hidden="true" style="position:absolute; right:-5px; ' + (isLocal ? 'top:-5px;' : 'bottom:-3px;') + ' width:15px; height:15px; ' +
+        'border-radius:50%; background:' + (o.badge === 'warning' ? '#f59e0b' : '#22c55e') + '; color:#0f172a; font-size:8px; line-height:1; display:flex; ' +
         'align-items:center; justify-content:center; border:2px solid var(--bg-card, #1e293b);">' +
-        '<i class="fa-solid fa-check"></i></span>'
+        '<i class="' + (o.badge === 'warning' ? 'fa-solid fa-exclamation' : 'fa-solid fa-check') + '"></i></span>'
       : '';
 
     return '<div style="position:relative; flex:0 0 auto; display:inline-flex;">' + tile + badge + '</div>';
@@ -907,6 +942,66 @@
   /**
    * Sync transactions from connected bank accounts
    */
+  // ---------------------------------------------------------------------------
+  // Background sync feedback
+  // ---------------------------------------------------------------------------
+  var SYNC_PROBLEM_NOTICE_KEY = 'ob_sync_problem_notice_at';
+  var SYNC_PROBLEM_NOTICE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+  function alertUser(title, body, opts) {
+    var o = opts || {};
+    try {
+      if (typeof window.addInAppNotification === 'function') {
+        window.addInAppNotification(title, body, o.action || null);
+      }
+    } catch (_) { }
+    try {
+      if (typeof window.showSyncToast === 'function') {
+        window.showSyncToast(title + ' — ' + body, 6000);
+      }
+    } catch (_) { }
+    if (o.system && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+      try {
+        window.Capacitor.Plugins.LocalNotifications.schedule({
+          notifications: [{
+            id: Math.floor(Math.random() * 899999) + 100000,
+            title: title,
+            body: body,
+            smallIcon: 'ic_launcher_round',
+            iconColor: '#0F1219',
+            schedule: { at: new Date(Date.now() + 50) },
+            extra: { type: 'bank_sync' }
+          }]
+        }).catch(function () { });
+      } catch (_) { }
+    }
+  }
+
+  function reportBackgroundSyncResult(count, data, bankErrors) {
+    if (count > 0) {
+      alertUser(
+        'Νέες τραπεζικές κινήσεις',
+        count === 1 ? 'Προστέθηκε 1 νέα κίνηση από την τράπεζά σας.' : 'Προστέθηκαν ' + count + ' νέες κινήσεις από την τράπεζά σας.',
+        { system: true, action: { type: 'open_transactions' } }
+      );
+    }
+    var hasProblem = !!(data && data.warning) || (bankErrors && bankErrors.length > 0);
+    if (!hasProblem) {
+      try { localStorage.removeItem(SYNC_PROBLEM_NOTICE_KEY); } catch (_) { }
+      return;
+    }
+    // Remind at most once a day so a broken connection never stays invisible,
+    // without nagging on every app open.
+    var last = 0;
+    try { last = parseInt(localStorage.getItem(SYNC_PROBLEM_NOTICE_KEY) || '0', 10) || 0; } catch (_) { }
+    if (Date.now() - last < SYNC_PROBLEM_NOTICE_INTERVAL_MS) return;
+    try { localStorage.setItem(SYNC_PROBLEM_NOTICE_KEY, String(Date.now())); } catch (_) { }
+    var msg = (data && data.warning && data.message)
+      ? data.message
+      : 'Κάποιοι τραπεζικοί λογαριασμοί δεν ενημερώθηκαν. Αποσυνδέστε και συνδέστε ξανά την τράπεζα.';
+    alertUser('Η σύνδεση με την τράπεζα χρειάζεται προσοχή', msg, { system: false });
+  }
+
   async function syncTransactions(options) {
     var opts = options || {};
     var token = await getAuthToken();
@@ -943,8 +1038,13 @@
       var count = data.syncedCount || 0;
       var bankErrors = Array.isArray(data.errors) ? data.errors : [];
 
-      if (!opts.silent) {
-        if (data && data.warning === 'NO_ACCOUNTS_SELECTED') {
+      if (opts.silent) {
+        // Background (app open/resume) sync used to swallow everything: new bank
+        // transactions arrived without a word, and a broken connection
+        // (no accounts / expired consent) failed forever without the user knowing.
+        reportBackgroundSyncResult(count, data, bankErrors);
+      } else {
+        if (data && data.warning) {
           notify('⚠️ ' + (data.message || 'Δεν βρέθηκαν επιλεγμένοι λογαριασμοί ή κάρτες. Αποσυνδέστε και επανασυνδέστε την τράπεζα.'), 'warning');
         } else if (count > 0) {
           notify('Συγχρονίστηκαν ' + count + ' νέες τραπεζικές κινήσεις!', 'success');
@@ -1170,16 +1270,45 @@
             if (accCount > 0) parts.push(accCount === 1 ? '1 λογαριασμός' : accCount + ' λογαριασμοί');
             if (cardCount > 0) parts.push(cardCount === 1 ? '1 κάρτα' : cardCount + ' κάρτες');
             var countDesc = parts.length > 0 ? parts.join(', ') : (accs.length === 1 ? '1 λογαριασμός' : accs.length + ' λογαριασμοί');
-            var subtitle = accs.length > 0
-              ? countDesc + ' • Υπόλοιπο: ' + totalBal.toFixed(2) + ' €'
-              : 'Ενεργή σύνδεση';
+            // Honest status: a connection without any linked account/card, or with
+            // an expired PSD2 consent, imports nothing — it used to read "Ενεργή
+            // σύνδεση" with a green tick exactly in that broken state.
+            var validUntil = c.access_valid_until ? new Date(c.access_valid_until) : null;
+            var isExpired = !!(validUntil && !isNaN(validUntil.getTime()) && validUntil.getTime() < Date.now());
+            var isInactive = (c.status && String(c.status).toLowerCase() !== 'active');
+            var needsAttention = isExpired || isInactive || accs.length === 0;
+            var lastSync = accs.reduce(function (latest, a) {
+              var t = a.last_synced_at ? new Date(a.last_synced_at).getTime() : 0;
+              return t > latest ? t : latest;
+            }, 0);
+            var lastSyncText = lastSync
+              ? ' • Ενημέρωση: ' + new Date(lastSync).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+              : '';
+            var subtitle;
+            if (isExpired || isInactive) {
+              subtitle = '<span style="color:#f59e0b;">⚠️ Η άδεια πρόσβασης έληξε — αποσυνδέστε και συνδέστε ξανά</span>';
+            } else if (accs.length === 0) {
+              subtitle = '<span style="color:#f59e0b;">⚠️ Δεν συνδέθηκε λογαριασμός ή κάρτα — αποσυνδέστε και συνδέστε ξανά, επιλέγοντας (τικ) τον λογαριασμό/κάρτα</span>';
+            } else {
+              subtitle = countDesc + ' • Υπόλοιπο: ' + totalBal.toFixed(2) + ' €' + lastSyncText;
+              if (validUntil && !isNaN(validUntil.getTime())) {
+                var daysLeft = Math.ceil((validUntil.getTime() - Date.now()) / 86400000);
+                if (daysLeft <= 7) {
+                  subtitle += '<br><span style="color:#f59e0b;">Η άδεια λήγει σε ' + daysLeft + (daysLeft === 1 ? ' ημέρα' : ' ημέρες') + '</span>';
+                }
+              }
+            }
 
             return (
               '<div style="display:flex; align-items:center; justify-content:space-between; padding:12px 14px; margin-bottom:8px; ' +
-              'background:rgba(56, 189, 248, 0.08); border:1px solid rgba(56, 189, 248, 0.25); border-radius:12px;">' +
-                '<div style="display:flex; align-items:center; gap:12px;">' +
-                  bankLogoHtml({ logo: resolveBankLogo(c.aspsp_name, bankLogos), size: 36, radius: 9, icon: 'fa-solid fa-check', color: '#16a34a', badge: true }) +
-                  '<div>' +
+              (needsAttention
+                ? 'background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.35); border-radius:12px;">'
+                : 'background:rgba(56, 189, 248, 0.08); border:1px solid rgba(56, 189, 248, 0.25); border-radius:12px;">') +
+                '<div style="display:flex; align-items:center; gap:12px; min-width:0;">' +
+                  bankLogoHtml({ logo: resolveBankLogo(c.aspsp_name, bankLogos), size: 36, radius: 9,
+                    icon: 'fa-solid fa-building-columns',
+                    color: needsAttention ? '#f59e0b' : '#16a34a', badge: needsAttention ? 'warning' : true }) +
+                  '<div style="min-width:0;">' +
                     '<div style="font-weight:700; font-size:14px; color:#fff;">' + (c.aspsp_name || 'Τράπεζα') + '</div>' +
                     '<div style="font-size:12px; color:#94a3b8;">' + subtitle + '</div>' +
                   '</div>' +
