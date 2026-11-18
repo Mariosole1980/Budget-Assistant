@@ -279,13 +279,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&display=swap">
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&family=Commissioner:wght@500;600;700&display=swap">
   <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&family=Commissioner:wght@500;600;700&display=swap"
     media="print" onload="this.media='all'">
   <noscript>
     <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&display=swap">
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&family=Commissioner:wght@500;600;700&display=swap">
   </noscript>
   <link rel="stylesheet" href="js/fontawesome.min.css">
 
@@ -1825,21 +1825,24 @@
     <!-- ============================================== -->
     <!-- MODAL 1: TRANSACTION ADD/EDIT FORM (BOTTOM SHEET) -->
     <!-- ============================================== -->
-    <div id="transaction-modal" class="tx-modal-overlay">
+    <div id="transaction-modal" class="tx-modal-overlay tx-v2">
       <div class="modal-content" style="display: flex; flex-direction: column;">
-        <form id="transaction-form" novalidate style="display: flex; flex-direction: column; margin: 0; min-height: 0; flex: 1;">
-          <div class="modal-header" style="box-sizing: border-box; width: 100%; min-width: 0; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; overflow: hidden;">
-            <button type="button" class="icon-btn" onclick="closeModal('transaction-modal', { userInitiated: true })" style="flex-shrink: 0; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;" aria-label="Back"><i
-                class="fa-solid fa-arrow-left"></i></button>
-            <h3 class="modal-title" id="modal-trans-title" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; margin: 0; font-size: 16px; font-weight: 700;">Έξοδο</h3>
-            <div class="modal-header-actions" style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-shrink: 0; min-width: 36px; height: 36px;">
-              <button type="button" id="trans-delete-btn" class="icon-btn" style="color: var(--red-negative, #ef5350); display: none; width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; flex-shrink: 0; background: transparent; border: none; font-size: 16px; cursor: pointer;"
+        <form id="transaction-form" class="txv2-form" novalidate>
+          <div class="modal-header txv2-header">
+            <button type="button" class="icon-btn txv2-icon-btn" onclick="closeModal('transaction-modal', { userInitiated: true })" aria-label="Close"><i
+                class="fa-solid fa-xmark"></i></button>
+            <h3 class="modal-title" id="modal-trans-title" data-i18n="tx_title_new">Νέα κίνηση</h3>
+            <div class="modal-header-actions txv2-header-actions">
+              <button type="button" id="trans-delete-btn" class="icon-btn txv2-icon-btn txv2-icon-danger" style="display: none;"
                 title="Διαγραφή" aria-label="Delete"><i class="fa-solid fa-trash-can"></i></button>
+              <button type="button" id="trans-ai-scan-btn" class="icon-btn txv2-icon-btn txv2-icon-ai"
+                onclick="triggerReceiptAIScan(event)" data-i18n-title="tx_ai_scan" title="Σάρωση απόδειξης με AI" aria-label="AI receipt scan"><i
+                  class="fa-solid fa-wand-magic-sparkles"></i></button>
             </div>
           </div>
 
           <!-- Type Selector Tabs (Income, Expense, Transfer) -->
-          <div class="type-selector-tabs" style="margin: 0 16px 8px 16px; width: calc(100% - 32px); flex-shrink: 0;">
+          <div class="type-selector-tabs txv2-type-tabs">
             <button type="button" class="type-tab-btn" data-type="income" data-i18n="type_tab_income">Έσοδο</button>
             <button type="button" class="type-tab-btn active expense" data-type="expense"
               data-i18n="type_tab_expense">Έξοδο</button>
@@ -1847,8 +1850,7 @@
               data-i18n="type_tab_transfer">Μεταφορά</button>
           </div>
 
-          <div class="modal-body"
-            style="padding: 8px 16px 8px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+          <div class="modal-body txv2-body">
             <input type="hidden" id="trans-id">
 
             <!-- AI Scanning Loader Banner -->
@@ -1875,140 +1877,165 @@
               </div>
             </div>
 
-            <!-- Date Row -->
-            <div class="form-row focusable" id="form-row-date" onclick="openCustomDatePicker()">
-              <label class="form-row-label" data-i18n="row_date">Ημερομηνία</label>
-              <div class="form-row-value-container"
-                style="position: relative; display: flex; width: 100%; align-items: center;">
-                <span id="trans-date-display" class="form-row-display-text" style="flex: 1;">24/5/26 (Kυρ) 19:38</span>
-                <input type="hidden" id="trans-date">
-                <button type="button" id="btn-rep-inst" onclick="event.stopPropagation(); openRecurringModal();"
-                  style="margin-left: auto; padding: 4px 10px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.15); color: var(--accent); font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px; z-index: 2;"><i
-                    class="fa-solid fa-arrows-rotate"></i> Rep/Inst.</button>
-              </div>
-            </div>
-
-            <!-- Amount Row -->
-            <div class="form-row focusable" id="form-row-amount" onclick="handleAmountRowClick(event)">
-              <label class="form-row-label" data-i18n="row_amount">Ποσό</label>
-              <div class="form-row-value-container" style="display: flex; align-items: center; gap: 6px;">
-                <span class="currency-symbol currency-symbol-tappable"
-                  onclick="event.stopPropagation(); openCurrencyPickerModal();"
-                  style="font-size: 18px; font-weight: 600; color: var(--text-secondary, #9aa0b4); cursor: pointer; padding: 4px 6px; border-radius: 8px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; z-index: 2; position: relative;"></span>
-                <input type="text" id="trans-amount" class="form-row-input" placeholder="0" readonly
-                  inputmode="none" onfocus="this.blur()" style="flex: 1; min-width: 0;">
+            <!-- Amount (large, centred) -->
+            <div class="form-row focusable txv2-amount" id="form-row-amount" onclick="handleAmountRowClick(event)">
+              <div class="form-row-value-container txv2-amount-inner">
+                <span class="currency-symbol currency-symbol-tappable txv2-currency"
+                  onclick="event.stopPropagation(); openCurrencyPickerModal();"></span>
+                <input type="text" id="trans-amount" class="form-row-input txv2-amount-input" placeholder="0,00" readonly
+                  inputmode="none" onfocus="this.blur()" aria-label="Ποσό">
               </div>
             </div>
 
             <!-- Actual Amount Correction Row (multi-currency, edit mode only) -->
-            <div class="form-row" id="form-row-actual-amount" style="display: none;">
-              <label class="form-row-label" data-i18n="row_actual_amount">Πραγματική χρέωση</label>
-              <div class="form-row-value-container" style="display: flex; align-items: center; gap: 6px;">
-                <input type="text" id="trans-actual-amount" class="form-row-input" inputmode="decimal"
-                  placeholder="0,00" style="flex: 1;">
-                <span class="currency-symbol" id="trans-actual-amount-symbol"
-                  style="font-size: 18px; font-weight: 600; color: var(--text-secondary, #9aa0b4);"></span>
-              </div>
-            </div>
-
-            <!-- Category Row (Hidden for transfers) -->
-            <div class="form-row" id="form-row-category">
-              <label class="form-row-label" data-i18n="row_category">Κατηγορία</label>
-              <div class="form-row-value-container">
-                <input type="hidden" id="trans-category">
-                <div id="trans-category-trigger" class="custom-select-trigger" onclick="openCategoryModal()">
-                  <div class="custom-select-trigger-content" id="trans-category-display">
-                    <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
-                  </div>
-                  <i class="fa-solid fa-chevron-down" style="color: var(--text-muted); font-size: 12px;"></i>
+            <div class="form-row txv2-field" id="form-row-actual-amount" style="display: none;">
+              <div class="txv2-field-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" data-i18n="row_actual_amount">Πραγματική χρέωση</label>
+                <div class="form-row-value-container" style="display: flex; align-items: center; gap: 6px;">
+                  <input type="text" id="trans-actual-amount" class="form-row-input" inputmode="decimal"
+                    placeholder="0,00" style="flex: 1;">
+                  <span class="currency-symbol" id="trans-actual-amount-symbol"></span>
                 </div>
               </div>
             </div>
 
-            <!-- Subcategory Row (Hidden for transfers) -->
-            <div class="form-row" id="form-row-subcategory" style="display: none;">
-              <label class="form-row-label" data-i18n="row_subcategory">Υποκατηγορία</label>
-              <div class="form-row-value-container" style="display: flex; align-items: center; width: 100%;">
-                <input type="hidden" id="trans-subcategory-select">
-                <div id="trans-subcategory-trigger" class="custom-select-trigger" onclick="openSubcategoryModal()"
-                  style="flex: 1;">
-                  <div class="custom-select-trigger-content" id="trans-subcategory-display">
-                    <span class="custom-select-placeholder" data-i18n="placeholder_subcategory">Πατήστε για
-                      επιλογή</span>
-                  </div>
-                  <i class="fa-solid fa-chevron-down" style="color: var(--text-muted); font-size: 12px;"></i>
+            <!-- Title -->
+            <div class="form-row txv2-field txv2-field-title" id="form-row-note">
+              <div class="txv2-field-icon txv2-icon-accent"><i class="fa-solid fa-pen"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" for="trans-note" data-i18n="row_note">Τίτλος</label>
+                <div class="form-row-value-container title-input-container" style="position: relative;">
+                  <div id="note-autocomplete-dropdown" class="note-autocomplete-dropdown" style="display:none;"></div>
+                  <input type="text" id="trans-note" class="form-row-input" placeholder="π.χ. Σκλαβενίτης"
+                    data-i18n-placeholder="tx_placeholder_title" autocomplete="off">
                 </div>
-                <input type="text" id="trans-subcategory-custom" class="form-row-input"
-                  placeholder="Πληκτρολογήστε νέα υποκατηγορία" style="display: none; flex: 1;">
-                <button type="button" id="btn-cancel-custom-sub" class="icon-btn"
-                  style="display: none; font-size: 14px; margin-left: 8px;" onclick="hideSubcategorySelect()"><i
-                    class="fa-solid fa-xmark"></i></button>
               </div>
             </div>
 
-            <!-- Account From Row -->
-            <div class="form-row" id="form-row-account-from">
-              <label class="form-row-label" id="label-account-from" data-i18n="row_account_from">Τρόπος πληρωμής</label>
-              <div class="form-row-value-container">
-                <input type="hidden" id="trans-account-from">
-                <div id="trans-account-from-trigger" class="custom-select-trigger"
-                  onclick="openAccountPickerModal('from')">
-                  <div class="custom-select-trigger-content" id="trans-account-from-display">
-                    <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
+            <!-- Category (one field: Category › Subcategory) -->
+            <div class="form-row txv2-field txv2-field-tap" id="form-row-category" onclick="openCategoryModal()">
+              <div class="txv2-field-icon txv2-cat-icon" id="trans-category-icon"><i class="fa-solid fa-shapes"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" data-i18n="row_category">Κατηγορία</label>
+                <div class="form-row-value-container">
+                  <input type="hidden" id="trans-category">
+                  <div id="trans-category-trigger" class="custom-select-trigger">
+                    <div class="custom-select-trigger-content" id="trans-category-display">
+                      <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
+                    </div>
                   </div>
-                  <i class="fa-solid fa-chevron-down" style="color: var(--text-muted); font-size: 12px;"></i>
+                </div>
+              </div>
+              <i class="fa-solid fa-chevron-right txv2-chevron"></i>
+            </div>
+
+            <!-- Subcategory Row (visible only while typing a NEW subcategory) -->
+            <div class="form-row txv2-field" id="form-row-subcategory" style="display: none;">
+              <div class="txv2-field-icon"><i class="fa-solid fa-layer-group"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" data-i18n="row_subcategory">Υποκατηγορία</label>
+                <div class="form-row-value-container" style="display: flex; align-items: center; width: 100%;">
+                  <input type="hidden" id="trans-subcategory-select">
+                  <div id="trans-subcategory-trigger" class="custom-select-trigger" onclick="openSubcategoryModal()"
+                    style="flex: 1;">
+                    <div class="custom-select-trigger-content" id="trans-subcategory-display">
+                      <span class="custom-select-placeholder" data-i18n="placeholder_subcategory">Πατήστε για
+                        επιλογή</span>
+                    </div>
+                  </div>
+                  <input type="text" id="trans-subcategory-custom" class="form-row-input"
+                    placeholder="Πληκτρολογήστε νέα υποκατηγορία" style="display: none; flex: 1;">
+                  <button type="button" id="btn-cancel-custom-sub" class="icon-btn"
+                    style="display: none; font-size: 14px; margin-left: 8px;" onclick="hideSubcategorySelect()"><i
+                      class="fa-solid fa-xmark"></i></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payment + Date side by side -->
+            <div class="txv2-pair">
+              <div class="form-row txv2-field txv2-field-tap txv2-field-compact" id="form-row-account-from" onclick="openAccountPickerModal('from')">
+                <div class="txv2-field-main">
+                  <label class="form-row-label" id="label-account-from" data-i18n="row_account_from">Πληρωμή</label>
+                  <div class="form-row-value-container">
+                    <input type="hidden" id="trans-account-from">
+                    <div id="trans-account-from-trigger" class="custom-select-trigger">
+                      <div class="custom-select-trigger-content" id="trans-account-from-display">
+                        <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row focusable txv2-field txv2-field-tap txv2-field-compact" id="form-row-date" onclick="openCustomDatePicker()">
+                <div class="txv2-field-main">
+                  <label class="form-row-label" data-i18n="row_date">Ημερομηνία</label>
+                  <div class="form-row-value-container">
+                    <i class="fa-regular fa-calendar txv2-inline-icon"></i>
+                    <span id="trans-date-display" class="form-row-display-text"></span>
+                    <input type="hidden" id="trans-date">
+                  </div>
                 </div>
               </div>
             </div>
 
             <!-- Account To Row (Only for Transfers) -->
-            <div class="form-row" id="form-row-account-to" style="display: none;">
-              <label class="form-row-label" data-i18n="row_account_to">Προς</label>
-              <div class="form-row-value-container">
-                <input type="hidden" id="trans-account-to">
-                <div id="trans-account-to-trigger" class="custom-select-trigger" onclick="openAccountPickerModal('to')">
-                  <div class="custom-select-trigger-content" id="trans-account-to-display">
-                    <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
+            <div class="form-row txv2-field txv2-field-tap" id="form-row-account-to" style="display: none;" onclick="openAccountPickerModal('to')">
+              <div class="txv2-field-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" data-i18n="row_account_to">Προς</label>
+                <div class="form-row-value-container">
+                  <input type="hidden" id="trans-account-to">
+                  <div id="trans-account-to-trigger" class="custom-select-trigger">
+                    <div class="custom-select-trigger-content" id="trans-account-to-display">
+                      <span class="custom-select-placeholder" data-i18n="label_select">Επιλέξτε...</span>
+                    </div>
                   </div>
-                  <i class="fa-solid fa-chevron-down" style="color: var(--text-muted); font-size: 12px;"></i>
                 </div>
               </div>
+              <i class="fa-solid fa-chevron-right txv2-chevron"></i>
             </div>
 
-            <!-- Note Row -->
-            <div class="form-row">
-              <label class="form-row-label" data-i18n="row_note">Τίτλος</label>
-              <div class="form-row-value-container title-input-container" style="position: relative;">
-                <div id="note-autocomplete-dropdown" class="note-autocomplete-dropdown" style="display:none;"></div>
-                <input type="text" id="trans-note" class="form-row-input" placeholder="Πατήστε για τίτλο"
-                  data-i18n-placeholder="placeholder_note" autocomplete="off">
+            <!-- Repeat / Installments -->
+            <div class="form-row txv2-field txv2-field-tap txv2-field-repeat" id="form-row-repeat"
+              onclick="if (typeof openRecurringModal === 'function') openRecurringModal(event);">
+              <div class="txv2-field-icon txv2-icon-accent"><i class="fa-solid fa-arrows-rotate"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" data-i18n="tx_row_repeat">Επανάληψη / Δόσεις</label>
+                <div class="form-row-value-container">
+                  <button type="button" id="btn-rep-inst" class="txv2-repeat-value">Μία φορά</button>
+                </div>
               </div>
+              <i class="fa-solid fa-chevron-right txv2-chevron"></i>
             </div>
 
-            <!-- Description Row -->
-            <div class="form-row" style="margin-top: 12px;">
-              <label class="form-row-label" data-i18n="row_description">Λεπτομέρειες</label>
-              <div class="form-row-value-container" style="display: flex; align-items: center; position: relative;">
-                <input type="text" id="trans-description" class="form-row-input" placeholder="Λεπτομέρειες"
-                  data-i18n-placeholder="placeholder_description" autocomplete="off"
-                  style="flex: 1; border: none; outline: none; background: transparent;">
-                <input type="file" id="trans-photo-input" accept="image/*" style="display: none;" multiple>
-                <input type="file" id="trans-camera-input" accept="image/*" capture="environment" style="display: none;">
-                <input type="file" id="trans-ai-camera-input" accept="image/*" capture="environment" style="display: none;">
-                <input type="file" id="trans-ai-gallery-input" accept="image/*" style="display: none;">
-                <i class="fa-solid fa-camera" id="trans-camera-btn"
-                  onclick="openReceiptPhotoSourcePicker(event)"
-                  data-i18n-title="photo_picker_title" title="Προσθήκη Φωτογραφίας"
-                  style="color: var(--text-muted); font-size: 16px; margin-left: 8px; cursor: pointer; padding: 6px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; transition: color 0.15s ease;"></i>
+            <!-- Details -->
+            <div class="form-row txv2-field" id="form-row-description">
+              <div class="txv2-field-icon"><i class="fa-solid fa-align-left"></i></div>
+              <div class="txv2-field-main">
+                <label class="form-row-label" for="trans-description" data-i18n="row_description">Λεπτομέρειες</label>
+                <div class="form-row-value-container" style="display: flex; align-items: center; position: relative;">
+                  <input type="text" id="trans-description" class="form-row-input" placeholder="Πρόσθεσε σημείωση…"
+                    data-i18n-placeholder="tx_placeholder_details" autocomplete="off"
+                    style="flex: 1; border: none; outline: none; background: transparent;">
+                  <input type="file" id="trans-photo-input" accept="image/*" style="display: none;" multiple>
+                  <input type="file" id="trans-camera-input" accept="image/*" capture="environment" style="display: none;">
+                  <input type="file" id="trans-ai-camera-input" accept="image/*" capture="environment" style="display: none;">
+                  <input type="file" id="trans-ai-gallery-input" accept="image/*" style="display: none;">
+                </div>
               </div>
+              <i class="fa-solid fa-camera txv2-camera-btn" id="trans-camera-btn"
+                onclick="openReceiptPhotoSourcePicker(event)"
+                data-i18n-title="photo_picker_title" title="Προσθήκη Φωτογραφίας"></i>
             </div>
 
             <!-- Creator Info Row (Read-only, shown only when editing existing transaction) -->
-            <div id="trans-creator-row" class="form-row" style="display: none; margin-top: 12px;">
+            <div id="trans-creator-row" class="form-row txv2-creator" style="display: none;">
               <div class="form-row-value-container" style="display: flex; align-items: center; gap: 8px; width: 100%;">
-                <span style="font-size: 14px;">👤</span>
-                <span id="trans-creator-text"
-                  style="font-size: 12.5px; color: var(--text-secondary); font-family: 'Outfit', sans-serif;"></span>
+                <i class="fa-regular fa-user"></i>
+                <span id="trans-creator-text"></span>
               </div>
             </div>
 
@@ -2032,54 +2059,50 @@
 
           </div>
 
-          <!-- Action Buttons (fixed below scrollable body, always visible above keyboard) -->
-          <div class="modal-action-buttons"
-            style="display: flex; flex-direction: row; gap: 12px; padding: 8px 16px 8px 16px; margin-top: 0; flex-shrink: 0; width: 100%; box-sizing: border-box;">
-            <button type="submit" class="btn-primary-save" id="btn-save-transaction" data-i18n="btn_save"
-              style="flex: 2.2; margin: 0; padding: 12px 16px; border-radius: 24px; font-size: 14.5px; font-weight: 700; width: auto; border: none; cursor: pointer;">Αποθήκευση</button>
-            <button type="button" class="btn-secondary-continue" id="btn-continue-transaction"
-              onclick="closeModal('transaction-modal', { userInitiated: true })" data-i18n="btn_continue"
-              style="flex: 1; margin: 0; padding: 12px 16px; border-radius: 24px; font-size: 14.5px; font-weight: 700; width: auto; cursor: pointer;">Ακύρωση</button>
+          <!-- Custom Calculator Keypad (docked in the form, above Save) -->
+          <div id="custom-calculator-keypad" class="calc-keypad-container">
+            <div class="calc-keypad-header">
+              <div class="calc-keypad-preview-container">
+                <span class="calc-keypad-title" data-i18n="keypad_title">Ποσό</span>
+                <span id="calc-live-formula" class="calc-live-formula"></span>
+              </div>
+              <div style="display: flex; gap: 16px; align-items: center;">
+                <i class="fa-solid fa-chevron-down" style="color: var(--text-secondary); font-size: 14px; cursor: pointer;"
+                  onclick="closeCalculatorKeypad()"></i>
+              </div>
+            </div>
+            <div class="calc-keypad-grid">
+              <button type="button" class="calc-key-btn" data-val="1">1</button>
+              <button type="button" class="calc-key-btn" data-val="2">2</button>
+              <button type="button" class="calc-key-btn" data-val="3">3</button>
+              <button type="button" class="calc-key-btn backspace-key" data-val="backspace"><i
+                  class="fa-solid fa-delete-left"></i></button>
+
+              <button type="button" class="calc-key-btn" data-val="4">4</button>
+              <button type="button" class="calc-key-btn" data-val="5">5</button>
+              <button type="button" class="calc-key-btn" data-val="6">6</button>
+              <button type="button" class="calc-key-btn op-key" data-val="+">+</button>
+
+              <button type="button" class="calc-key-btn" data-val="7">7</button>
+              <button type="button" class="calc-key-btn" data-val="8">8</button>
+              <button type="button" class="calc-key-btn" data-val="9">9</button>
+              <button type="button" class="calc-key-btn minus-key op-key" data-val="-">−</button>
+
+              <button type="button" class="calc-key-btn" data-val=".">,</button>
+              <button type="button" class="calc-key-btn" data-val="0">0</button>
+              <button type="button" class="calc-key-btn" data-val="00">00</button>
+              <button type="button" class="calc-key-btn done-key" id="calc-done-btn" data-val="done"
+                data-i18n="keypad_btn_done">Τέλος</button>
+            </div>
+          </div>
+
+          <!-- Save -->
+          <div class="modal-action-buttons txv2-actions">
+            <button type="submit" class="btn-primary-save txv2-save" id="btn-save-transaction"><i class="fa-solid fa-check"></i>
+              <span data-i18n="btn_save">Αποθήκευση</span></button>
           </div>
 
         </form>
-
-        <!-- Custom Calculator Keypad -->
-        <div id="custom-calculator-keypad" class="calc-keypad-container">
-          <div class="calc-keypad-header">
-            <div class="calc-keypad-preview-container">
-              <span class="calc-keypad-title" data-i18n="keypad_title">Ποσό</span>
-              <span id="calc-live-formula" class="calc-live-formula"></span>
-            </div>
-            <div style="display: flex; gap: 16px; align-items: center;">
-              <i class="fa-solid fa-xmark" style="color: var(--text-secondary); font-size: 16px; cursor: pointer;"
-                onclick="closeCalculatorKeypad()"></i>
-            </div>
-          </div>
-          <div class="calc-keypad-grid">
-            <button type="button" class="calc-key-btn" data-val="1">1</button>
-            <button type="button" class="calc-key-btn" data-val="2">2</button>
-            <button type="button" class="calc-key-btn" data-val="3">3</button>
-            <button type="button" class="calc-key-btn backspace-key" data-val="backspace"><i
-                class="fa-solid fa-delete-left"></i></button>
-
-            <button type="button" class="calc-key-btn" data-val="4">4</button>
-            <button type="button" class="calc-key-btn" data-val="5">5</button>
-            <button type="button" class="calc-key-btn" data-val="6">6</button>
-            <button type="button" class="calc-key-btn op-key" data-val="+">+</button>
-
-            <button type="button" class="calc-key-btn" data-val="7">7</button>
-            <button type="button" class="calc-key-btn" data-val="8">8</button>
-            <button type="button" class="calc-key-btn" data-val="9">9</button>
-            <button type="button" class="calc-key-btn minus-key op-key" data-val="-">-</button>
-
-            <button type="button" class="calc-key-btn" data-val="00">00</button>
-            <button type="button" class="calc-key-btn" data-val="0">0</button>
-            <button type="button" class="calc-key-btn" data-val=".">.</button>
-            <button type="button" class="calc-key-btn done-key" id="calc-done-btn" data-val="done"
-              data-i18n="keypad_btn_done">Τέλος</button>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -5280,44 +5303,42 @@
     </div>
 
     <!-- MODAL: CUSTOM CATEGORY PICKER -->
-    <div id="category-picker-modal" class="modal-overlay" style="z-index: 12000;">
-      <div class="modal-content" style="max-height: 90vh; display: flex; flex-direction: column;">
-        <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between;">
-          <h3 class="modal-title" data-i18n="modal_category_title">Επιλογή Κατηγορίας</h3>
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <button type="button" id="btn-toggle-cat-edit" onclick="toggleCategoryPickerEditMode()"
-              style="background: none; border: 1px solid var(--border); color: var(--text-secondary); padding: 4px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+    <div id="category-picker-modal" class="modal-overlay txv2-sheet txv2-cat-sheet" style="z-index: 12000;">
+      <div class="modal-content">
+        <div class="txv2-sheet-handle"></div>
+        <div class="txv2-sheet-header">
+          <div class="txv2-sheet-titles">
+            <h3 class="txv2-sheet-title" data-i18n="row_category">Κατηγορία</h3>
+          </div>
+          <div class="txv2-sheet-header-actions">
+            <button type="button" id="btn-toggle-cat-edit" class="txv2-text-btn" onclick="toggleCategoryPickerEditMode()"
               data-i18n="btn_manage">Διαχείριση</button>
-            <span class="modal-close" onclick="closeModal('category-picker-modal')">&times;</span>
+            <button type="button" class="txv2-sheet-close" onclick="closeModal('category-picker-modal')" aria-label="Close"><i
+                class="fa-solid fa-xmark"></i></button>
           </div>
         </div>
-        <div class="modal-body" style="padding: 16px; flex: 1; overflow-y: auto;">
+        <div class="modal-body txv2-sheet-body">
+          <div class="txv2-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="category-picker-search" placeholder="Αναζήτηση" data-i18n-placeholder="tx_search_category"
+              autocomplete="off" oninput="filterCategoryPicker(this.value)">
+          </div>
           <div id="category-picker-grid" class="category-picker-grid">
             <!-- Categories injected here -->
+          </div>
+          <div id="category-sheet-sub-section" class="txv2-sub-section" style="display: none;">
+            <p class="txv2-sub-heading"><span data-i18n="row_subcategory">Υποκατηγορία</span> · <span id="category-sheet-sub-title"></span></p>
+            <div id="subcategory-picker-list" class="subcategory-list">
+              <!-- Subcategories injected here -->
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- MODAL: CUSTOM SUBCATEGORY PICKER -->
+    <!-- Legacy subcategory modal shell (the list now lives inside the category sheet) -->
     <div id="subcategory-picker-modal" class="modal-overlay" style="z-index: 12500;">
-      <div class="modal-content" style="max-height: 90vh; display: flex; flex-direction: column;">
-        <div class="modal-header" style="position: relative; min-height: 52px; box-sizing: border-box;">
-          <button type="button" class="icon-btn" onclick="closeModal('subcategory-picker-modal'); openCategoryModal();"
-            style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 18px; background: transparent; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;"><i
-              class="fa-solid fa-arrow-left"></i></button>
-          <h3 class="modal-title" data-i18n="modal_subcategory_title"
-            style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; white-space: nowrap; font-size: 16px; font-weight: 700; color: #ffffff;">
-            Επιλογή Υποκατηγορίας</h3>
-          <span class="modal-close" onclick="closeModal('subcategory-picker-modal')"
-            style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 2; font-size: 24px; line-height: 1; display: flex; align-items: center; justify-content: center; height: 32px; width: 32px; padding: 0; margin: 0; color: var(--text-secondary); cursor: pointer;">&times;</span>
-        </div>
-        <div class="modal-body" style="padding: 16px; flex: 1; overflow-y: auto;">
-          <div id="subcategory-picker-list" class="subcategory-list">
-            <!-- Subcategories injected here -->
-          </div>
-        </div>
-      </div>
+      <div class="modal-content"></div>
     </div>
 
     <!-- MODAL: CUSTOM ACCOUNT PICKER -->
@@ -5562,251 +5583,133 @@
     </div>
 
     <!-- MODAL: RECURRING EXPENSES PROGRAMMING -->
-    <div id="recurring-picker-modal" class="modal-overlay" style="z-index: 12000;">
-      <div class="modal-content subscreen-card-standard"
-        style="max-width: 480px; width: 94%; max-height: 90vh; padding: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); display: flex; flex-direction: column;">
-        <!-- Card Header Band (Accent) -->
-        <div
-          style="padding: 14px 18px; background: rgba(var(--accent-rgb), 0.08); border-bottom: 1px solid rgba(var(--accent-rgb), 0.25); display: flex; align-items: center; justify-content: space-between;">
-          <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
-            <button type="button" class="icon-btn" onclick="closeModal('recurring-picker-modal')"
-              style="flex-shrink: 0;"><i class="fa-solid fa-arrow-left"></i></button>
-            <div
-              style="width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.35);">
-              <i class="fa-solid fa-arrows-spin"></i>
-            </div>
-            <div style="min-width: 0; flex: 1;">
-              <div data-i18n="modal_recurring_picker_title"
-                style="font-size: 15px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Ρύθμιση Επανάληψης</div>
-              <div data-i18n="modal_recurring_picker_desc"
-                style="font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Συχνότητα &amp; λήξη επανάληψης</div>
-            </div>
+    <div id="recurring-picker-modal" class="modal-overlay txv2-sheet txv2-rec-sheet" data-rec-mode="once" style="z-index: 12000;">
+      <div class="modal-content">
+        <div class="txv2-sheet-handle"></div>
+        <div class="txv2-sheet-header">
+          <div class="txv2-sheet-titles">
+            <h3 class="txv2-sheet-title" data-i18n="tx_row_repeat">Επανάληψη / Δόσεις</h3>
+            <p class="txv2-sheet-subtitle" data-i18n="tx_rec_subtitle">Η κίνηση θα δημιουργείται αυτόματα</p>
           </div>
-          <button type="button" onclick="closeModal('recurring-picker-modal')"
-            style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;"
-            title="Κλείσιμο">✕</button>
+          <button type="button" class="txv2-sheet-close" onclick="closeModal('recurring-picker-modal')" aria-label="Close"><i
+              class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="modal-body"
-          style="padding: 16px 18px 24px 18px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; font-family: 'Outfit', sans-serif;">
-          <!-- Frequency Select Custom Picker -->
-          <div>
-            <span data-i18n="label_frequency"
-              style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Συχνότητα
-              Επανάληψης</span>
-            <input type="hidden" id="recurring-simple-preset" value="monthly">
-            <div id="recurring-frequency-trigger" onclick="toggleRecurringFrequencyList()"
-              style="margin-top: 6px; width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--overlay-040); color: var(--text-primary); border: 1px solid var(--border-light, rgba(255,255,255,0.08)); font-size: 14.5px; font-weight: 600; font-family: 'Outfit', sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <span id="recurring-frequency-icon" style="font-size: 18px;">📅</span>
-                <span id="recurring-frequency-label"
-                  style="font-size: 14px; font-weight: 700; font-family: 'Outfit', sans-serif;">Monthly (Μηνιαία)</span>
-              </div>
-              <i id="recurring-frequency-chevron" class="fa-solid fa-chevron-down"
-                style="color: var(--text-muted); font-size: 12px; transition: transform 0.2s;"></i>
-            </div>
 
-            <!-- Modern Custom Options List -->
-            <div id="recurring-frequency-options-list"
-              style="display: none; flex-direction: column; gap: 6px; margin-top: 8px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-light, rgba(255,255,255,0.08)); border-radius: 14px; padding: 6px; box-sizing: border-box;">
-              <div class="freq-option-item" data-value="daily" onclick="selectRecurringFrequencyOption('daily')"
-                style="padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 18px;">☀️</span>
-                  <div>
-                    <div class="freq-option-title"
-                      style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);" data-i18n="preset_daily">
-                      Daily (Καθημερινά)</div>
-                    <div class="freq-option-desc" style="font-size: 11px; color: var(--text-muted);"
-                      data-i18n="desc_daily">Repeats every single day</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-check freq-check-icon"
-                  style="color: var(--accent); font-size: 14px; display: none;"></i>
-              </div>
+        <div class="modal-body txv2-sheet-body">
+          <input type="hidden" id="recurring-simple-preset" value="monthly">
 
-              <div class="freq-option-item" data-value="weekly" onclick="selectRecurringFrequencyOption('weekly')"
-                style="padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 18px;">📆</span>
-                  <div>
-                    <div class="freq-option-title"
-                      style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);"
-                      data-i18n="preset_weekly">Weekly (Εβδομαδιαία)</div>
-                    <div class="freq-option-desc" style="font-size: 11px; color: var(--text-muted);"
-                      data-i18n="desc_weekly">Repeats once every week</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-check freq-check-icon"
-                  style="color: var(--accent); font-size: 14px; display: none;"></i>
-              </div>
-
-              <div class="freq-option-item selected" data-value="monthly"
-                onclick="selectRecurringFrequencyOption('monthly')"
-                style="padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s; background: rgba(var(--accent-rgb), 0.12); border: 1px solid rgba(var(--accent-rgb), 0.3);">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 18px;">📅</span>
-                  <div>
-                    <div class="freq-option-title"
-                      style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);"
-                      data-i18n="preset_monthly">Monthly (Μηνιαία)</div>
-                    <div class="freq-option-desc" style="font-size: 11px; color: var(--text-muted);"
-                      data-i18n="desc_monthly">Repeats once every month</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-check freq-check-icon"
-                  style="color: var(--accent); font-size: 14px; display: block;"></i>
-              </div>
-
-              <div class="freq-option-item" data-value="yearly" onclick="selectRecurringFrequencyOption('yearly')"
-                style="padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 18px;">🎆</span>
-                  <div>
-                    <div class="freq-option-title"
-                      style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);"
-                      data-i18n="preset_yearly">Yearly (Ετήσια)</div>
-                    <div class="freq-option-desc" style="font-size: 11px; color: var(--text-muted);"
-                      data-i18n="desc_yearly">Repeats once every year</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-check freq-check-icon"
-                  style="color: var(--accent); font-size: 14px; display: none;"></i>
-              </div>
-
-              <div class="freq-option-item" data-value="specific_months"
-                onclick="selectRecurringFrequencyOption('specific_months')"
-                style="padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 18px;">📌</span>
-                  <div>
-                    <div class="freq-option-title"
-                      style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);"
-                      data-i18n="preset_specific_months">Specific Months (Συγκεκριμένοι Μήνες)</div>
-                    <div class="freq-option-desc" style="font-size: 11px; color: var(--text-muted);"
-                      data-i18n="desc_specific_months">Pick custom months</div>
-                  </div>
-                </div>
-                <i class="fa-solid fa-check freq-check-icon"
-                  style="color: var(--accent); font-size: 14px; display: none;"></i>
+          <!-- Once -->
+          <div class="rec-mode-card" data-mode="once">
+            <div class="rec-mode-head" onclick="selectRecurringMode('once')">
+              <span class="rec-radio"></span>
+              <div class="rec-mode-text">
+                <span class="rec-mode-title" data-i18n="tx_rec_once">Μία φορά</span>
               </div>
             </div>
           </div>
 
-          <!-- Specific Months Grid -->
-          <div id="recurring-specific-months-container"
-            style="display: none; flex-direction: column; gap: 8px; border-top: 1px dashed var(--border-light, rgba(255,255,255,0.08)); padding-top: 12px;">
-            <span data-i18n="label_select_months"
-              style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Επιλογή
-              Μηνών</span>
-            <div id="recurring-specific-months-grid"
-              style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px;"></div>
+          <!-- Repeat -->
+          <div class="rec-mode-card" data-mode="repeat">
+            <div class="rec-mode-head" onclick="selectRecurringMode('repeat')">
+              <span class="rec-radio"></span>
+              <div class="rec-mode-text">
+                <span class="rec-mode-title" data-i18n="tx_rec_repeat">Επανάληψη</span>
+                <span class="rec-mode-sub" data-i18n="tx_rec_repeat_sub">Πάγια, συνδρομές, λογαριασμοί</span>
+              </div>
+            </div>
+            <div class="rec-mode-options" id="rec-repeat-options">
+              <div class="rec-chip-row" id="rec-freq-chips">
+                <button type="button" class="rec-chip" data-value="daily" onclick="selectRecurringFrequencyOption('daily')" data-i18n="tx_rec_daily">Ημέρα</button>
+                <button type="button" class="rec-chip" data-value="weekly" onclick="selectRecurringFrequencyOption('weekly')" data-i18n="tx_rec_weekly">Εβδομάδα</button>
+                <button type="button" class="rec-chip" data-value="monthly" onclick="selectRecurringFrequencyOption('monthly')" data-i18n="tx_rec_monthly">Μήνας</button>
+                <button type="button" class="rec-chip" data-value="yearly" onclick="selectRecurringFrequencyOption('yearly')" data-i18n="tx_rec_yearly">Έτος</button>
+                <button type="button" class="rec-chip" data-value="specific_months" onclick="selectRecurringFrequencyOption('specific_months')" data-i18n="tx_rec_specific_months">Συγκεκριμένοι μήνες</button>
+              </div>
+
+              <!-- Specific Months Grid -->
+              <div id="recurring-specific-months-container" style="display: none; flex-direction: column; gap: 8px;">
+                <span class="rec-label" data-i18n="label_select_months">Επιλογή μηνών</span>
+                <div id="recurring-specific-months-grid" class="rec-months-grid"></div>
+              </div>
+
+              <span class="rec-label" data-i18n="tx_rec_until">Έως</span>
+              <div class="rec-chip-row">
+                <button type="button" id="recurring-end-type-perpetual" class="rec-chip recurring-grid-btn active"
+                  onclick="selectRecurringEndType('perpetual')"><i class="fa-solid fa-infinity"></i> <span data-i18n="tx_rec_forever">Για πάντα</span></button>
+                <button type="button" id="recurring-end-type-date" class="rec-chip recurring-grid-btn"
+                  onclick="selectRecurringEndType('date')"><i class="fa-regular fa-calendar-days"></i> <span data-i18n="end_until_date">Μέχρι ημερομηνία</span></button>
+              </div>
+
+              <!-- Custom Calendar End Date Container -->
+              <div id="recurring-custom-end-date-container" style="display: none; flex-direction: column; gap: 6px;">
+                <div id="recurring-end-date-picker-trigger" class="rec-date-trigger" onclick="openCustomDatePicker('recurring-end-date')">
+                  <i class="fa-regular fa-calendar-days"></i>
+                  <span id="recurring-end-date-label">Επιλογή ημερομηνίας...</span>
+                  <i class="fa-solid fa-chevron-right rec-date-chevron"></i>
+                </div>
+                <input type="hidden" id="recurring-end-date" value="">
+              </div>
+            </div>
           </div>
 
-          <!-- Expiration Section -->
-          <div
-            style="border-top: 1px solid var(--border-light, rgba(255,255,255,0.08)); padding-top: 16px; display: flex; flex-direction: column; gap: 10px;">
-            <span data-i18n="label_expiration"
-              style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Λήξη
-              Επανάληψης</span>
-            <div style="display: flex; gap: 6px;">
-              <button type="button" id="recurring-end-type-perpetual" class="recurring-grid-btn active"
-                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
-                onclick="selectRecurringEndType('perpetual')" data-i18n="end_perpetual"><i
-                  class="fa-solid fa-infinity"></i> Για πάντα</button>
-              <button type="button" id="recurring-end-type-installments" class="recurring-grid-btn"
-                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
-                onclick="selectRecurringEndType('installments')" data-i18n="end_installments"><i
-                  class="fa-solid fa-credit-card"></i> Σε Δόσεις</button>
-              <button type="button" id="recurring-end-type-date" class="recurring-grid-btn"
-                style="flex: 1; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; font-weight: 700; font-family: 'Outfit', sans-serif;"
-                onclick="selectRecurringEndType('date')" data-i18n="end_until_date"><i
-                  class="fa-regular fa-calendar-days"></i> Μέχρι ημερομηνία</button>
+          <!-- Installments -->
+          <div class="rec-mode-card" data-mode="installments">
+            <div class="rec-mode-head" onclick="selectRecurringMode('installments')">
+              <span class="rec-radio"></span>
+              <div class="rec-mode-text">
+                <span class="rec-mode-title" data-i18n="tx_rec_installments">Δόσεις</span>
+                <span class="rec-mode-sub" data-i18n="tx_rec_installments_sub">π.χ. PlayStation 5 σε 18 δόσεις</span>
+              </div>
             </div>
+            <div class="rec-mode-options">
+              <button type="button" id="recurring-end-type-installments" class="recurring-grid-btn" style="display: none;"
+                onclick="selectRecurringEndType('installments')"></button>
 
-            <!-- Installments Option Container -->
-            <div id="recurring-installments-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 4px;">
-              <div style="display: flex; flex-direction: column; gap: 6px;">
-                <span data-i18n="label_installments_count"
-                  style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Αριθμός Δόσεων</span>
-                <div id="recurring-installments-pills-row" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                  <button type="button" class="recurring-preset-chip" data-installments="3" onclick="selectInstallmentPreset(3)">3</button>
-                  <button type="button" class="recurring-preset-chip" data-installments="6" onclick="selectInstallmentPreset(6)">6</button>
-                  <button type="button" class="recurring-preset-chip" data-installments="12" onclick="selectInstallmentPreset(12)">12</button>
-                  <button type="button" class="recurring-preset-chip active" data-installments="18" onclick="selectInstallmentPreset(18)">18</button>
-                  <button type="button" class="recurring-preset-chip" data-installments="24" onclick="selectInstallmentPreset(24)">24</button>
-                  <button type="button" class="recurring-preset-chip" data-installments="36" onclick="selectInstallmentPreset(36)">36</button>
-                  <button type="button" class="recurring-preset-chip" data-installments="48" onclick="selectInstallmentPreset(48)">48</button>
+              <!-- Installments Option Container -->
+              <div id="recurring-installments-container" style="display: none; flex-direction: column; gap: 10px;">
+                <div id="recurring-installments-pills-row" class="rec-chip-row">
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="3" onclick="selectInstallmentPreset(3)">3</button>
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="6" onclick="selectInstallmentPreset(6)">6</button>
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="12" onclick="selectInstallmentPreset(12)">12</button>
+                  <button type="button" class="rec-chip recurring-preset-chip active" data-installments="18" onclick="selectInstallmentPreset(18)">18</button>
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="24" onclick="selectInstallmentPreset(24)">24</button>
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="36" onclick="selectInstallmentPreset(36)">36</button>
+                  <button type="button" class="rec-chip recurring-preset-chip" data-installments="48" onclick="selectInstallmentPreset(48)">48</button>
                 </div>
+
+                <div class="rec-stepper">
+                  <span data-i18n="tx_rec_installments_count">Αριθμός δόσεων</span>
+                  <div class="rec-stepper-controls">
+                    <button type="button" onclick="stepInstallmentCount(-1)" aria-label="−">−</button>
+                    <input type="number" id="recurring-installments-input" min="1" max="120" value="18" oninput="onInstallmentCountInput(this.value)">
+                    <button type="button" onclick="stepInstallmentCount(1)" aria-label="+">+</button>
+                  </div>
+                </div>
+
+                <div id="recurring-installments-breakdown-card" class="rec-breakdown">
+                  <div><span data-i18n="label_inst_monthly_amount">Μηνιαία δόση:</span><strong id="recurring-inst-breakdown-monthly">0,00 €</strong></div>
+                  <div><span data-i18n="label_inst_total_amount">Συνολικό κόστος:</span><strong id="recurring-inst-breakdown-total" class="rec-accent">0,00 €</strong></div>
+                  <div class="rec-breakdown-sep"><span data-i18n="label_inst_schedule">Χρονοδιάγραμμα:</span><span id="recurring-inst-breakdown-schedule">-</span></div>
+                </div>
+
+                <label class="rec-check">
+                  <input type="checkbox" id="recurring-installments-autonumber" checked onchange="toggleInstallmentAutoNumber(this.checked)">
+                  <span data-i18n="label_installments_autonumber">Αυτόματη αρίθμηση τίτλου (π.χ. 1/18)</span>
+                </label>
               </div>
-
-              <!-- Stepper & Custom Number Input -->
-              <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border-light, rgba(255,255,255,0.08));">
-                <span style="font-size: 13px; font-weight: 600; color: var(--text-secondary);" data-i18n="label_custom_installments">Προσαρμοσμένες δόσεις:</span>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <button type="button" class="icon-btn" onclick="stepInstallmentCount(-1)" style="width: 30px; height: 30px; font-size: 15px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border); background: var(--overlay-040); color: var(--text-primary); cursor: pointer;">−</button>
-                  <input type="number" id="recurring-installments-input" min="1" max="120" value="18" oninput="onInstallmentCountInput(this.value)"
-                    style="width: 52px; text-align: center; font-size: 15px; font-weight: 800; color: var(--text-primary); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 4px; font-family: 'Outfit', sans-serif;">
-                  <button type="button" class="icon-btn" onclick="stepInstallmentCount(1)" style="width: 30px; height: 30px; font-size: 15px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border); background: var(--overlay-040); color: var(--text-primary); cursor: pointer;">+</button>
-                </div>
-              </div>
-
-              <!-- Smart Live Breakdown Card -->
-              <div id="recurring-installments-breakdown-card"
-                style="padding: 12px 14px; border-radius: 12px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: var(--text-secondary);" data-i18n="label_inst_monthly_amount">Μηνιαία δόση:</span>
-                  <strong id="recurring-inst-breakdown-monthly" style="color: var(--text-primary); font-size: 13.5px;">0,00 €</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: var(--text-secondary);" data-i18n="label_inst_total_amount">Συνολικό κόστος:</span>
-                  <strong id="recurring-inst-breakdown-total" style="color: #38bdf8; font-size: 14px;">0,00 €</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 6px; margin-top: 2px;">
-                  <span style="color: var(--text-secondary);" data-i18n="label_inst_schedule">Χρονοδιάγραμμα:</span>
-                  <span id="recurring-inst-breakdown-schedule" style="color: var(--text-primary); font-weight: 600;">-</span>
-                </div>
-              </div>
-
-              <!-- Auto-number Checkbox -->
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 2px;">
-                <input type="checkbox" id="recurring-installments-autonumber" checked onchange="toggleInstallmentAutoNumber(this.checked)" style="accent-color: var(--accent); width: 16px; height: 16px;">
-                <span data-i18n="label_installments_autonumber">Αυτόματη αρίθμηση τίτλου (π.χ. 1/18)</span>
-              </label>
-            </div>
-
-            <!-- Custom Calendar End Date Container -->
-            <div id="recurring-custom-end-date-container" style="display: none; flex-direction: column; gap: 6px;">
-              <span data-i18n="label_end_date"
-                style="font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Ημερομηνία
-                Λήξης</span>
-              <div id="recurring-end-date-picker-trigger" onclick="openCustomDatePicker('recurring-end-date')"
-                style="display: flex; align-items: center; justify-content: space-between; padding: 14px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border-light, rgba(255,255,255,0.08)); cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <i class="fa-regular fa-calendar-days" style="color: var(--accent); font-size: 16px;"></i>
-                  <span id="recurring-end-date-label"
-                    style="font-size: 14.5px; font-weight: 600; color: var(--text-primary); font-family: 'Outfit', sans-serif;">Επιλογή
-                    ημερομηνίας...</span>
-                </div>
-                <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 12px;"></i>
-              </div>
-              <input type="hidden" id="recurring-end-date" value="">
             </div>
           </div>
 
           <!-- Summary Preview -->
-          <div id="recurring-summary-preview"
-            style="background: rgba(var(--accent-rgb), 0.08); border: 1px dashed rgba(var(--accent-rgb), 0.3); border-radius: 12px; padding: 12px; margin-top: 4px; font-size: 13px; color: var(--text-primary); text-align: center; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Outfit', sans-serif;">
-            <i class="fa-solid fa-circle-info" style="color: var(--accent);"></i>
-            <span id="recurring-summary-text">Θα δημιουργούνται: <strong>Κάθε μήνα για πάντα</strong></span>
+          <div id="recurring-summary-preview" class="rec-summary">
+            <i class="fa-solid fa-circle-info"></i>
+            <span id="recurring-summary-text"></span>
           </div>
         </div>
-        <div class="modal-footer"
-          style="padding: 14px 18px; border-top: 1px solid var(--border-light, rgba(255,255,255,0.08)); background: transparent;">
-          <button type="button" class="btn-primary" onclick="saveRecurringSettings()"
-            style="width: 100%; padding: 13px; border-radius: 12px; font-size: 14px; font-weight: 700; background: var(--accent); color: white; border: none; cursor: pointer; text-align: center; font-family: 'Outfit', sans-serif; box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.35);">
-            <i class="fa-solid fa-check" style="font-size: 15px; margin-right: 6px;"></i><span data-i18n="btn_confirm">Επιβεβαίωση</span></button>
+
+        <div class="txv2-sheet-footer">
+          <button type="button" class="txv2-apply" onclick="applyRecurringSheet()"><i class="fa-solid fa-check"></i>
+            <span data-i18n="tx_rec_apply">Εφαρμογή</span></button>
         </div>
       </div>
     </div>

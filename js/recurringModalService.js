@@ -191,6 +191,7 @@
     }
 
     updateRecurringSummary();
+    syncRecurringSheetUI(pending.isActive ? (pending.endType === 'installments' ? 'installments' : 'repeat') : 'once');
     if (typeof openModal === 'function') {
       openModal('recurring-picker-modal');
     } else if (typeof window !== 'undefined' && typeof window.openModal === 'function') {
@@ -264,6 +265,7 @@
     if (list) list.style.display = 'none';
     if (chevron) chevron.style.transform = 'rotate(0deg)';
 
+    syncFrequencyChips(val);
     updateRecurringSummary();
   }
 
@@ -712,32 +714,7 @@
     }
 
     if (typeof document !== 'undefined') {
-      const btn = document.getElementById('btn-rep-inst');
-      if (btn) {
-        btn.style.background = '#3b82f6';
-        btn.style.color = '#ffffff';
-        btn.style.borderColor = '#3b82f6';
-        if (pending.endType === 'installments') {
-          const count = pending.installmentsCount || 18;
-          let endLabel = '';
-          if (pending.endDate) {
-            const parts = pending.endDate.split('-');
-            if (parts.length === 3) endLabel = ` (έως ${parts[1]}/${parts[0].slice(2)})`;
-          }
-          btn.innerHTML = `<i class="fa-solid fa-credit-card"></i> ${count} ${lang === 'el' ? 'Δόσεις' : 'Inst.'}${endLabel}`;
-        } else {
-          const preset = pending.preset || 'monthly';
-          let presetLabel = '';
-          if (preset === 'daily') presetLabel = lang === 'el' ? 'Ημερήσια' : 'Daily';
-          else if (preset === 'weekly') presetLabel = lang === 'el' ? 'Εβδομαδιαία' : 'Weekly';
-          else if (preset === 'monthly') presetLabel = lang === 'el' ? 'Μηνιαία' : 'Monthly';
-          else if (preset === 'yearly') presetLabel = lang === 'el' ? 'Ετήσια' : 'Yearly';
-          else if (preset === 'specific_months') presetLabel = lang === 'el' ? 'Μήνες' : 'Months';
-          else presetLabel = lang === 'el' ? 'Custom' : 'Custom';
-          const isExisting = !!pending.templateId;
-          btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> ${isExisting ? (lang === 'el' ? 'Επαναλαμβανόμενη' : 'Recurring') : (lang === 'el' ? 'Ενεργό' : 'Active')} (${presetLabel})`;
-        }
-      }
+      updateRepInstSummary();
       if (typeof closeModal === 'function') {
         closeModal('recurring-picker-modal');
       } else if (typeof window !== 'undefined' && typeof window.closeModal === 'function') {
@@ -750,11 +727,135 @@
     if (typeof document === 'undefined') return;
     const btn = document.getElementById('btn-rep-inst');
     if (btn) {
-      btn.style.background = 'rgba(59, 130, 246, 0.15)';
-      btn.style.color = '#3b82f6';
-      btn.style.borderColor = 'rgba(59, 130, 246, 0.35)';
-      btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Rep/Inst.';
+      btn.style.background = '';
+      btn.style.color = '';
+      btn.style.borderColor = '';
+      if (btn.classList) btn.classList.remove('is-active');
+      const lang = getState().lang || 'el';
+      btn.textContent = lang === 'en' ? 'Once' : 'Μία φορά';
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // "Επανάληψη / Δόσεις" — readable summary for the form card and the
+  // three-option sheet (Μία φορά / Επανάληψη / Δόσεις). UI only: the saved
+  // settings (preset, endType, endDate, installmentsCount, …) are unchanged.
+  // ---------------------------------------------------------------------------
+  function _dayMonthFromDate(transDateStr) {
+    const parts = String(transDateStr || '').split('T')[0].split(' ')[0].split('-');
+    if (parts.length !== 3) return null;
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+    return { y, m, d, weekday: new Date(y, m - 1, d).getDay() };
+  }
+
+  function formatRecurringSummaryLabel(pending, transDateStr, lang) {
+    const isEn = lang === 'en';
+    if (!pending || !pending.isActive) return isEn ? 'Once' : 'Μία φορά';
+
+    const fmtEnd = (iso) => {
+      const p = String(iso || '').split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0].slice(2)}` : '';
+    };
+    const date = _dayMonthFromDate(transDateStr);
+
+    if (pending.endType === 'installments') {
+      const count = pending.installmentsCount || 18;
+      const end = fmtEnd(pending.endDate);
+      if (isEn) return `${count} installments${end ? ' until ' + end : ''}`;
+      return `${count} δόσεις${end ? ' έως ' + end : ''}`;
+    }
+
+    const preset = pending.preset || 'monthly';
+    const weekdaysEl = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
+    const weekdaysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    let label;
+    if (preset === 'daily') label = isEn ? 'Every day' : 'Κάθε μέρα';
+    else if (preset === 'weekly') {
+      label = isEn ? 'Every week' : 'Κάθε εβδομάδα';
+      if (date) label += isEn ? ` on ${weekdaysEn[date.weekday]}` : ` (${weekdaysEl[date.weekday]})`;
+    } else if (preset === 'monthly') {
+      label = isEn ? 'Every month' : 'Κάθε μήνα';
+      if (date) label += isEn ? ` on the ${date.d}` : ` στις ${date.d}`;
+    } else if (preset === 'yearly') {
+      label = isEn ? 'Every year' : 'Κάθε χρόνο';
+      if (date) label += isEn ? ` on ${date.d}/${date.m}` : ` στις ${date.d}/${date.m}`;
+    } else if (preset === 'specific_months') {
+      const names = isEn ? ENGLISH_MONTHS_SHORT : GREEK_MONTHS_SHORT;
+      const months = Array.isArray(pending.months) ? pending.months.slice().sort((a, b) => a - b) : [];
+      label = months.length ? months.map(m => names[m - 1]).join(', ') : (isEn ? 'Selected months' : 'Επιλεγμένοι μήνες');
+    } else {
+      label = isEn ? 'Custom' : 'Προσαρμοσμένη';
+    }
+
+    if (pending.endType === 'date' && pending.endDate) {
+      label += isEn ? ` until ${fmtEnd(pending.endDate)}` : ` έως ${fmtEnd(pending.endDate)}`;
+    }
+    return label;
+  }
+
+  function updateRepInstSummary() {
+    if (typeof document === 'undefined') return;
+    const btn = document.getElementById('btn-rep-inst');
+    if (!btn) return;
+    const pending = getPendingSettings();
+    const lang = getState().lang || 'el';
+    const transDate = document.getElementById('trans-date') ? document.getElementById('trans-date').value : '';
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.style.borderColor = '';
+    btn.textContent = formatRecurringSummaryLabel(pending, transDate, lang);
+    if (btn.classList) btn.classList.toggle('is-active', !!pending.isActive);
+  }
+
+  function syncFrequencyChips(preset) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    document.querySelectorAll('#rec-freq-chips .rec-chip').forEach(chip => {
+      chip.classList.toggle('active', chip.getAttribute('data-value') === preset);
+    });
+  }
+
+  let _recurringSheetMode = 'once';
+
+  function syncRecurringSheetUI(mode) {
+    if (typeof document === 'undefined') return;
+    const pending = getPendingSettings();
+    _recurringSheetMode = mode || _recurringSheetMode || 'once';
+    const sheet = document.getElementById('recurring-picker-modal');
+    if (sheet && sheet.setAttribute) sheet.setAttribute('data-rec-mode', _recurringSheetMode);
+    // A transaction that already belongs to a recurring series cannot be turned
+    // into a one-off from here (that is handled by the series' own delete/stop flows).
+    const onceCard = document.querySelector ? document.querySelector('#recurring-picker-modal .rec-mode-card[data-mode="once"]') : null;
+    if (onceCard) onceCard.style.display = pending.templateId ? 'none' : '';
+    syncFrequencyChips(pending.preset || 'monthly');
+  }
+
+  function selectRecurringMode(mode) {
+    const pending = getPendingSettings();
+    if (mode === 'repeat' && pending.endType === 'installments') {
+      selectRecurringEndType('perpetual');
+    } else if (mode === 'installments' && pending.endType !== 'installments') {
+      selectRecurringEndType('installments');
+    }
+    syncRecurringSheetUI(mode);
+    updateRecurringSummary();
+  }
+
+  function applyRecurringSheet() {
+    const pending = getPendingSettings();
+    if (_recurringSheetMode === 'once' && !pending.templateId) {
+      clearRecurringSettings(true);
+      return;
+    }
+    if (_recurringSheetMode === 'repeat' && pending.endType === 'installments') {
+      selectRecurringEndType('perpetual');
+    }
+    if (_recurringSheetMode === 'installments' && pending.endType !== 'installments') {
+      selectRecurringEndType('installments');
+    }
+    saveRecurringSettings();
   }
 
   // Attach directly to window for global HTML handler access
@@ -775,6 +876,11 @@
     window.stepInstallmentCount = stepInstallmentCount;
     window.toggleInstallmentAutoNumber = toggleInstallmentAutoNumber;
     window.updateRecurringInstallmentsBreakdown = updateRecurringInstallmentsBreakdown;
+    window.formatRecurringSummaryLabel = formatRecurringSummaryLabel;
+    window.updateRepInstSummary = updateRepInstSummary;
+    window.selectRecurringMode = selectRecurringMode;
+    window.applyRecurringSheet = applyRecurringSheet;
+    window.syncRecurringSheetUI = syncRecurringSheetUI;
   }
 
   return {
@@ -795,6 +901,11 @@
     toggleInstallmentAutoNumber,
     updateRecurringInstallmentsBreakdown,
     getPendingSettings,
-    setPendingSettings
+    setPendingSettings,
+    formatRecurringSummaryLabel,
+    updateRepInstSummary,
+    selectRecurringMode,
+    applyRecurringSheet,
+    syncRecurringSheetUI
   };
 }));
