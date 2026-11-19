@@ -40,14 +40,27 @@
   }
 
   // Android: the native splash (same mark) stays on top until the app is ready to
-  // show; tell it to fade out now. No-op on web / PWA.
-  function _releaseNativeSplash() {
+  // show; tell it to fade out. No-op on web / PWA.
+  // The signal waits for two animation frames (the rendered list actually painted):
+  // sending it right after the render let the cover fade ~0.3s before the WebView
+  // had drawn anything, which showed a short dark gap on a real device. A timeout
+  // caps the wait in case frames are throttled.
+  let _nativeSplashReleased = false;
+  function _sendNativeSplashRelease() {
+    if (_nativeSplashReleased) return;
+    _nativeSplashReleased = true;
     try {
       if (typeof window !== 'undefined' && window.NativeApp &&
           typeof window.NativeApp.onColdStartReady === 'function') {
         window.NativeApp.onColdStartReady();
       }
     } catch (e) { /* native splash times out on its own */ }
+  }
+
+  function _releaseNativeSplash() {
+    if (typeof requestAnimationFrame !== 'function') { _sendNativeSplashRelease(); return; }
+    requestAnimationFrame(() => requestAnimationFrame(_sendNativeSplashRelease));
+    setTimeout(_sendNativeSplashRelease, 400);
   }
 
   function fadeOutColdStartOverlay() {

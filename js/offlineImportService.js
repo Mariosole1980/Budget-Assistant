@@ -335,11 +335,17 @@
       }
       const combined = [...allTrans, ...guestTxs];
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      // Only items that never reached the cloud: no id, a local_ id, no owner /
+      // guest owner, or a non-UUID id. The user's own cloud transactions (UUID id,
+      // user_id === userId) are NOT local: treating them as local re-uploaded the
+      // whole history on every start and then removed it from the offline cache,
+      // so the next cold start showed only the partner's few cached items until
+      // the cloud fetch finished. Unsent own edits go through the sync queue.
       const localTrans = combined.filter(t => {
         if (!t || !t.amount) return false;
         if (!t.id) return true;
         if (String(t.id).startsWith('local_')) return true;
-        if (t.user_id === userId || !t.user_id || t.user_id === 'guest') return true;
+        if (!t.user_id || t.user_id === 'guest') return true;
         if (!uuidRegex.test(String(t.id))) return true;
         return false;
       });

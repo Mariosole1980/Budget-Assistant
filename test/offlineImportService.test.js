@@ -64,3 +64,49 @@ test('OfflineImportService.syncLocalTransactionsToCloud handles empty cache grac
     await OfflineImportService.syncLocalTransactionsToCloud('user-1');
   });
 });
+
+// Regression (v1797 on-device diagnostics): the user's own cloud transactions were
+// treated as "local", so every start re-uploaded the whole history and then removed
+// it from offline_transactions, leaving only the partner's items in the cache.
+function mockUpsertClient(calls) {
+  return {
+    from: () => ({
+      upsert: (batch) => { calls.push(batch.map(r => r.id)); return Promise.resolve({ error: null }); }
+    })
+  };
+}
+
+test('syncLocalTransactionsToCloud leaves own cloud transactions in the cache and does not re-upload them', async () => {
+  global.localStorage.clear();
+  const me = 'test-user-123';
+  const own = Array.from({ length: 30 }, (_, i) => ({
+    id: `0000000${i % 10}-aaaa-4aaa-8aaa-${String(100000000000 + i)}`, user_id: me, amount: 5 + i, date: '2026-11-01'
+  }));
+  const partner = [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', user_id: 'partner-1', amount: 9, date: '2026-11-02' }];
+  localStorage.setItem('offline_transactions', JSON.stringify([...own, ...partner]));
+  const calls = [];
+  global.state.supabaseClient = mockUpsertClient(calls);
+
+  await OfflineImportService.syncLocalTransactionsToCloud(me, { silent: true });
+
+  assert.strictEqual(calls.length, 0, 'nothing should be uploaded');
+  const cache = JSON.parse(localStorage.getItem('offline_transactions'));
+  assert.strictEqual(cache.length, 31, 'cache keeps every transaction');
+});
+
+test('syncLocalTransactionsToCloud still uploads and clears genuinely local items', async () => {
+  global.localStorage.clear();
+  const me = 'test-user-123';
+  const cloudOwn = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', user_id: me, amount: 12, date: '2026-11-03' };
+  const localItem = { id: 'local_1700000000000', user_id: me, amount: 7, date: '2026-11-04' };
+  const guestItem = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', user_id: null, amount: 3, date: '2026-11-05' };
+  localStorage.setItem('offline_transactions', JSON.stringify([cloudOwn, localItem, guestItem]));
+  const calls = [];
+  global.state.supabaseClient = mockUpsertClient(calls);
+
+  await OfflineImportService.syncLocalTransactionsToCloud(me, { silent: true });
+
+  assert.deepStrictEqual(calls.flat().sort(), [guestItem.id, localItem.id].sort());
+  const cache = JSON.parse(localStorage.getItem('offline_transactions'));
+  assert.deepStrictEqual(cache.map(t => t.id), [cloudOwn.id]);
+});
