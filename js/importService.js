@@ -58,6 +58,17 @@ function handleExcelUpload(event) {
     return;
   }
 
+  // SheetJS is loaded on demand (not at startup): load it first, then continue.
+  if (isExcel && (typeof XLSX === 'undefined' || !XLSX || !XLSX.utils) &&
+      typeof window.loadXlsxLibrary === 'function' && !handleExcelUpload._xlsxRetry) {
+    handleExcelUpload._xlsxRetry = true;
+    window.loadXlsxLibrary()
+      .catch(err => console.warn('[import] XLSX library failed to load.', err))
+      .then(() => handleExcelUpload(event))
+      .finally(() => { handleExcelUpload._xlsxRetry = false; });
+    return;
+  }
+
   const reader = new FileReader();
   reader.onload = function (evt) {
     try {

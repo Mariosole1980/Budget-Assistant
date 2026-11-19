@@ -343,6 +343,16 @@ function exportToExcel(startDate = null, endDate = null) {
     }
   }
 
+  // SheetJS is loaded on demand (not at startup): load it, then run this export again.
+  if ((typeof XLSX === 'undefined' || !XLSX || !XLSX.utils) && typeof window.loadXlsxLibrary === 'function' && !exportToExcel._xlsxRetry) {
+    exportToExcel._xlsxRetry = true;
+    window.loadXlsxLibrary()
+      .catch(err => console.warn('[export] XLSX library failed to load.', err))
+      .then(() => exportToExcel(startDate, endDate))
+      .finally(() => { exportToExcel._xlsxRetry = false; });
+    return;
+  }
+
   // Guard: if the SheetJS library is not loaded, fall back to CSV so the export still works.
   if (typeof XLSX === 'undefined' || !XLSX || !XLSX.utils) {
     console.warn('[export] XLSX library not available, falling back to CSV export.');
