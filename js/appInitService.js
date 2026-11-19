@@ -217,7 +217,8 @@
   const isGuestMode = localStorage.getItem('auth_guest_mode') === 'true';
 
   if (hasCachedUser || isGuestMode) {
-    hideAuthOverlay();
+    hideAuthOverlay({ skipRender: true });
+    (window.__bootMark && window.__bootMark('after-hideAuthOverlay'));
     if (hasCachedUser && !state.currentUser) {
       try { state.currentUser = JSON.parse(hasCachedUser); } catch (e) { }
     }
@@ -227,11 +228,13 @@
     // Suppress transitions so the instant first paint is invisible and smooth
     window._suppressTransitions = true;
     try {
+      (window.__bootMark && window.__bootMark('before-balances'));
       calculateInitialBalances();
       (window.__bootMark && window.__bootMark('before-cached-render'));
       if (typeof flushUI === 'function') {
         flushUI();
         (window.__bootMark && window.__bootMark('after-cached-render'));
+        window._coldStartCachedRenderAt = Date.now();
       } else {
         updateUI();
       }
@@ -495,7 +498,9 @@
       }
     }, 80);
   } else {
+    (window.__bootMark && window.__bootMark('initApp-sync-end'));
     requestAnimationFrame(() => {
+      (window.__bootMark && window.__bootMark('first-frame'));
       fadeOutColdStartOverlay();
     });
   }

@@ -351,7 +351,7 @@ function showAuthOverlay() {
 }
 window.showAuthOverlay = showAuthOverlay;
 
-function hideAuthOverlay() {
+function hideAuthOverlay(opts) {
   _authOverlayUserRequested = false; window._authOverlayUserRequested = false;
   const authOverlay = document.getElementById('auth-overlay');
   const formsContainer = document.getElementById('auth-forms-container');
@@ -368,7 +368,10 @@ function hideAuthOverlay() {
   if (loadingState) loadingState.style.display = 'none';
   if (formsContainer) formsContainer.style.display = 'block';
   forceViewportReset();
-  if (state.guestMode || state.currentUser) {
+  // initApp's cold start renders right after this call (with balances computed), so
+  // it passes skipRender to avoid rendering the whole UI twice in a row.
+  const skipRender = !!(opts && opts.skipRender === true);
+  if (!skipRender && (state.guestMode || state.currentUser)) {
     flushUI();
   }
 }

@@ -59,8 +59,15 @@
 
   function _releaseNativeSplash() {
     if (typeof requestAnimationFrame !== 'function') { _sendNativeSplashRelease(); return; }
-    requestAnimationFrame(() => requestAnimationFrame(_sendNativeSplashRelease));
+    // fadeOutColdStartOverlay runs inside the frame that paints the rendered list,
+    // so one more frame means it is on screen.
+    requestAnimationFrame(_sendNativeSplashRelease);
     setTimeout(_sendNativeSplashRelease, 400);
+  }
+
+  function _hasNativeSplashCover() {
+    return typeof window !== 'undefined' && !!window.NativeApp &&
+      typeof window.NativeApp.onColdStartReady === 'function';
   }
 
   function fadeOutColdStartOverlay() {
@@ -91,6 +98,14 @@
     }
 
     _coldStartFadeDone = true;
+    if (_hasNativeSplashCover()) {
+      // The native cover sits above the HTML splash: drop the HTML splash at once
+      // so the cover fades straight onto the app (fading both showed the HTML
+      // splash for a moment under the cover, with a doubled title).
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      _releaseNativeSplash();
+      return;
+    }
     _releaseNativeSplash();
     frame.style.pointerEvents = 'none';
     frame.style.transition = 'opacity 0.12s ease';

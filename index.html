@@ -347,8 +347,22 @@
   <!-- Chart.js Datalabels Plugin CDN -->
   <script src="js/chartjs-plugin-datalabels.js" defer></script>
   <script src="js/sortable.min.js" defer></script>
-  <!-- SheetJS xlsx CDN for Excel Import/Export -->
-  <script src="xlsx.full.min.js" defer></script>
+  <!-- SheetJS (xlsx, ~0.9 MB) is NOT loaded at startup: parsing it delayed every
+       cold start. Excel import/export load it on demand via loadXlsxLibrary(). -->
+  <script>
+    window.loadXlsxLibrary = function () {
+      if (typeof XLSX !== 'undefined' && XLSX && XLSX.utils) return Promise.resolve();
+      if (window._xlsxLoading) return window._xlsxLoading;
+      window._xlsxLoading = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'xlsx.full.min.js';
+        s.onload = function () { resolve(); };
+        s.onerror = function () { window._xlsxLoading = null; reject(new Error('xlsx load failed')); };
+        document.head.appendChild(s);
+      });
+      return window._xlsxLoading;
+    };
+  </script>
 
   <!-- ============================================================ -->
   <!-- APPLICATION SCRIPTS (moved to <head> — Phase 1B refactor)   -->

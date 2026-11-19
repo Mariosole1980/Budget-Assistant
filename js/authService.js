@@ -231,6 +231,16 @@ function toggleLoader(show) {
 }
 window.toggleLoader = toggleLoader;
 
+// True right after initApp's cold-start render of the cached data for this same
+// user: re-rendering identical data then only delays the first painted frame.
+function _coldStartCacheJustRendered() {
+  try {
+    if (!window._coldStartCachedRenderAt || (Date.now() - window._coldStartCachedRenderAt) > 5000) return false;
+    const cached = JSON.parse(localStorage.getItem('cached_current_user') || 'null');
+    return !!(cached && state.currentUser && cached.id === state.currentUser.id);
+  } catch (e) { return false; }
+}
+
 function initSupabaseAuth() {
   if (!state.supabaseClient) return;
 
@@ -373,7 +383,7 @@ function initSupabaseAuth() {
       // If we have cached credentials / offline session, do NOT show the login overlay on getSession error!
       if (hasCachedUser) {
         logAuthDebug('getSession error ignored; maintaining offline cached session.');
-        hideAuthOverlay();
+        hideAuthOverlay({ skipRender: _coldStartCacheJustRendered() });
         const earlyStyle = document.getElementById('early-auth-style');
         if (earlyStyle) earlyStyle.remove();
         const earlyHideStyle = document.getElementById('early-auth-hide-style');
@@ -404,7 +414,7 @@ function initSupabaseAuth() {
         // If we have cached credentials, keep the offline session active!
         if (hasCachedUser) {
           logAuthDebug('No active network session from getSession, but cached user exists -> keeping offline session active and auto-refreshing in background.');
-          hideAuthOverlay();
+          hideAuthOverlay({ skipRender: _coldStartCacheJustRendered() });
           const earlyStyle = document.getElementById('early-auth-style');
           if (earlyStyle) earlyStyle.remove();
           const earlyHideStyle = document.getElementById('early-auth-hide-style');
@@ -444,7 +454,7 @@ function initSupabaseAuth() {
         // SECURITY: Session verified valid - safe to render this user's data.
         window._authConfirmed = true;
         localStorage.setItem('cached_current_user', JSON.stringify(data.session.user));
-        hideAuthOverlay();
+        hideAuthOverlay({ skipRender: _coldStartCacheJustRendered() });
         if (!window._initialDataLoaded) {
           loadData().then(() => { window._initialDataLoaded = true;
       if (typeof checkAndPromptAppReview === 'function') checkAndPromptAppReview(); }).catch(console.error);
@@ -457,7 +467,7 @@ function initSupabaseAuth() {
     const hasCachedUser = !!(localStorage.getItem('cached_current_user') || state.currentUser || state.guestMode);
     if (hasCachedUser) {
       logAuthDebug('getSession catch error ignored; maintaining offline cached session.');
-      hideAuthOverlay();
+      hideAuthOverlay({ skipRender: _coldStartCacheJustRendered() });
       const earlyStyle = document.getElementById('early-auth-style');
       if (earlyStyle) earlyStyle.remove();
       const earlyHideStyle = document.getElementById('early-auth-hide-style');
@@ -635,7 +645,7 @@ function initSupabaseAuth() {
       }
 
       // Hide auth overlay & reset elements
-      hideAuthOverlay();
+      hideAuthOverlay({ skipRender: _coldStartCacheJustRendered() });
       // Modals should NOT be force-closed here since we want to restore them on resume/boot
       // if (typeof window.forceCloseAllModals === 'function') window.forceCloseAllModals();
 
@@ -679,11 +689,19 @@ function initSupabaseAuth() {
       // with transitions enabled, producing a visible flash on a full WebView reload
       // (e.g. after a long background where the OS killed the WebView). Suppress
       // transitions around this deferred render so it is invisible to the user.
-      window._suppressTransitions = true;
-      try {
-        updateUI();
-      } finally {
-        setTimeout(() => { window._suppressTransitions = false; }, 1500);
+      // Skip it right after initApp's cold-start render of the same cached data: a
+      // second full render here only delayed the first painted frame (and the
+      // splash). loadData() renders again with the fresh cloud data anyway.
+      const _justRenderedCache = window._coldStartCachedRenderAt &&
+        (Date.now() - window._coldStartCachedRenderAt) < 5000 &&
+        state.currentUser && session.user && state.currentUser.id === session.user.id;
+      if (!_justRenderedCache) {
+        window._suppressTransitions = true;
+        try {
+          updateUI();
+        } finally {
+          setTimeout(() => { window._suppressTransitions = false; }, 1500);
+        }
       }
 
       // Trigger background updates and data loading asynchronously
