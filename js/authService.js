@@ -690,7 +690,9 @@ function initSupabaseAuth() {
       (async () => {
         try {
           // 1. Load user profile and partner details (network request)
+          (window.__bootMark && window.__bootMark('auth-profiles-start'));
           await loadUserProfiles(session.user);
+          (window.__bootMark && window.__bootMark('auth-profiles-done'));
           // Re-verify any locally-stored Play purchase that previously completed
           // but failed activation (best-effort, capped retries).
           try { await recoverPendingPlayPurchase(); } catch (e) { console.warn('Pending Play purchase recovery:', e); }

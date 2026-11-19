@@ -62,6 +62,7 @@
   // of being left stuck in a half-initialized broken state (untranslated nav
   // labels, dead tab switching, frozen scroll) with no way out.
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
+  (window.__bootMark && window.__bootMark('initApp-start'));
 
   if (isAndroid) {
     document.body.classList.add('is-android');
@@ -148,7 +149,9 @@
       window.initLocalNotifications();
     }
   }, 800);
+  (window.__bootMark && window.__bootMark('before-initSupabase'));
   initSupabase();
+  (window.__bootMark && window.__bootMark('after-initSupabase'));
   setupEventListeners();
   if (typeof initPullToRefresh === 'function') {
     initPullToRefresh();
@@ -191,7 +194,9 @@
   // that category was impossible. Category deletions are now durable; a deleted
   // category only comes back if the user explicitly re-creates it.
 
+  (window.__bootMark && window.__bootMark('before-loadOfflineData'));
   loadOfflineData();
+  (window.__bootMark && window.__bootMark('after-loadOfflineData'));
 
   // CRITICAL: Also run on pageshow — this fires for bfcache restores
   // (e.g. after Google OAuth redirect on iOS), unlike DOMContentLoaded
@@ -223,8 +228,10 @@
     window._suppressTransitions = true;
     try {
       calculateInitialBalances();
+      (window.__bootMark && window.__bootMark('before-cached-render'));
       if (typeof flushUI === 'function') {
         flushUI();
+        (window.__bootMark && window.__bootMark('after-cached-render'));
       } else {
         updateUI();
       }

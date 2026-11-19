@@ -52,6 +52,7 @@
 
   function fadeOutColdStartOverlay() {
     if (_coldStartFadeDone) return;
+    if (typeof window !== 'undefined' && window.__bootMark) window.__bootMark('splash-release');
     if (typeof document === 'undefined') return;
 
     const frame = document.getElementById('cold-start-frame') || document.getElementById('cold-start-overlay');
