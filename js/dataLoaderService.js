@@ -149,6 +149,7 @@
   }
 
 async function loadData() {
+  (typeof window !== 'undefined' && window.__bootMark && window.__bootMark('loadData-start'));
   // Cancel any pending realtime debounce timer to prevent stale DB events
   // from overwriting the fresh data we are about to fetch.
   if (typeof _realtimeDebounceTimer !== 'undefined' && _realtimeDebounceTimer) {
@@ -575,6 +576,7 @@ async function loadData() {
       pushNoTransition();
       if (typeof updateUI === 'function') updateUI(); else if (typeof window !== 'undefined' && typeof window.updateUI === 'function') window.updateUI();
       window._initialDataLoaded = true;
+      (typeof window !== 'undefined' && window.__bootMark && window.__bootMark('loadData-done'));
       setTimeout(() => {
         popNoTransition();
       }, 1000);

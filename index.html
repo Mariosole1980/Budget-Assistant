@@ -12,6 +12,25 @@
     content="331220079759-nrguc2ujof9u9mqhbn2mouhpga2iniqj.apps.googleusercontent.com">
   <script>
     window._pageLoadTimestamp = Date.now();
+    // BOOT TIMING (diagnostic, stays on the device): named marks + long tasks of
+    // the first ~12s after a cold start, written by js/bootTimingService.js to the
+    // app's own files folder. Nothing is sent anywhere.
+    (function () {
+      var marks = [], longTasks = [];
+      window.__bootMarks = marks;
+      window.__bootLongTasks = longTasks;
+      window.__bootMark = function (name) {
+        try { if (marks.length < 200) marks.push([name, Math.round(performance.now())]); } catch (e) { /* ignore */ }
+      };
+      window.__bootMark('head');
+      try {
+        new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (e) {
+            if (longTasks.length < 300) longTasks.push([Math.round(e.startTime), Math.round(e.duration)]);
+          });
+        }).observe({ type: 'longtask', buffered: true });
+      } catch (e) { /* longtask not supported */ }
+    })();
     // LAUNCH-WINDOW-DONE TIMESTAMP (native Android): set by MainActivity the
     // moment the native launch window is gone and the splash is actually visible.
     // Defined HERE (head, before app.js loads) so the native signal is never
@@ -303,6 +322,7 @@
        capacitor.js file here: it does not exist in the deployed PWA, so the browser
        would request it, get a 404 HTML page, and log a strict-MIME-type error. -->
 
+  <script>window.__bootMark && window.__bootMark('scripts-start');</script>
   <!-- Supabase client JS CDN -->
   <script src="js/supabase.js"></script>
   <!-- Chart.js CDN for Statistics -->
@@ -691,7 +711,9 @@
   <script src="js/bankNotificationService.js"></script>
   <!-- Open Banking (PSD2) Client Service -->
   <script src="js/openBankingService.js"></script>
+      <script src="js/bootTimingService.js"></script>
       <script src="app.js?v=1795"></script>
+      <script>window.__bootMark && window.__bootMark('scripts-end');</script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
        html.web-mode so native Android/iOS is never affected. -->
