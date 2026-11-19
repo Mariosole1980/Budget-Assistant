@@ -39,6 +39,17 @@
     }
   }
 
+  // Android: the native splash (same mark) stays on top until the app is ready to
+  // show; tell it to fade out now. No-op on web / PWA.
+  function _releaseNativeSplash() {
+    try {
+      if (typeof window !== 'undefined' && window.NativeApp &&
+          typeof window.NativeApp.onColdStartReady === 'function') {
+        window.NativeApp.onColdStartReady();
+      }
+    } catch (e) { /* native splash times out on its own */ }
+  }
+
   function fadeOutColdStartOverlay() {
     if (_coldStartFadeDone) return;
     if (typeof document === 'undefined') return;
@@ -46,6 +57,7 @@
     const frame = document.getElementById('cold-start-frame') || document.getElementById('cold-start-overlay');
     if (!frame) {
       _coldStartFadeDone = true;
+      _releaseNativeSplash();
       return;
     }
 
@@ -65,6 +77,7 @@
     }
 
     _coldStartFadeDone = true;
+    _releaseNativeSplash();
     frame.style.pointerEvents = 'none';
     frame.style.transition = 'opacity 0.12s ease';
     frame.style.opacity = '0';

@@ -119,6 +119,14 @@ public class MainActivity extends BridgeActivity {
     // the decor view, i.e. once the WebView content is on screen.
     private volatile boolean coldStartInProgress = true;
 
+    // COLD-START HAND-OVER: the system splash shows the same mark as splash.html
+    // (windowSplashScreenAnimatedIcon); ColdStartCover continues from it with the
+    // app's own splash until the app is ready (NativeApp.onColdStartReady), so the
+    // user never sees an empty dark window while the WebView starts.
+    private ColdStartCover coldStartCover;
+    private static final long SPLASH_HOLD_MAX_MS = 4000;
+    private static final long SPLASH_EXIT_FADE_MS = 150;
+
     // LAUNCH-DONE SIGNAL GUARD: Sent exactly once from the first
     // onWindowFocusChanged(true) so the web layer can anchor the HTML splash
     // countdown to when the launch window is actually gone and the splash is
@@ -131,6 +139,24 @@ public class MainActivity extends BridgeActivity {
     // Set to false for production.
     private static final boolean DIAGNOSTIC_OVERLAY_COLOR = false;
     private static final String DIAGNOSTIC_COLOR = "#FF00FF";
+
+    private void addColdStartCover() {
+        try {
+            ColdStartCover cover = new ColdStartCover(this);
+            cover.show();
+            coldStartCover = cover;
+            mainHandler.postDelayed(this::releaseNativeSplash, SPLASH_HOLD_MAX_MS);
+        } catch (Throwable t) {
+            Log.w(TAG, "Cold-start cover failed", t);
+        }
+    }
+
+    private void releaseNativeSplash() {
+        final ColdStartCover cover = coldStartCover;
+        if (cover == null) return;
+        coldStartCover = null;
+        cover.dismiss(SPLASH_EXIT_FADE_MS);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -156,6 +182,7 @@ public class MainActivity extends BridgeActivity {
             Log.w(TAG, "SplashScreen.installSplashScreen failed, falling back to standard theme", t);
         }
         super.onCreate(savedInstanceState);
+        addColdStartCover();
         SharedPreferences earlyPrefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String earlyBg = earlyPrefs.getString(KEY_BG_COLOR, "#181b22");
         int initialBgColor = Color.parseColor("#181b22");
@@ -302,6 +329,14 @@ public class MainActivity extends BridgeActivity {
                 // Report the native state back to the web layer so JS can verify
                 // that FLAG_SECURE was really applied (securityPinService reads it
                 // via getNativeSecureModeState).
+                // The web app calls this when the cold-start splash is dismissed (the
+                // app is ready to show), releasing the native splash on top of it.
+                @JavascriptInterface
+                public void onColdStartReady() {
+                    Log.d(TAG, "JS onColdStartReady signal received");
+                    mainHandler.post(MainActivity.this::releaseNativeSplash);
+                }
+
                 @JavascriptInterface
                 public String getSecureModeState() {
                     boolean enabled = false;
