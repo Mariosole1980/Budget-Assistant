@@ -23,6 +23,23 @@
         try { if (marks.length < 200) marks.push([name, Math.round(performance.now())]); } catch (e) { /* ignore */ }
       };
       window.__bootMark('head');
+      // Who writes the transaction cache, when, and how big (sizes and code
+      // locations only, first 60s).
+      var cacheWrites = [];
+      window.__bootCacheWrites = cacheWrites;
+      try {
+        var origSet = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) {
+          if (k === 'offline_transactions' && cacheWrites.length < 100 && performance.now() < 60000) {
+            var where = '';
+            try { where = String(new Error().stack || '').split(String.fromCharCode(10)).slice(2, 5).map(function (l) { return l.trim().replace(/https:\/\/localhost\//g, ''); }).join(' < '); } catch (e) { /* ignore */ }
+            var n = -1;
+            try { n = (String(v).match(/"id":/g) || []).length; } catch (e) { /* ignore */ }
+            cacheWrites.push([Math.round(performance.now()), String(v).length, n, where]);
+          }
+          return origSet.apply(this, arguments);
+        };
+      } catch (e) { /* ignore */ }
       try {
         new PerformanceObserver(function (list) {
           list.getEntries().forEach(function (e) {

@@ -39,10 +39,26 @@
     return { totalChars: total, keyCount: keys.length, largest: keys.slice(0, 12) };
   }
 
+  function ownership(list) {
+    var s = window.state || {}, me = s.currentUser && s.currentUser.id, out = { own: 0, other: 0, noUser: 0, family: 0 };
+    (list || []).forEach(function (t) {
+      if (!t) return;
+      if (!t.user_id) out.noUser++; else if (t.user_id === me) out.own++; else out.other++;
+      if (t.family_id) out.family++;
+    });
+    return out;
+  }
+
   function counts() {
     var s = window.state || {};
     function len(x) { return Array.isArray(x) ? x.length : null; }
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem('offline_transactions') || '[]'); } catch (e) { cached = null; }
     return {
+      cachedTransactions: Array.isArray(cached) ? cached.length : null,
+      cachedOwnership: Array.isArray(cached) ? ownership(cached) : null,
+      stateOwnership: ownership(s.transactions),
+      bootCachedCount: window.__bootCachedCount,
       transactions: len(s.transactions),
       recurringTemplates: len(s.recurringTemplates),
       categories: len(s.categories),
@@ -68,6 +84,7 @@
       nav: nav,
       marks: (window.__bootMarks || []).slice(),
       longTasks: (window.__bootLongTasks || []).slice(),
+      cacheWrites: (window.__bootCacheWrites || []).slice(),
       counts: counts(),
       storage: storageStats()
     };
@@ -95,8 +112,16 @@
     window.__bootColdStart = sessionStorage.getItem('ba_webview_booted_v1') !== '1';
   } catch (e) { /* ignore */ }
 
+  try {
+    // How many transactions the cold start begins with (before any cloud sync).
+    var c0 = JSON.parse(localStorage.getItem('offline_transactions') || '[]');
+    window.__bootCachedCount = Array.isArray(c0) ? c0.length : null;
+  } catch (e) { window.__bootCachedCount = null; }
+
   if (!isNativeAndroid()) return;
   setTimeout(function () { writeRun(); }, DELAY_MS);
+  // Second snapshot after the background syncs have settled.
+  setTimeout(function () { writeRun(); }, 60000);
 
   window.BootTimingService = { collect: collect };
 }());
