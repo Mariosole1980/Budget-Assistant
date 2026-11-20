@@ -12,42 +12,6 @@
     content="331220079759-nrguc2ujof9u9mqhbn2mouhpga2iniqj.apps.googleusercontent.com">
   <script>
     window._pageLoadTimestamp = Date.now();
-    // BOOT TIMING (diagnostic, stays on the device): named marks + long tasks of
-    // the first ~12s after a cold start, written by js/bootTimingService.js to the
-    // app's own files folder. Nothing is sent anywhere.
-    (function () {
-      var marks = [], longTasks = [];
-      window.__bootMarks = marks;
-      window.__bootLongTasks = longTasks;
-      window.__bootMark = function (name) {
-        try { if (marks.length < 200) marks.push([name, Math.round(performance.now())]); } catch (e) { /* ignore */ }
-      };
-      window.__bootMark('head');
-      // Who writes the transaction cache, when, and how big (sizes and code
-      // locations only, first 60s).
-      var cacheWrites = [];
-      window.__bootCacheWrites = cacheWrites;
-      try {
-        var origSet = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (k, v) {
-          if (k === 'offline_transactions' && cacheWrites.length < 100 && performance.now() < 60000) {
-            var where = '';
-            try { where = String(new Error().stack || '').split(String.fromCharCode(10)).slice(2, 5).map(function (l) { return l.trim().replace(/https:\/\/localhost\//g, ''); }).join(' < '); } catch (e) { /* ignore */ }
-            var n = -1;
-            try { n = (String(v).match(/"id":/g) || []).length; } catch (e) { /* ignore */ }
-            cacheWrites.push([Math.round(performance.now()), String(v).length, n, where]);
-          }
-          return origSet.apply(this, arguments);
-        };
-      } catch (e) { /* ignore */ }
-      try {
-        new PerformanceObserver(function (list) {
-          list.getEntries().forEach(function (e) {
-            if (longTasks.length < 300) longTasks.push([Math.round(e.startTime), Math.round(e.duration)]);
-          });
-        }).observe({ type: 'longtask', buffered: true });
-      } catch (e) { /* longtask not supported */ }
-    })();
     // LAUNCH-WINDOW-DONE TIMESTAMP (native Android): set by MainActivity the
     // moment the native launch window is gone and the splash is actually visible.
     // Defined HERE (head, before app.js loads) so the native signal is never
@@ -339,7 +303,6 @@
        capacitor.js file here: it does not exist in the deployed PWA, so the browser
        would request it, get a 404 HTML page, and log a strict-MIME-type error. -->
 
-  <script>window.__bootMark && window.__bootMark('scripts-start');</script>
   <!-- Supabase client JS CDN -->
   <script src="js/supabase.js"></script>
   <!-- Chart.js CDN for Statistics -->
@@ -742,9 +705,7 @@
   <script src="js/bankNotificationService.js"></script>
   <!-- Open Banking (PSD2) Client Service -->
   <script src="js/openBankingService.js"></script>
-      <script src="js/bootTimingService.js"></script>
       <script src="app.js?v=1800"></script>
-      <script>window.__bootMark && window.__bootMark('scripts-end');</script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
        html.web-mode so native Android/iOS is never affected. -->
