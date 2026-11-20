@@ -131,3 +131,57 @@ test('disabled toggle → never registers', async () => {
   assert.equal(await Service.ensureAutoRecordRegistered(), false);
   assert.equal(fetchCalls.length, 0);
 });
+
+// Live status under the settings toggle.
+function fakeStatusDom() {
+  const el = (id) => ({ id, hidden: true, className: '', textContent: '' });
+  const nodes = {
+    'bank-notif-status': el('bank-notif-status'),
+    'bank-notif-status-pill': el('bank-notif-status-pill'),
+    'bank-notif-status-meta': el('bank-notif-status-meta'),
+    'bank-notif-enable-btn': el('bank-notif-enable-btn')
+  };
+  global.document.getElementById = (id) => nodes[id] || null;
+  return nodes;
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+test('status shows "active" and the last recorded transaction when access is granted', async () => {
+  const nodes = fakeStatusDom();
+  store.bank_notifications_reader_enabled = 'true';
+  plugin.isNotificationAccessGranted = async () => ({ granted: true });
+  Service.handleRecordedEvent({ amount: 12.5, type: 'expense', note: 'SKLAVENITIS' });
+  await tick(); await tick();
+  assert.equal(nodes['bank-notif-status'].hidden, false);
+  assert.match(nodes['bank-notif-status-pill'].className, /is-ok/);
+  assert.match(nodes['bank-notif-status-pill'].textContent, /Ενεργή/);
+  assert.match(nodes['bank-notif-status-meta'].textContent, /σήμερα \d\d:\d\d · −12,50 € · SKLAVENITIS/);
+  assert.equal(nodes['bank-notif-enable-btn'].hidden, true);
+});
+
+test('status warns and offers the permission when Android access is missing', async () => {
+  const nodes = fakeStatusDom();
+  store.bank_notifications_reader_enabled = 'true';
+  plugin.isNotificationAccessGranted = async () => ({ granted: false });
+  Service.refreshBankNotificationStatus();
+  await tick(); await tick();
+  assert.equal(nodes['bank-notif-status'].hidden, false);
+  assert.match(nodes['bank-notif-status-pill'].className, /is-warn/);
+  assert.match(nodes['bank-notif-status-pill'].textContent, /Λείπει η άδεια/);
+  assert.equal(nodes['bank-notif-enable-btn'].hidden, false);
+
+  let opened = 0;
+  plugin.requestNotificationAccess = async () => { opened += 1; return { opened: true }; };
+  Service.openBankNotificationAccess();
+  assert.equal(opened, 1);
+});
+
+test('status is hidden while the toggle is off', async () => {
+  const nodes = fakeStatusDom();
+  store.bank_notifications_reader_enabled = 'false';
+  nodes['bank-notif-status'].hidden = false;
+  Service.refreshBankNotificationStatus();
+  await tick();
+  assert.equal(nodes['bank-notif-status'].hidden, true);
+  plugin.isNotificationAccessGranted = async () => ({ granted: true });
+});

@@ -142,19 +142,10 @@ public class BankNotificationListenerService extends NotificationListenerService
             bigText = textLines.toString();
         }
 
-        // Check if package is explicitly supported or title/text indicates a bank
-        boolean isSupported = SUPPORTED_PACKAGES.contains(packageName);
-        if (!isSupported) {
-            String combined = (title + " " + text + " " + bigText + " " + textLines).toLowerCase();
-            if (combined.contains("eurobank") || combined.contains("winbank") ||
-                combined.contains("alpha bank") || combined.contains("nbg") ||
-                combined.contains("εθνική") || combined.contains("πειραιώς") ||
-                combined.contains("revolut")) {
-                isSupported = true;
-            }
-        }
-
-        if (!isSupported) {
+        // Only the banks' own apps. A text match ("Εθνική", "Eurobank"...) used to
+        // accept notifications from ANY app (news, messengers) and send their text
+        // to the server, which then rejected them; they must not leave the phone.
+        if (!SUPPORTED_PACKAGES.contains(packageName)) {
             return;
         }
 

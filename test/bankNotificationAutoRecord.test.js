@@ -78,6 +78,7 @@ function fakeSupabase(world) {
     switch (`${method} ${u.pathname}`) {
       case 'GET /rest/v1/accounts': return res(200, world.accounts || []);
       case 'GET /rest/v1/categories': return res(200, world.categories || []);
+      case 'GET /rest/v1/profiles': return res(200, world.profiles || []);
       case 'GET /rest/v1/transactions': {
         const btx = q('bank_transaction_id') || '';
         if (btx.startsWith('eq.')) {
@@ -207,7 +208,13 @@ test('account resolution order', async () => {
   const p = { bank: 'Alpha Bank', cardSuffix: null };
   assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'myAlpha', type: 'bank' }], p), 'myAlpha');
   assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'Κάρτα', type: 'card' }], p), 'Κάρτα', 'only bank/card account');
-  assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'A', type: 'bank' }, { name: 'B', type: 'card' }], p), 'Μετρητά', 'ambiguous → first account');
+  // Card and bank account, no name match: a card payment goes to the card, other
+  // bank notifications to the bank account, never to cash (was: first account).
+  const accs = [{ name: 'Cash', type: 'cash' }, { name: 'Bank Account', type: 'bank' }, { name: 'Card', type: 'card' }];
+  assert.equal(resolveAccountName(accs, { bank: 'Eurobank', cardSuffix: '0000' }), 'Card', 'card payment → the card account');
+  assert.equal(resolveAccountName(accs, { bank: 'Eurobank', cardSuffix: null, rawText: 'Αγορά με κάρτα στο SKLAVENITIS' }), 'Card', 'card in the text → the card account');
+  assert.equal(resolveAccountName(accs, { bank: 'Eurobank', cardSuffix: null, rawText: 'Κατάθεση ποσού 100,00 EUR' }), 'Bank Account', 'non-card → the bank account');
+  assert.equal(resolveAccountName([{ name: 'Μετρητά', type: 'cash' }, { name: 'A', type: 'bank' }, { name: 'B', type: 'bank' }], p), 'A', 'two banks, no match → a bank, not cash');
   assert.equal(resolveAccountName([{ name: 'Alpha παλιός', type: 'bank', is_active: false }, { name: 'Πορτοφόλι', type: 'cash' }], p), 'Πορτοφόλι', 'inactive accounts are skipped');
 });
 
@@ -305,4 +312,24 @@ test('generateDeviceToken is random and url-safe', async () => {
   assert.notEqual(a, b);
   assert.match(a, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(crypto.timingSafeEqual(Buffer.from(a), Buffer.from(a)));
+});
+
+test('a family member auto-recorded transaction is shared with the family', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({
+    accounts: [{ name: 'Cash', type: 'cash' }, { name: 'Card', type: 'card' }],
+    categories: [],
+    profiles: [{ family_id: 'fam-1' }]
+  });
+  const out = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(out.recorded, true);
+  assert.equal(log.inserts[0].family_id, 'fam-1');
+  assert.equal(out.transaction.family_id, 'fam-1');
+});
+
+test('a user without a family records a personal transaction', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({ accounts: [], categories: [], profiles: [{ family_id: null }] });
+  await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal('family_id' in log.inserts[0], false);
 });

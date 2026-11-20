@@ -944,7 +944,12 @@ function buildIncrementalScopeString() {
 function buildIncrementalFilter(scopeStr, tsCol, ts, id) {
   if (!ts || !id) return scopeStr; // first page: scope only
   const keyset = `or(${tsCol}.gt.${ts},and(${tsCol}.eq.${ts},id.gt.${id}))`;
-  return `and(${scopeStr},${keyset})`;
+  // The scope is an OR-list (family_id / own user_id / partner user_id). It must
+  // stay an OR inside the AND: and(a,b,c,keyset) required a row to match ALL
+  // scope terms at once (own AND partner user_id), so for a family member the
+  // incremental sync returned nothing and new rows only appeared after a full
+  // reload (e.g. a transaction auto-recorded from a bank notification).
+  return `and(or(${scopeStr}),${keyset})`;
 }
 
 // Keyset-paginated incremental fetch of transactions changed since the cursor.

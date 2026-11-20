@@ -1,6 +1,7 @@
 package com.budgetassistant.app;
 
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -113,9 +114,26 @@ public class BankNotificationPlugin extends Plugin {
     public void requestNotificationAccess(PluginCall call) {
         try {
             Context context = getContext();
-            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            // Android 11+: open this app's own notification-access switch instead of
+            // the list of every app (users enabled the wrong one or gave up).
+            boolean opened = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    Intent detail = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                    detail.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        new ComponentName(context, BankNotificationListenerService.class).flattenToString());
+                    detail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(detail);
+                    opened = true;
+                } catch (Exception e) {
+                    Log.w(TAG, "Detail notification-access screen unavailable, opening the list", e);
+                }
+            }
+            if (!opened) {
+                Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+            }
 
             JSObject ret = new JSObject();
             ret.put("opened", true);

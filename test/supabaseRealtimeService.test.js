@@ -422,3 +422,58 @@ test('Category durable deletion: cloud categories with different IDs are filtere
     'deleted category must be filtered out even if cloud row has a new/different UUID');
   global.state.currentUser = null;
 });
+
+// Regression: the incremental filter ANDed the scope terms, so a family member
+// (family_id + own user_id + partner user_id) got no rows from incremental sync
+// and new transactions only showed after a full reload.
+function evalPostgrestFilter(expr, row) {
+  // Minimal evaluator for and()/or() with col.eq/gt.value terms.
+  function splitTop(s) {
+    const parts = []; let depth = 0; let cur = '';
+    for (const ch of s) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += ch;
+    }
+    if (cur) parts.push(cur);
+    return parts;
+  }
+  function ev(e) {
+    const m = e.match(/^(and|or)\((.*)\)$/);
+    if (m) {
+      const items = splitTop(m[2]).map(ev);
+      return m[1] === 'and' ? items.every(Boolean) : items.some(Boolean);
+    }
+    const first = e.indexOf('.'); const second = e.indexOf('.', first + 1);
+    const col = e.slice(0, first); const op = e.slice(first + 1, second); const val = e.slice(second + 1);
+    const v = row[col] == null ? '' : String(row[col]);
+    if (op === 'eq') return v === val;
+    if (op === 'gt') return v > val;
+    throw new Error('unsupported op ' + op);
+  }
+  // q.or(x) wraps the whole filter in or(...)
+  return ev(`or(${expr})`);
+}
+
+test('buildIncrementalFilter keeps the scope as an OR (family member sees own, partner and family rows)', () => {
+  const scope = 'family_id.eq.fam1,user_id.eq.me,user_id.eq.partner';
+  const ts = '2026-11-20T17:00:00.000000+00:00';
+  const filter = SupabaseRealtimeService.buildIncrementalFilter(scope, 'updated_at', ts, '00000000-0000-0000-0000-000000000000');
+  const later = '2026-11-20T17:34:11.280183+00:00';
+  const earlier = '2026-11-20T16:00:00.000000+00:00';
+
+  // Own row without family (e.g. auto-recorded from a bank notification)
+  assert.strictEqual(evalPostgrestFilter(filter, { user_id: 'me', family_id: null, updated_at: later, id: 'a' }), true);
+  // Partner row
+  assert.strictEqual(evalPostgrestFilter(filter, { user_id: 'partner', family_id: null, updated_at: later, id: 'b' }), true);
+  // Family row by another member
+  assert.strictEqual(evalPostgrestFilter(filter, { user_id: 'other', family_id: 'fam1', updated_at: later, id: 'c' }), true);
+  // Out of scope
+  assert.strictEqual(evalPostgrestFilter(filter, { user_id: 'stranger', family_id: 'fam2', updated_at: later, id: 'd' }), false);
+  // Older than the cursor
+  assert.strictEqual(evalPostgrestFilter(filter, { user_id: 'me', family_id: 'fam1', updated_at: earlier, id: 'e' }), false);
+});
+
+test('buildIncrementalFilter returns the bare scope on the first page', () => {
+  assert.strictEqual(SupabaseRealtimeService.buildIncrementalFilter('user_id.eq.me', 'updated_at', null, null), 'user_id.eq.me');
+});

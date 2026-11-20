@@ -75,10 +75,22 @@ const BANK_KEYWORDS = {
   'Revolut': ['revolut']
 };
 
+const CARD_HINT_RE = /καρτ|card|pos|ανεπαφ|contactless/;
+
+/** A card payment (card suffix, or the text talks about a card/POS). */
+export function isCardNotification(parsed) {
+  if (!parsed) return false;
+  if (parsed.cardSuffix) return true;
+  return CARD_HINT_RE.test(normalizeKey(`${parsed.rawTitle || ''} ${parsed.rawText || ''}`));
+}
+
 /**
  * Which of the user's accounts the notification belongs to:
- * card suffix in the name → bank name in the name → the only bank/card account
- * → the first active account. Never creates accounts.
+ * card suffix in the name → bank name in the name → for a card payment the
+ * card account, otherwise the bank account (when there is exactly one) → any
+ * bank/card account (card first for card payments) → any non-cash account →
+ * the first active account. A bank notification is never booked to cash while
+ * a bank/card account exists. Never creates accounts.
  */
 export function resolveAccountName(accounts, parsed) {
   const active = (Array.isArray(accounts) ? accounts : []).filter(a => a && a.name && a.is_active !== false);
@@ -94,8 +106,15 @@ export function resolveAccountName(accounts, parsed) {
     const byBank = active.find(a => keywords.some(k => normalizeKey(a.name).includes(k)));
     if (byBank) return byBank.name;
   }
-  const bankOrCard = active.filter(a => a.type === 'bank' || a.type === 'card');
-  if (bankOrCard.length === 1) return bankOrCard[0].name;
+  const cards = active.filter(a => a.type === 'card');
+  const banks = active.filter(a => a.type === 'bank');
+  const isCard = isCardNotification(parsed);
+  const preferred = isCard ? cards : banks;
+  if (preferred.length === 1) return preferred[0].name;
+  const bankOrCard = isCard ? [...cards, ...banks] : [...banks, ...cards];
+  if (bankOrCard.length > 0) return bankOrCard[0].name;
+  const nonCash = active.filter(a => a.type !== 'cash');
+  if (nonCash.length > 0) return nonCash[0].name;
   if (active.length > 0) return active[0].name;
   return (parsed && parsed.bank) || 'Τράπεζα';
 }
@@ -203,12 +222,17 @@ export async function ingestBankNotification(db, userId, notification) {
     if (Array.isArray(rows) && rows.length) return { recorded: false, reason: 'DUPLICATE', fingerprint, transactionId: rows[0].id };
   }
 
-  const [accountsRes, categoriesRes] = await Promise.all([
+  const [accountsRes, categoriesRes, profileRes] = await Promise.all([
     fetch(`${db.supabaseUrl}/rest/v1/accounts?user_id=eq.${encodeURIComponent(userId)}&select=name,type,is_active`, { headers }),
-    fetch(`${db.supabaseUrl}/rest/v1/categories?user_id=eq.${encodeURIComponent(userId)}&select=name,type,hidden`, { headers })
+    fetch(`${db.supabaseUrl}/rest/v1/categories?user_id=eq.${encodeURIComponent(userId)}&select=name,type,hidden`, { headers }),
+    fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=family_id&limit=1`, { headers })
   ]);
   const accounts = accountsRes.ok ? await accountsRes.json() : [];
   const categories = categoriesRes.ok ? await categoriesRes.json() : [];
+  const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
+  // Family members record shared transactions by default (the app's default view
+  // mode is 'family'), so an auto-recorded one is shared the same way.
+  const familyId = (Array.isArray(profiles) && profiles[0] && profiles[0].family_id) || null;
 
   const when = Number(n.when || n.postTime || n.timestamp);
   const date = DATE_RE.test(String(n.localDate || '')) ? n.localDate : athensDate(when);
@@ -224,6 +248,7 @@ export async function ingestBankNotification(db, userId, notification) {
     bank_transaction_id: fingerprint,
     status: 'active'
   };
+  if (familyId) row.family_id = familyId;
 
   const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
     method: 'POST',
@@ -250,6 +275,7 @@ export async function ingestBankNotification(db, userId, notification) {
       note: tx.note,
       category: tx.category,
       account_from: tx.account_from,
+      family_id: tx.family_id || null,
       bank: parsed.bank
     }
   };

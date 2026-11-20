@@ -14913,3 +14913,37 @@ body {
 .txv2-cat-sheet .category-picker-item { max-height: none !important; flex-shrink: 0 !important; }
 .txv2-rec-sheet #recurring-end-type-installments { display: none !important; }
 .txv2-rec-sheet .rec-chip i { margin-right: 6px; }
+
+/* ============================================================
+   AUTO-RECORD FROM BANK NOTIFICATIONS: live status under the toggle
+   ============================================================ */
+.bank-notif-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.bank-notif-status[hidden] { display: none !important; }
+.bank-notif-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.bank-notif-pill.is-ok { color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+.bank-notif-pill.is-warn { color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
+.bank-notif-meta { font-size: 11px; color: var(--text-muted); }
+.bank-notif-enable {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0b1220;
+  background: #f59e0b;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.bank-notif-enable[hidden] { display: none !important; }
