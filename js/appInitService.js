@@ -62,7 +62,6 @@
   // of being left stuck in a half-initialized broken state (untranslated nav
   // labels, dead tab switching, frozen scroll) with no way out.
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
-  (window.__bootMark && window.__bootMark('initApp-start'));
 
   if (isAndroid) {
     document.body.classList.add('is-android');
@@ -149,13 +148,11 @@
       window.initLocalNotifications();
     }
   }, 800);
-  (window.__bootMark && window.__bootMark('before-initSupabase'));
   // Cold start with a cached account: initSupabase() starts auth after the first
   // painted frames (see authService.initSupabase).
   window._bootDeferAuthUntilPainted = !!localStorage.getItem('cached_current_user') &&
     localStorage.getItem('auth_guest_mode') !== 'true';
   initSupabase();
-  (window.__bootMark && window.__bootMark('after-initSupabase'));
   setupEventListeners();
   if (typeof initPullToRefresh === 'function') {
     initPullToRefresh();
@@ -198,9 +195,7 @@
   // that category was impossible. Category deletions are now durable; a deleted
   // category only comes back if the user explicitly re-creates it.
 
-  (window.__bootMark && window.__bootMark('before-loadOfflineData'));
   loadOfflineData();
-  (window.__bootMark && window.__bootMark('after-loadOfflineData'));
 
   // CRITICAL: Also run on pageshow — this fires for bfcache restores
   // (e.g. after Google OAuth redirect on iOS), unlike DOMContentLoaded
@@ -222,7 +217,6 @@
 
   if (hasCachedUser || isGuestMode) {
     hideAuthOverlay({ skipRender: true });
-    (window.__bootMark && window.__bootMark('after-hideAuthOverlay'));
     if (hasCachedUser && !state.currentUser) {
       try { state.currentUser = JSON.parse(hasCachedUser); } catch (e) { }
     }
@@ -232,12 +226,9 @@
     // Suppress transitions so the instant first paint is invisible and smooth
     window._suppressTransitions = true;
     try {
-      (window.__bootMark && window.__bootMark('before-balances'));
       calculateInitialBalances();
-      (window.__bootMark && window.__bootMark('before-cached-render'));
       if (typeof flushUI === 'function') {
         flushUI();
-        (window.__bootMark && window.__bootMark('after-cached-render'));
         window._coldStartCachedRenderAt = Date.now();
       } else {
         updateUI();
@@ -502,9 +493,7 @@
       }
     }, 80);
   } else {
-    (window.__bootMark && window.__bootMark('initApp-sync-end'));
     requestAnimationFrame(() => {
-      (window.__bootMark && window.__bootMark('first-frame'));
       fadeOutColdStartOverlay();
     });
   }
