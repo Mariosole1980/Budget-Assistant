@@ -150,6 +150,10 @@
     }
   }, 800);
   (window.__bootMark && window.__bootMark('before-initSupabase'));
+  // Cold start with a cached account: initSupabase() starts auth after the first
+  // painted frames (see authService.initSupabase).
+  window._bootDeferAuthUntilPainted = !!localStorage.getItem('cached_current_user') &&
+    localStorage.getItem('auth_guest_mode') !== 'true';
   initSupabase();
   (window.__bootMark && window.__bootMark('after-initSupabase'));
   setupEventListeners();
