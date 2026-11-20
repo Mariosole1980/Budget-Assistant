@@ -703,8 +703,6 @@
   <!-- Bank Push Notification Parser & Service Subsystem (loaded before app.js) -->
   <script src="js/bankNotificationParser.js"></script>
   <script src="js/bankNotificationService.js"></script>
-  <!-- Open Banking (PSD2) Client Service -->
-  <script src="js/openBankingService.js"></script>
       <script src="app.js?v=1801"></script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
@@ -1515,25 +1513,6 @@
                       style="font-weight:700; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-primary);">Διαχείριση Πορτοφολιών</span>
                     <span style="font-size:12px;color:var(--text-secondary);"
                       data-i18n="settings_accounts_desc">Τράπεζες, Κάρτες, Μετρητά &amp; Επενδύσεις</span>
-                  </div>
-                </div>
-                <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;"></i>
-              </div>
-
-              <!-- Open Banking Hub Row -->
-              <div class="settings-list-item" id="hub-row-open-banking" onclick="OpenBankingService.openConnectModal()">
-                <div style="display:flex; align-items:center; gap:12px; flex:1;">
-                  <div
-                    style="width:36px;height:36px;border-radius:10px;background:rgba(56,189,248,0.15);display:flex;align-items:center;justify-content:center;">
-                    <i class="fa-solid fa-building-columns" style="color:#38bdf8;font-size:16px;"></i>
-                  </div>
-                  <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <span class="settings-item-label"
-                        style="font-weight:700; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-primary);">Σύνδεση Τραπεζών (Open Banking)</span>
-                      <span style="font-size:10px; font-weight:700; background:rgba(56,189,248,0.15); color:var(--primary,#38bdf8); padding:2px 6px; border-radius:6px;">PSD2</span>
-                    </div>
-                    <span style="font-size:12px;color:var(--text-secondary);">Εθνική, Eurobank, Alpha, Πειραιώς, Revolut</span>
                   </div>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;"></i>
@@ -2825,37 +2804,19 @@
                       data-i18n="item_bank_notifications">Αυτόματη Καταγραφή από Τράπεζες</span>
                     <span style="font-size:12px; color:var(--text-muted);"
                       data-i18n="item_bank_notifications_desc">Αναγνώριση κινήσεων από Eurobank, Εθνική, Πειραιώς, Alpha, Revolut</span>
+                    <!-- Live status (Android): active + last recorded, or what is missing -->
+                    <div id="bank-notif-status" class="bank-notif-status" hidden>
+                      <span id="bank-notif-status-pill" class="bank-notif-pill"></span>
+                      <span id="bank-notif-status-meta" class="bank-notif-meta"></span>
+                      <button type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
+                        onclick="openBankNotificationAccess()">Ενεργοποίηση</button>
+                    </div>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="settings-bank-notifications-toggle"
                       onchange="toggleBankNotifications(this.checked)">
                     <span class="slider round"></span>
                   </label>
-                </div>
-
-                <!-- Row 2d: Direct Open Banking (PSD2) Bank Connection -->
-                <div class="settings-list-item" id="open-banking-settings-row"
-                  style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border, rgba(255,255,255,0.05)); margin:0; background:rgba(56,189,248,0.03);">
-                  <div style="display:flex; flex-direction:column; gap:3px; flex:1; padding-right:12px;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <span class="settings-item-label"
-                        style="font-weight:700; font-size:14px; color:var(--text-primary);">
-                        Σύνδεση Τραπέζης (Open Banking)
-                      </span>
-                      <span style="font-size:10px; font-weight:700; background:rgba(56,189,248,0.15); color:var(--primary,#38bdf8); padding:2px 6px; border-radius:6px;">PSD2</span>
-                    </div>
-                    <span style="font-size:12px; color:var(--text-muted);">
-                      Αυτόματη ανάγνωση κινήσεων απευθείας από Εθνική, Eurobank, Alpha, Πειραιώς, Revolut
-                    </span>
-                  </div>
-                  <div style="display:flex; gap:8px; align-items:center;">
-                    <button type="button" class="btn btn-secondary" onclick="OpenBankingService.syncTransactions()" title="Συγχρονισμός τώρα" style="padding:6px 10px; font-size:12px; border-radius:8px; display:flex; align-items:center; gap:4px; cursor:pointer;">
-                      <i class="fa-solid fa-rotate"></i>
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="OpenBankingService.openConnectModal()" style="padding:6px 12px; font-size:12px; font-weight:600; border-radius:8px; white-space:nowrap; cursor:pointer;">
-                      <i class="fa-solid fa-link" style="margin-right:4px;"></i> Σύνδεση
-                    </button>
-                  </div>
                 </div>
 
                 <!-- Row 3: Single High Expense Alert -->

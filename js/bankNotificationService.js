@@ -156,10 +156,95 @@
     return sign + amount + ' €' + (tx.note ? ' · ' + tx.note : '');
   }
 
+  var LAST_RECORDED_KEY = 'bank_notif_last_recorded';
+
+  function rememberLastRecorded(payload) {
+    try {
+      localStorage.setItem(LAST_RECORDED_KEY, JSON.stringify({
+        at: Date.now(),
+        amount: payload.amount,
+        type: payload.type,
+        note: payload.note || ''
+      }));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function readLastRecorded() {
+    try {
+      var raw = localStorage.getItem(LAST_RECORDED_KEY);
+      var v = raw ? JSON.parse(raw) : null;
+      return v && v.at ? v : null;
+    } catch (e) { return null; }
+  }
+
+  function formatWhen(ms, isEl) {
+    var d = new Date(ms);
+    var now = new Date();
+    var time = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    var startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (ms >= startOfToday) return (isEl ? 'σήμερα ' : 'today ') + time;
+    if (ms >= startOfToday - 86400000) return (isEl ? 'χθες ' : 'yesterday ') + time;
+    return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + time;
+  }
+
+  /**
+   * Live status under the settings toggle (Android only): "✓ Active" with the
+   * last recorded transaction, or "⚠ Notification access missing" with a button
+   * that opens the Android permission. Enabling needs BOTH the toggle and the
+   * Android permission, and a missing permission used to fail silently.
+   */
+  function refreshAutoRecordStatus() {
+    if (typeof document === 'undefined') return;
+    var box = document.getElementById('bank-notif-status');
+    if (!box) return;
+    var pill = document.getElementById('bank-notif-status-pill');
+    var meta = document.getElementById('bank-notif-status-meta');
+    var btn = document.getElementById('bank-notif-enable-btn');
+    var plugin = getPlugin();
+    if (!isNativeAndroid() || !isBankNotificationEnabled() || !plugin ||
+        typeof plugin.isNotificationAccessGranted !== 'function') {
+      box.hidden = true;
+      return;
+    }
+    var isEl = isGreekUi();
+    Promise.resolve(plugin.isNotificationAccessGranted()).then(function (res) {
+      var granted = !!(res && res.granted);
+      if (granted) {
+        pill.className = 'bank-notif-pill is-ok';
+        pill.textContent = isEl ? '✓ Ενεργή' : '✓ Active';
+        var last = readLastRecorded();
+        meta.textContent = last
+          ? (isEl ? 'Τελευταία: ' : 'Last: ') + formatWhen(last.at, isEl) + ' · ' + formatRecordedLine(last)
+          : (isEl ? 'Περιμένει την πρώτη κίνηση' : 'Waiting for the first transaction');
+        btn.hidden = true;
+      } else {
+        pill.className = 'bank-notif-pill is-warn';
+        pill.textContent = isEl ? '⚠ Λείπει η άδεια ειδοποιήσεων' : '⚠ Notification access missing';
+        meta.textContent = '';
+        btn.textContent = isEl ? 'Ενεργοποίηση' : 'Enable';
+        btn.hidden = false;
+      }
+      box.hidden = false;
+    }).catch(function () { box.hidden = true; });
+  }
+
+  /** Opens Android's notification-access setting for this app. */
+  function openBankNotificationAccess() {
+    var plugin = getPlugin();
+    if (plugin && typeof plugin.requestNotificationAccess === 'function') {
+      try {
+        var r = plugin.requestNotificationAccess();
+        if (r && typeof r.catch === 'function') r.catch(function () {});
+      } catch (e) { /* ignore */ }
+    }
+  }
+
   /** Native event: the listener recorded (or undid) a transaction server-side. */
   function handleRecordedEvent(payload) {
     refreshTransactionsFromCloud();
     if (!payload || payload.undone) return;
+    rememberLastRecorded(payload);
+    refreshAutoRecordStatus();
     var isEl = isGreekUi();
     if (typeof showSyncToast === 'function') {
       showSyncToast((isEl ? '✓ Καταγράφηκε αυτόματα: ' : '✓ Recorded automatically: ') + formatRecordedLine(payload), 3000);
@@ -309,13 +394,16 @@
     if (enabled) {
       startCapture();
     }
+    refreshAutoRecordStatus();
 
     // Re-check whenever the app comes back to the foreground (e.g. the user just
     // granted Notification Access in Android Settings).
     if (typeof document !== 'undefined' && !_visibilityBound) {
       _visibilityBound = true;
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden || !isBankNotificationEnabled()) return;
+        if (document.hidden) return;
+        refreshAutoRecordStatus();
+        if (!isBankNotificationEnabled()) return;
         syncNativeEnabledState(true);
         startCapture();
       });
@@ -668,6 +756,8 @@
 
     var isEl = isGreekUi();
 
+    refreshAutoRecordStatus();
+
     if (!checked) {
       syncNativeEnabledState(false);
       disableAutoRecord();
@@ -747,12 +837,7 @@
         confirmBtnText: isEl ? '⚙️ Άνοιγμα Ρυθμίσεων' : '⚙️ Open Settings',
         cancelBtnText: isEl ? 'Αργότερα' : 'Later'
       }).then(function (confirmed) {
-        if (confirmed) {
-          var plugin = getPlugin();
-          if (plugin && typeof plugin.requestNotificationAccess === 'function') {
-            plugin.requestNotificationAccess();
-          }
-        }
+        if (confirmed) openBankNotificationAccess();
       });
     }
   }
@@ -775,6 +860,8 @@
     handleToggle: handleToggleBankNotifications,
     ensureAutoRecordRegistered: ensureAutoRecordRegistered,
     handleRecordedEvent: handleRecordedEvent,
+    refreshBankNotificationStatus: refreshAutoRecordStatus,
+    openBankNotificationAccess: openBankNotificationAccess,
     onLogout: disableAutoRecord
   };
 }));
