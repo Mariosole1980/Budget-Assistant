@@ -196,8 +196,29 @@ function initSupabase() {
         syncBadge.textContent = 'Cloud Sync ✓';
       }
       updateHeaderSyncIcon('syncing');
-      // Initialize authentication flow
-      initSupabaseAuth();
+      // Initialize authentication flow.
+      // COLD START with a cached account: start it right after the first painted
+      // frames instead of inside the startup task. Its session/profile/data
+      // startup work (~1s on a real account) otherwise ran before the first frame,
+      // keeping the splash up; the cached data is already on screen meanwhile.
+      // OAuth/magic-link returns (hash or query in the URL) start immediately.
+      const deferAuth = window._bootDeferAuthUntilPainted === true &&
+        !window.location.hash && !window.location.search &&
+        typeof requestAnimationFrame === 'function';
+      window._bootDeferAuthUntilPainted = false;
+      if (deferAuth) {
+        let started = false;
+        const startAuth = () => {
+          if (started) return;
+          started = true;
+          (window.__bootMark && window.__bootMark('auth-start'));
+          initSupabaseAuth();
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(startAuth, 0)));
+        setTimeout(startAuth, 1500); // frames can be throttled (e.g. hidden page)
+      } else {
+        initSupabaseAuth();
+      }
     } catch (err) {
       console.error('Supabase init failed:', err);
       state.isSupabaseEnabled = false;
