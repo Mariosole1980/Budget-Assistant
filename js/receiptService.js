@@ -133,9 +133,13 @@
     const now = new Date();
     const monthKey = `ai_scans_${now.getFullYear()}_${now.getMonth() + 1}`;
     const used = parseInt(localStorage.getItem(monthKey) || '0', 10);
-    const limits = (typeof PREMIUM_LIMITS !== 'undefined') ? PREMIUM_LIMITS : (typeof window !== 'undefined' && window.PREMIUM_LIMITS ? window.PREMIUM_LIMITS : { aiReceiptsPremium: 100, aiReceiptsFree: 5 });
-    const max = isPro ? (limits.aiReceiptsPremium || 100) : (limits.aiReceiptsFree || 5);
-    const remaining = isPro ? Infinity : Math.max(0, max - used);
+    const ent = (typeof PremiumEntitlementService !== 'undefined') ? PremiumEntitlementService : (typeof window !== 'undefined' ? window.PremiumEntitlementService : null);
+    const limits = (typeof PREMIUM_LIMITS !== 'undefined') ? PREMIUM_LIMITS : (typeof window !== 'undefined' && window.PREMIUM_LIMITS ? window.PREMIUM_LIMITS : { aiReceiptsPremium: 20, aiReceiptsFree: 3 });
+    const max = (ent && typeof ent.getAiLimits === 'function')
+      ? ent.getAiLimits().receipts
+      : (isPro ? (limits.aiReceiptsPremium || 20) : (limits.aiReceiptsFree || 3));
+    // Every plan has a monthly allowance now; the server enforces it.
+    const remaining = Math.max(0, max - used);
     return { isPro, used, max, remaining, monthKey };
   }
 
@@ -424,9 +428,11 @@
             }
           } catch (_) { /* ignore parse errors */ }
           if (banner) banner.style.display = 'none';
-          showSyncToast(quotaMsg, 4000);
-          if (!isPremium() && typeof openPremiumModal === 'function') {
-            openPremiumModal('receipts');
+          if (typeof showLimitSheet === 'function') {
+            showLimitSheet('receipts');
+          } else {
+            showSyncToast(quotaMsg, 4000);
+            if (!isPremium() && typeof openPremiumModal === 'function') openPremiumModal('receipts');
           }
           throw new Error('AI_SCAN_QUOTA_REACHED');
         }

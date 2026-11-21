@@ -541,7 +541,7 @@
                 <span>Δοκιμαστική λειτουργία με προφορτωμένα δεδομένα.</span>
               </div>
               <div style="display:flex; align-items:center; gap:10px;">
-                <button type="button" onclick="if(typeof openPremiumModal==='function') openPremiumModal();" style="background:#10B981; color:#0f172a; border:none; padding:5px 12px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer;">⚡ Απόκτηση Lifetime PRO (9,99€)</button>
+                <button type="button" onclick="if(typeof openPremiumModal==='function') openPremiumModal();" style="background:#10B981; color:#0f172a; border:none; padding:5px 12px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer;">⚡ Απόκτηση PRO (14,99€)</button>
                 <button type="button" onclick="exitWebDemo()" style="background:rgba(255,255,255,0.1); color:#cbd5e1; border:1px solid rgba(255,255,255,0.2); padding:5px 10px; border-radius:8px; font-size:12px; cursor:pointer;">Έξοδος</button>
               </div>
             `;

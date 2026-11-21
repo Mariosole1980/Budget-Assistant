@@ -22,7 +22,7 @@ import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHousehol
 // Uses Stripe's REST API directly via fetch (no SDK dependency), consistent
 // with functions/api/purchase.js and functions/api/webhook.js.
 
-const PREMIUM_PRICE_EUR = 9.99;
+const PREMIUM_PRICE_EUR = 14.99;
 
 export async function onRequestOptions(context) {
     const { request } = context;

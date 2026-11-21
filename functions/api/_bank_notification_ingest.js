@@ -230,15 +230,19 @@ export async function ingestBankNotification(db, userId, notification) {
     if (!r.ok) r = await fetch(base + cols, { headers });
     return r.ok ? r.json().catch(() => []) : [];
   };
-  const [accounts, categories, profileRes] = await Promise.all([
-    fetchList('accounts', 'name,type,is_active', ',is_joint'),
-    fetchList('categories', 'name,type,hidden', ',split_default'),
-    fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=family_id&limit=1`, { headers })
-  ]);
+  // Automatic recording is part of PRO (own purchase or the household's).
+  const profileRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=family_id,premium_active&limit=1`, { headers });
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
+  const me = (Array.isArray(profiles) && profiles[0]) || {};
   // Family members record shared transactions by default (the app's default view
   // mode is 'family'), so an auto-recorded one is shared the same way.
-  const familyId = (Array.isArray(profiles) && profiles[0] && profiles[0].family_id) || null;
+  const familyId = me.family_id || null;
+  if (!(await isHouseholdPro(db, headers, me))) return { recorded: false, reason: 'NOT_PRO' };
+
+  const [accounts, categories] = await Promise.all([
+    fetchList('accounts', 'name,type,is_active', ',is_joint'),
+    fetchList('categories', 'name,type,hidden', ',split_default')
+  ]);
 
   const when = Number(n.when || n.postTime || n.timestamp);
   const date = DATE_RE.test(String(n.localDate || '')) ? n.localDate : athensDate(when);
@@ -287,6 +291,20 @@ export async function ingestBankNotification(db, userId, notification) {
       shared
     }
   };
+}
+
+/** PRO bought by this user or by anyone in their family (one licence per household). */
+export async function isHouseholdPro(db, headers, me) {
+  if (me && me.premium_active === true) return true;
+  if (!me || !me.family_id) return false;
+  try {
+    const res = await fetch(`${db.supabaseUrl}/rest/v1/profiles?family_id=eq.${encodeURIComponent(me.family_id)}&premium_active=eq.true&select=id&limit=1`, { headers });
+    if (!res.ok) return false;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length > 0;
+  } catch (_) {
+    return false;
+  }
 }
 
 /**

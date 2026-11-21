@@ -607,6 +607,7 @@
       <script src="js/voiceAssistantService.js"></script>
       <!-- Premium, Google Play & In-App Billing Subsystem (loaded before app.js) -->
       <script src="js/billingService.js"></script>
+      <script src="js/planUpgradeView.js"></script>
       <!-- Admin Dashboard & Platform Metrics Hub (loaded before app.js) -->
       <script src="js/adminDashboardService.js"></script>
       <!-- Selection Mode & Batch Actions Service (loaded before app.js) -->
@@ -3445,109 +3446,15 @@
     <div id="premium-modal" class="modal-overlay">
       <div class="modal-content" style="max-width: 420px; max-height: 90vh; overflow-y: auto;">
         <div class="modal-header">
-          <h3 class="modal-title" data-i18n="premium_modal_title">⭐ Premium Lifetime</h3>
+          <h3 class="modal-title" data-i18n="premium_modal_title">⭐ Budget Assistant PRO</h3>
           <span class="modal-close" onclick="closeModal('premium-modal')">&times;</span>
         </div>
         <div class="modal-body" style="padding: 18px;">
-          <!-- Premium status banner -->
-          <div id="premium-active-banner"
-            style="display:none; padding:12px 14px; border-radius:12px; background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.3); margin-bottom:14px;">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <i class="fa-solid fa-crown" style="color:#ffc107; font-size:18px;"></i>
-              <div>
-                <div style="font-weight:700; color:#ffc107; font-size:14px;" data-i18n="premium_active_title">Είσαι
-                  Premium!</div>
-                <div style="font-size:12px; color:var(--text-secondary);" data-i18n="premium_active_desc">Όλα τα
-                  features
-                  είναι ξεκλειδωμένα για πάντα.</div>
-              </div>
-            </div>
-          </div>
+          <!-- Plans, status and AI Plus: js/planUpgradeView.js -->
+          <div id="premium-plan-root"></div>
 
-          <!-- Early Bird Launch Offer Banner -->
-          <div style="padding: 10px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(245,158,11,0.15) 0%, rgba(239,68,68,0.12) 100%); border: 1px solid rgba(245,158,11,0.4); margin-bottom: 14px; display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 20px;">🔥</span>
-            <div style="font-size: 12px; line-height: 1.4; color: #fef08a;">
-              <strong style="color: #fbbf24;" data-i18n="premium_early_bird_badge">Προσφορά Πρώτων 100 Χρηστών:</strong>
-              <span data-i18n="premium_early_bird_text"> 9,99€ εφάπαξ Lifetime (κατόπιν 29,99€)!</span>
-            </div>
-          </div>
-
-          <!-- Plan card -->
-          <div
-            style="padding: 20px; border-radius: 18px; background: linear-gradient(145deg, rgba(245,158,11,0.08) 0%, rgba(22,28,42,0.95) 100%); border: 1px solid rgba(245,158,11,0.25); box-shadow: 0 10px 30px rgba(0,0,0,0.35); margin-bottom: 16px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #f59e0b, #d97706); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px;">
-                  <i class="fa-solid fa-crown"></i>
-                </div>
-                <span style="font-weight:800; font-size:16px; color:#fbbf24; font-family:'Outfit',sans-serif;"
-                  data-i18n="premium_plan_name">Premium Lifetime</span>
-              </div>
-              <div style="text-align: right;">
-                <div style="display: flex; align-items: baseline; gap: 6px; justify-content: flex-end;">
-                  <span style="font-size:13.5px; text-decoration:line-through; color:var(--text-tertiary, #94a3b8); font-weight:600;">29,99 €</span>
-                  <span style="font-size:23px; font-weight:900; color:#fbbf24; font-family:'Outfit',sans-serif;">9,99 €</span>
-                </div>
-                <div style="font-size:10px; color:#f59e0b; font-weight:700;" data-i18n="premium_for_first_100">(Μόνο για τους πρώτους 100)</div>
-              </div>
-            </div>
-            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;" data-i18n="premium_plan_desc">
-              Εφάπαξ πληρωμή 9,99€ για τους 100 πρώτους — μετά 29,99€ Lifetime.</div>
-
-            <!-- Features list -->
-            <div style="display:flex; flex-direction:column; gap:10px; padding: 12px 14px; background: rgba(0,0,0,0.25); border-radius: 14px; border: 1px solid var(--overlay-050);">
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_family">Απεριόριστα μέλη οικογένειας (3+)</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_cloud">Απεριόριστες cloud συναλλαγές</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_currency">Απεριόριστα νομίσματα</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_budgets">Απεριόριστοι προϋπολογισμοί</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_ai">AI Σύμβουλος με αυξημένο όριο (50/μήνα)</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);" data-i18n="premium_feat_receipt_scan">Αυτόματη Αναγνώριση & Σάρωση Αποδείξεων με AI (100/μήνα)</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);">Safe-to-Spend & Πρόβλεψη Ρευστότητας Μήνα</span>
-              </div>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(34,197,94,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <i class="fa-solid fa-check" style="color:#22c55e; font-size:11px;"></i>
-                </div>
-                <span style="font-size:13px; font-weight:600; color:var(--text-primary);">Αυτόματο Settle-Up ("Ποιος χρωστάει σε ποιον")</span>
-              </div>
-            </div>
-          </div>
-
+          <!-- Web checkout (on the phone the PRO card has its own Google Play button) -->
+          <div id="premium-pay-section">
           <!-- Payment Options Heading -->
           <div style="margin: 16px 0 12px 0; font-size: 13px; font-weight: 700; color: #fbbf24; display: flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-shield-halved" style="color: #fbbf24; font-size: 13px;"></i>
@@ -3571,7 +3478,7 @@
                   <div style="font-size: 11px; color: var(--text-secondary);">Visa, Mastercard, GPay, Apple Pay</div>
                 </div>
               </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">9,99 € ➔</span>
+              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
             </button>
 
             <!-- Option 2: PayPal -->
@@ -3589,7 +3496,7 @@
                   <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_paypal_desc">Ασφαλής πληρωμή μέσω PayPal</div>
                 </div>
               </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">9,99 € ➔</span>
+              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
             </button>
 
             <!-- Option 3: Google Play -->
@@ -3607,7 +3514,7 @@
                   <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_gplay_desc">Ασφαλής πληρωμή μέσω Google Play</div>
                 </div>
               </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">9,99 € ➔</span>
+              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
             </button>
 
             <!-- Option 4: Google Pay -->
@@ -3625,8 +3532,10 @@
                   <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_gpay_desc">Γρήγορη και ασφαλής πληρωμή</div>
                 </div>
               </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">9,99 € ➔</span>
+              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
             </button>
+          </div>
+
           </div>
 
           <!-- Restore purchases (Android) -->
@@ -3637,7 +3546,7 @@
           </button>
 
           <div style="margin-top:12px; font-size:11px; color:var(--text-muted); text-align:center;"
-            data-i18n="premium_footnote">Εφάπαξ πληρωμή. Χωρίς συνδρομή, χωρίς ανανέωση.</div>
+            data-i18n="premium_footnote">Ασφαλείς πληρωμές</div>
         </div>
       </div>
     </div>
@@ -3773,7 +3682,7 @@
           <!-- Bottom CTA for Premium (dynamically toggled if user already has PRO) -->
           <button id="sts-premium-cta-btn" type="button" onclick="closeModal('safe-to-spend-modal'); openPremiumModal('safetospend');" style="width: 100%; padding: 12px 10px; border-radius: 14px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none; font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3); box-sizing: border-box; text-align: center; line-height: 1.3;">
             <i class="fa-solid fa-crown" style="flex-shrink: 0;"></i>
-            <span style="white-space: normal;">Ξεκλείδωσε Πλήρη Πρόβλεψη &amp; Κοινό Ταμείο (€9,99)</span>
+            <span style="white-space: normal;">Ξεκλείδωσε την πλήρη πρόβλεψη με το PRO (€14,99)</span>
           </button>
         </div>
       </div>

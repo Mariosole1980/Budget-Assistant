@@ -2,7 +2,7 @@ import { validateRequest, corsHeadersFor, getSupabasePublicConfig } from './_sec
 
 // Premium Lifetime purchase endpoint (web / PWA).
 //
-// Creates a Stripe Checkout Session for the one-time €9.99 Premium Lifetime
+// Creates a Stripe Checkout Session for the one-time €14.99 Premium Lifetime
 // plan. The user must be authenticated (JWT). On success the client redirects
 // to the returned Stripe Checkout URL. The actual entitlement is granted by the
 // webhook (functions/api/webhook.js) once payment completes.
@@ -10,7 +10,7 @@ import { validateRequest, corsHeadersFor, getSupabasePublicConfig } from './_sec
 // Uses Stripe's REST API directly via fetch (no SDK dependency), which is the
 // recommended approach for Cloudflare Workers/Pages Functions.
 
-const PREMIUM_PRICE_EUR = 9.99;
+const PREMIUM_PRICE_EUR = 14.99;
 
 export async function onRequestOptions(context) {
     const { request } = context;
@@ -142,7 +142,7 @@ export async function onRequestPost(context) {
                                 description: 'Budget Assistant Lifetime PRO',
                                 amount: {
                                     currency_code: 'EUR',
-                                    value: '9.99'
+                                    value: PREMIUM_PRICE_EUR.toFixed(2)
                                 }
                             }
                         ],

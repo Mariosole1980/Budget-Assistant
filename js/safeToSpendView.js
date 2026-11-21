@@ -745,6 +745,8 @@ function renderStsSavingsRow(inputs) {
 }
 
 function openSafeToSpendModal() {
+  // The analysis (forecast, what-if) is part of PRO; the daily figure stays free.
+  if (typeof isPremium === 'function' && !isPremium() && typeof showLimitSheet === 'function') { showLimitSheet('safeToSpend'); return; }
   updateSafeToSpendUI();
   const sts = state._lastSafeToSpendResult || {
     safeDaily: 0,

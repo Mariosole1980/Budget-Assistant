@@ -30,20 +30,24 @@
   var PREMIUM_LIMITS = (typeof window !== 'undefined' && window.PremiumService)
     ? window.PremiumService.LIMITS
     : {
-        familyMembers: 2,        // Free: user + 1. Premium: unlimited (3+)
-        cloudTxPerMonth: 75,     // Free: 75 cloud-synced tx/month. Premium: unlimited
-        currencies: 1,           // Free: 1 currency. Premium: unlimited
-        budgets: 2,              // Free: 2 category budgets. Premium: unlimited
-        aiCoachFree: 10,         // Free: 10 online AI calls/month
-        aiCoachPremium: 50,      // Premium: 50 online AI calls/month (fair-use)
-        aiReceiptsFree: 5,       // Free: 5 AI receipt scans/month
-        aiReceiptsPremium: 100   // Premium: 100 AI receipt scans/month (fair-use)
+        familyMembers: 2,
+        cloudTxPerMonth: Infinity,
+        currencies: 1,
+        budgets: 2,
+        aiCoachFree: 5,
+        aiReceiptsFree: 3,
+        aiCoachPremium: 20,
+        aiReceiptsPremium: 20,
+        aiCoachLegacy: 50,
+        aiReceiptsLegacy: 100,
+        aiCoachPlus: 100,
+        aiReceiptsPlus: 100
       };
 
   // Premium price (one-time Lifetime). Sourced from PremiumService.
   var PREMIUM_PRICE_EUR = (typeof window !== 'undefined' && window.PremiumService)
     ? window.PremiumService.PRICE_EUR
-    : 9.99;
+    : 14.99;
 
   /**
    * Returns true if the current user has an active Premium entitlement.
@@ -145,10 +149,29 @@
   }
 
   /**
-   * Returns the online AI call limit for the current user (10 free / 50 premium).
+   * AI tier of the current user: 'free' | 'pro' | 'legacy' | 'plus'
+   * (see PremiumService.getAiTier). PRO from another family member counts.
    */
+  function getAiTier() {
+    var appState = _getState();
+    var householdPro = isPremium();
+    if (typeof window !== 'undefined' && window.PremiumService && typeof window.PremiumService.getAiTier === 'function') {
+      return window.PremiumService.getAiTier(appState.userProfile, householdPro);
+    }
+    return householdPro ? 'pro' : 'free';
+  }
+
+  function getAiLimits() {
+    if (typeof window !== 'undefined' && window.PremiumService && typeof window.PremiumService.aiLimitsForTier === 'function') {
+      return window.PremiumService.aiLimitsForTier(getAiTier());
+    }
+    var pro = isPremium();
+    return { coach: pro ? PREMIUM_LIMITS.aiCoachPremium : PREMIUM_LIMITS.aiCoachFree, receipts: pro ? PREMIUM_LIMITS.aiReceiptsPremium : PREMIUM_LIMITS.aiReceiptsFree };
+  }
+
+  /** Monthly online AI question limit for the current user. */
   function getAiUsageLimit() {
-    return isPremium() ? PREMIUM_LIMITS.aiCoachPremium : PREMIUM_LIMITS.aiCoachFree;
+    return getAiLimits().coach;
   }
 
   /**
@@ -161,20 +184,19 @@
     if (usage == null) return true;
     if (usage < limit) return true;
 
-    if (typeof openPremiumModal === 'function') {
-      openPremiumModal('ai');
-    } else if (typeof window !== 'undefined' && typeof window.openPremiumModal === 'function') {
-      window.openPremiumModal('ai');
-    }
-
-    var toastFn = typeof showSyncToast === 'function' ? showSyncToast : (typeof window !== 'undefined' ? window.showSyncToast : null);
-    if (toastFn) {
-      toastFn(
-        appState.lang === 'el'
-          ? 'Έχετε φτάσει το μηνιαίο όριο του Online AI Coach (' + limit + '). Αναβαθμίστε σε Premium για 50/μήνα.'
-          : 'You have reached your monthly Online AI Coach limit (' + limit + '). Upgrade to Premium for 50/month.',
-        5000
-      );
+    var sheet = (typeof showLimitSheet === 'function') ? showLimitSheet : (typeof window !== 'undefined' ? window.showLimitSheet : null);
+    if (sheet) {
+      sheet('ai', { limit: limit });
+    } else {
+      var toastFn = typeof showSyncToast === 'function' ? showSyncToast : (typeof window !== 'undefined' ? window.showSyncToast : null);
+      if (toastFn) {
+        toastFn(
+          appState.lang === 'el'
+            ? 'Έφτασες τις ' + limit + ' ερωτήσεις AI αυτού του μήνα.'
+            : 'You have used your ' + limit + ' AI questions this month.',
+          5000
+        );
+      }
     }
     return false;
   }
@@ -243,6 +265,8 @@
     getBackendApiUrl: getBackendApiUrl,
     getAiUsageCount: getAiUsageCount,
     getAiUsageLimit: getAiUsageLimit,
+    getAiLimits: getAiLimits,
+    getAiTier: getAiTier,
     canUseOnlineAI: canUseOnlineAI,
     mapTransactionToDb: mapTransactionToDb
   };

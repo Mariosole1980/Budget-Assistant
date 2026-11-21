@@ -207,6 +207,18 @@
       return;
     }
     var isEl = isGreekUi();
+    if (!isProUser()) {
+      // Turned on before it became a PRO feature: the server no longer records.
+      pill.className = 'bank-notif-pill is-warn';
+      pill.textContent = isEl ? '⭐ Χρειάζεται PRO' : '⭐ Needs PRO';
+      meta.textContent = isEl ? 'Η αυτόματη καταγραφή είναι μέρος του PRO.' : 'Automatic recording is part of PRO.';
+      btn.textContent = isEl ? 'Δες το PRO' : 'See PRO';
+      btn.onclick = function () { if (typeof openPremiumModal === 'function') openPremiumModal('autoRecord'); };
+      btn.hidden = false;
+      box.hidden = false;
+      return;
+    }
+    if (btn) btn.onclick = null;
     Promise.resolve(plugin.isNotificationAccessGranted()).then(function (res) {
       var granted = !!(res && res.granted);
       if (granted) {
@@ -749,7 +761,18 @@
   /**
    * Settings toggle handler with Android Notification Access permission check.
    */
+  function isProUser() {
+    return typeof isPremium !== 'function' || !!isPremium();
+  }
+
   function handleToggleBankNotifications(checked) {
+    // Automatic recording is part of PRO.
+    if (checked && !isProUser()) {
+      var toggle = typeof document !== 'undefined' ? document.querySelector('input[onchange^="toggleBankNotifications"]') : null;
+      if (toggle) toggle.checked = false;
+      if (typeof showLimitSheet === 'function') showLimitSheet('autoRecord');
+      return;
+    }
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('bank_notifications_reader_enabled', checked ? 'true' : 'false');
     }

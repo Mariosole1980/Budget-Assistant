@@ -478,6 +478,8 @@
   // ---------------- actions ----------------
 
   function open() {
+    // "Ποιος χρωστάει σε ποιον" is part of PRO.
+    if (typeof isPremium === 'function' && !isPremium() && typeof showLimitSheet === 'function') { showLimitSheet('settleUp'); return; }
     _draft = null;
     _view = isEnabled() ? 'main' : 'setup';
     render();
