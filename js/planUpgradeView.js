@@ -96,7 +96,7 @@
       ? '<button type="button" class="pm-btn pm-btn-gold" onclick="startPremiumPurchase(\'gplay\')">' + (el ? 'Αγορά PRO · ' : 'Get PRO · ') + euro(proPrice()) + '</button>'
       : '';
     return '<div class="pm-wrap">' +
-      '<div class="pm-hero"><h4>Budget Assistant PRO</h4><p>' + (el
+      '<div class="pm-hero"><h4>' + (el ? 'Δωρεάν ή PRO;' : 'Free or PRO?') + '</h4><p>' + (el
         ? 'Η δωρεάν έκδοση μένει δωρεάν, με απεριόριστες κινήσεις και συγχρονισμό. Το PRO ξεκλειδώνει τα έξυπνα εργαλεία.'
         : 'The free version stays free, with unlimited transactions and sync. PRO unlocks the smart tools.') + '</p></div>' +
       comparisonHtml() +
