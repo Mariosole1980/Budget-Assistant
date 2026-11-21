@@ -1,4 +1,5 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
+import { AI_PLUS_PRODUCT_ID, activateAiPlus, refreshAiPlus } from './_play_subscriptions.js';
 
 // Google Play Billing verification endpoint (native Android).
 //
@@ -261,7 +262,8 @@ export async function onRequestPost(context) {
 
     const purchaseToken = body && body.purchaseToken;
     const productId = body && body.productId;
-    if (!purchaseToken || !productId) {
+    const isRefresh = !!(body && body.action === 'refresh_ai_plus');
+    if (!isRefresh && (!purchaseToken || !productId)) {
         return new Response(JSON.stringify({ error: 'Missing purchaseToken or productId.' }), {
             status: 400,
             headers: corsHeaders
@@ -296,6 +298,24 @@ export async function onRequestPost(context) {
             status: 502,
             headers: corsHeaders
         });
+    }
+
+    // AI Plus (auto-renewing subscription): never grants PRO, only ai_plus_until.
+    if (isRefresh || productId === AI_PLUS_PRODUCT_ID) {
+        const db = { supabaseUrl, serviceRoleKey };
+        try {
+            const result = isRefresh
+                ? await refreshAiPlus({ db, accessToken, packageName, userId })
+                : await activateAiPlus({ db, accessToken, packageName, userId, purchaseToken });
+            const status = result.ok ? 200 : (result.status || 402);
+            return new Response(JSON.stringify(result), { status, headers: corsHeaders });
+        } catch (err) {
+            console.error('Play-billing: AI Plus error:', err.message);
+            return new Response(JSON.stringify({ ok: false, error: `Failed to verify subscription: ${err.message}` }), {
+                status: 502,
+                headers: corsHeaders
+            });
+        }
     }
 
     let purchase;

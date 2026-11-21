@@ -732,6 +732,8 @@ function initSupabaseAuth() {
           // Re-verify any locally-stored Play purchase that previously completed
           // but failed activation (best-effort, capped retries).
           try { await recoverPendingPlayPurchase(); } catch (e) { console.warn('Pending Play purchase recovery:', e); }
+          // AI Plus: pick up a renewal / cancellation, retry a paid-but-unactivated purchase.
+          if (typeof refreshAiPlusIfNeeded === 'function') refreshAiPlusIfNeeded().catch(() => {});
           applyWalletTheme();
           renderPartnerSection();
 
