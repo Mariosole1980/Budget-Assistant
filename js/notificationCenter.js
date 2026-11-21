@@ -655,19 +655,6 @@ async function initPushNotifications() {
   if (!PushNotifications) return;
 
   try {
-    let perm = await PushNotifications.checkPermissions();
-    if (perm && perm.receive !== 'granted') {
-      perm = await PushNotifications.requestPermissions();
-    }
-    if (perm && perm.receive === 'granted') {
-      try {
-        await PushNotifications.register();
-        console.log('[PushNotifications] Registered for push notifications');
-      } catch (regErr) {
-        console.warn('[PushNotifications] register warning:', regErr);
-      }
-    }
-
     // Listen for FCM Device Token registration
     if (typeof PushNotifications.addListener === 'function') {
       PushNotifications.addListener('registration', async (token) => {
@@ -690,8 +677,9 @@ async function initPushNotifications() {
         const body = notification.body || '';
         const data = notification.data || {};
 
-        if (data.type === 'partner_transaction' && typeof syncCloudTransactions === 'function') {
-          syncCloudTransactions(true);
+        if (data.type === 'partner_transaction') {
+          if (typeof catchUpTransactions === 'function') catchUpTransactions('push');
+          else if (typeof syncCloudTransactions === 'function') syncCloudTransactions(true);
         }
 
         if (typeof addInAppNotification === 'function') {
@@ -708,6 +696,20 @@ async function initPushNotifications() {
       });
     }
 
+    // Register only after the listeners exist: the token event can fire
+    // immediately and was lost when register() ran first.
+    let perm = await PushNotifications.checkPermissions();
+    if (perm && perm.receive !== 'granted') {
+      perm = await PushNotifications.requestPermissions();
+    }
+    if (perm && perm.receive === 'granted') {
+      try {
+        await PushNotifications.register();
+        console.log('[PushNotifications] Registered for push notifications');
+      } catch (regErr) {
+        console.warn('[PushNotifications] register warning:', regErr);
+      }
+    }
   } catch (err) {
     console.warn('PushNotifications initialization failed safely:', err);
   }
