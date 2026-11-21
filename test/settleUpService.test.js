@@ -113,3 +113,18 @@ test('three members get pairwise transfers', () => {
 test('minimalTransfers ignores sub-cent balances', () => {
   assert.deepEqual(minimalTransfers(members, { [A]: 0.004, [B]: -0.004 }), []);
 });
+
+test('only participants share; expenses of other members (children) are not counted', () => {
+  const r = computeSettleUp(base({
+    otherMemberIds: ['kid-1', A],
+    transactions: [
+      exp({ user_id: A, amount: 100, date: '2026-11-05' }),
+      exp({ user_id: 'kid-1', amount: 30, date: '2026-11-06' }),
+      exp({ user_id: 'kid-1', amount: 30, date: '2026-10-06' })
+    ]
+  }));
+  assert.equal(r.month.total, 100);
+  assert.equal(r.month.otherCount, 1);
+  assert.deepEqual(r.transfers, [{ from: B, to: A, amount: 50 }]);
+  assert.equal(r.members.length, 2);
+});

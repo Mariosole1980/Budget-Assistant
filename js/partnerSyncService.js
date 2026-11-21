@@ -41,7 +41,8 @@ function renderPartnerSection() {
     + '||' + (state.familyProfiles || []).map(p => `${p.id}_${p.display_name || ''}_${p.role || ''}`).join(',')
     + '||' + (state.familyGroup ? (state.familyGroup.name || '') + '_' + (state.familyGroup.invite_code || '') : 'nogrp')
     + '||' + (state.lang || 'el')
-    + '||tx:' + _txSig;
+    + '||tx:' + _txSig
+    + '||su:' + ((typeof SettleUpService !== 'undefined' && SettleUpService.stateKey) ? SettleUpService.stateKey() : '');
   if (container._lastRenderSignature === _partnerSig) return;
   container._lastRenderSignature = _partnerSig;
 
@@ -161,8 +162,32 @@ function renderPartnerSection() {
     let settleUpHtml = '';
     if (state.familyProfiles && state.familyProfiles.length >= 2 && typeof SettleUpService !== 'undefined') {
       try {
+        if (SettleUpService.ensureLoaded) SettleUpService.ensureLoaded();
         const summary = SettleUpService.getSummary();
-        if (summary) {
+        if (summary && !summary.enabled) {
+          const isEl = state.lang === 'el';
+          settleUpHtml = `
+            <div class="settle-up-card">
+              <div class="settle-up-header">
+                <div class="settle-up-title">
+                  <i class="fa-solid fa-scale-balanced" style="color: #818cf8; font-size: 15px;"></i>
+                  <span>${isEl ? 'Ποιος χρωστάει σε ποιον' : 'Who owes whom'}</span>
+                </div>
+                <span style="font-size: 11px; font-weight: 700; color: var(--text-secondary); background: var(--overlay-alpha); padding: 3px 8px; border-radius: 10px;">${isEl ? 'Ανενεργό' : 'Off'}</span>
+              </div>
+              <div class="settle-up-summary-box"><div class="settle-up-debt-text" style="font-size: 13px; line-height: 1.5;">
+                ${isEl ? 'Πληρώνετε τα κοινά έξοδα με χωριστά χρήματα; Η εφαρμογή μπορεί να υπολογίζει ποιος χρωστάει σε ποιον.' : 'Do you pay shared expenses from separate money? The app can work out who owes whom.'}
+                <br><span style="color: var(--text-secondary); font-size: 12px;">${isEl ? 'Για οικογένειες με κοινό ταμείο δεν χρειάζεται.' : 'Not needed if your family shares one pot.'}</span>
+              </div></div>
+              <div class="settle-up-actions">
+                <button type="button" onclick="openSettleUpModal()" class="settle-up-btn-primary">
+                  <i class="fa-solid fa-toggle-on"></i>
+                  <span>${isEl ? 'Ενεργοποίηση' : 'Turn on'}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (summary) {
           const isEl = state.lang === 'el';
           const r = summary.result;
           const fmt = (n) => '€ ' + Number(n).toFixed(2).replace('.', ',');
