@@ -308,6 +308,12 @@
       window.setupSupabaseRealtimeSubscription();
     }
 
+    // New transactions first (light request), so what a partner or auto-record
+    // added while the app was in the background shows without a manual refresh.
+    const catchUp = (typeof catchUpTransactions === 'function') ? catchUpTransactions
+      : (typeof window !== 'undefined' && typeof window.catchUpTransactions === 'function' ? window.catchUpTransactions : null);
+    if (catchUp) { try { catchUp('resume'); } catch (_) { } }
+
     handleAppForegroundSync();
   }
 
