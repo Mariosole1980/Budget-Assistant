@@ -1,4 +1,5 @@
-import { validateRequest, getSupabasePublicConfig } from './_security.js';
+import { validateRequest, getSupabasePublicConfig, getSupabaseServiceConfig } from './_security.js';
+import { resolveFamilyRecipient, sendFcm, clearToken } from './_push.js';
 
 export async function onRequestOptions(context) {
   const { request } = context;
@@ -83,69 +84,28 @@ export async function onRequestPost(context) {
       });
     }
 
-    // Lookup recipient's FCM token from Supabase profiles
-    const profileRes = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${recipient_user_id}&select=fcm_token`, {
-      method: 'GET',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`
-      }
-    });
-
-    if (!profileRes.ok) {
-      return new Response(JSON.stringify({ error: 'Could not fetch recipient profile' }), {
-        status: 500,
-        headers: corsHeaders
-      });
+    // Only family members can notify each other; the token is read with the
+    // service role (RLS hides other users' profiles from the sender's token).
+    const service = getSupabaseServiceConfig(env);
+    if (!service) {
+      return new Response(JSON.stringify({ success: false, message: 'Server configuration error' }), { status: 500, headers: corsHeaders });
+    }
+    const db = { supabaseUrl: service.supabaseUrl, serviceRoleKey: service.serviceRoleKey };
+    const target = await resolveFamilyRecipient(db, senderId, recipient_user_id);
+    if (!target.token) {
+      const status = target.reason === 'NOT_SAME_FAMILY' || target.reason === 'INVALID_RECIPIENT' ? 403 : 200;
+      return new Response(JSON.stringify({ success: false, message: target.reason }), { status, headers: corsHeaders });
     }
 
-    const profiles = await profileRes.json();
-    const fcmToken = profiles && profiles[0] ? profiles[0].fcm_token : null;
-
-    if (!fcmToken) {
-      return new Response(JSON.stringify({ success: false, message: 'Recipient has no registered FCM token' }), {
-        status: 200,
-        headers: corsHeaders
-      });
+    let serviceAccount = null;
+    try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || 'null'); } catch (_) { serviceAccount = null; }
+    if (!serviceAccount || !serviceAccount.client_email || !serviceAccount.private_key || !serviceAccount.project_id) {
+      return new Response(JSON.stringify({ success: false, message: 'FIREBASE_SERVICE_ACCOUNT_JSON not configured' }), { status: 200, headers: corsHeaders });
     }
 
-    // If FCM_SERVER_KEY is present in env, send via FCM Legacy or HTTP v1
-    const fcmServerKey = env.FCM_SERVER_KEY;
-    if (fcmServerKey) {
-      const fcmRes = await fetch('https://fcm.googleapis.com/fcm/send', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `key=${fcmServerKey}`
-        },
-        body: JSON.stringify({
-          to: fcmToken,
-          priority: 'high',
-          notification: {
-            title: title,
-            body: body,
-            sound: 'default',
-            icon: 'ic_stat_icon_config_sample'
-          },
-          data: {
-            ...data,
-            sender_id: senderId
-          }
-        })
-      });
-
-      const fcmResult = await fcmRes.json();
-      return new Response(JSON.stringify({ success: true, fcmResult }), {
-        status: 200,
-        headers: corsHeaders
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, message: 'Recipient token recorded, FCM key pending' }), {
-      status: 200,
-      headers: corsHeaders
-    });
-
+    const result = await sendFcm(serviceAccount, target.token, { title, body, data: { ...(data || {}), sender_id: senderId } });
+    if (!result.sent && result.staleToken) await clearToken(db, recipient_user_id);
+    return new Response(JSON.stringify({ success: result.sent, message: result.reason || 'sent' }), { status: 200, headers: corsHeaders });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,

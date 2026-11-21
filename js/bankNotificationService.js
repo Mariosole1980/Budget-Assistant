@@ -142,6 +142,8 @@
   function refreshTransactionsFromCloud() {
     var g = typeof window !== 'undefined' ? window : {};
     try {
+      // Just the new transaction (light, not blocked by the full sync).
+      if (typeof g.catchUpTransactions === 'function') return g.catchUpTransactions('auto-record');
       if (typeof g.syncCloudTransactions === 'function') return g.syncCloudTransactions(true);
       if (typeof g.forceSyncNow === 'function') return g.forceSyncNow(true);
     } catch (e) {

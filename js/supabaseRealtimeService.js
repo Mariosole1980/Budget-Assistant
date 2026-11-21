@@ -262,6 +262,8 @@ function setupSupabaseRealtimeSubscription() {
 
     if (status === 'SUBSCRIBED') {
       console.info('[Realtime] Subscribed to sync channel successfully');
+      // Changes made while the socket was down are not replayed by realtime.
+      setTimeout(() => { catchUpTransactions('subscribed'); }, 300);
       _reconnectAttempts = 0;
       _isSettingUp = false;
       if (_setupSafetyTimer) { clearTimeout(_setupSafetyTimer); _setupSafetyTimer = null; }
@@ -1276,6 +1278,79 @@ async function promptReauthForPendingSync(count) {
 if (typeof window !== 'undefined') window.promptReauthForPendingSync = promptReauthForPendingSync;
 let _forceSyncInFlight = null;
 
+/** "X added a transaction" for rows that were not in prevIdSet (skipped on a cold load). */
+function notifyNewPartnerTransactions(prevIdSet, rows) {
+  if (!prevIdSet || prevIdSet.size === 0 || !state.currentUser) return;
+  const recent = (rows || []).filter(t => {
+    if (!t || !t.id || prevIdSet.has(String(t.id))) return false;
+    if (!t.user_id || t.user_id === state.currentUser.id || t.status === 'deleted') return false;
+    const ts = t.created_at ? new Date(t.created_at).getTime() : (t.date ? new Date(t.date).getTime() : 0);
+    return ts > 0 && (Date.now() - ts) < 48 * 3600 * 1000;
+  });
+  if (recent.length > 0 && recent.length <= 3) {
+    recent.forEach(tx => {
+      if (typeof notifyPartnerTransaction === 'function') notifyPartnerTransaction(tx);
+      else if (typeof window !== 'undefined' && typeof window.notifyPartnerTransaction === 'function') window.notifyPartnerTransaction(tx);
+    });
+  } else if (recent.length > 3) {
+    if (typeof notifyPartnerTransactionsSummary === 'function') notifyPartnerTransactionsSummary(recent);
+    else if (typeof window !== 'undefined' && typeof window.notifyPartnerTransactionsSummary === 'function') window.notifyPartnerTransactionsSummary(recent);
+  }
+}
+
+let _catchUpInFlight = null;
+/**
+ * Light catch-up: only transactions changed since the incremental cursor (a
+ * few hundred bytes when nothing changed). Brings in what a partner added or
+ * what auto-record wrote while realtime was not connected (app in the
+ * background, socket reconnecting) and re-renders right away. The heavy
+ * forceSyncNow() still handles categories, accounts and templates.
+ * Returns true when something changed.
+ */
+async function catchUpTransactions(reason) {
+  if (!state.supabaseClient || !state.currentUser) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (_catchUpInFlight) return _catchUpInFlight;
+  _catchUpInFlight = (async () => {
+    try {
+      if (!(await ensureIncrementalSyncCapability()) || shouldFullSync()) return false;
+      const cursors = getSyncCursors();
+      const [txResult, tombResult] = await promiseTimeout(Promise.all([
+        fetchIncrementalTransactions(getTableCursor(cursors, 'transactions')),
+        fetchIncrementalTombstones(getTableCursor(cursors, 'transactions_tombstones'))
+      ]), 12000);
+      const rows = (txResult && txResult.rows) || [];
+      const tombs = (tombResult && tombResult.rows) || [];
+      const nextCursors = { ...getSyncCursors() };
+      if (txResult && txResult.nextCursor) nextCursors.transactions = txResult.nextCursor;
+      if (tombResult && tombResult.nextCursor) nextCursors.transactions_tombstones = tombResult.nextCursor;
+      if (rows.length === 0 && tombs.length === 0) {
+        saveSyncCursors(nextCursors);
+        return false;
+      }
+      const prevIdSet = new Set((state.transactions || []).map(t => String(t.id || '')));
+      const before = (state.transactions || []).map(t => (t.id || '') + ':' + (t.updated_at || '') + ':' + (t.status || '')).join(',');
+      applyIncrementalTransactions(rows, tombs);
+      saveSyncCursors(nextCursors);
+      notifyNewPartnerTransactions(prevIdSet, state.transactions);
+      const after = (state.transactions || []).map(t => (t.id || '') + ':' + (t.updated_at || '') + ':' + (t.status || '')).join(',');
+      if (before === after) return false;
+      if (typeof calculateInitialBalances === 'function') calculateInitialBalances();
+      if (typeof updateUI === 'function') updateUI();
+      else if (typeof window !== 'undefined' && typeof window.updateUI === 'function') window.updateUI();
+      state.lastSyncTime = Date.now();
+      return true;
+    } catch (err) {
+      console.warn('[CatchUp] failed (' + (reason || '') + '):', err && err.message ? err.message : err);
+      return false;
+    } finally {
+      _catchUpInFlight = null;
+    }
+  })();
+  return _catchUpInFlight;
+}
+if (typeof window !== 'undefined') window.catchUpTransactions = catchUpTransactions;
+
 /**
  * Cheap structural signature of the non-transaction UI state that the sync tail
  * re-renders (categories, accounts, recurring templates, budgets, notes). It lets
@@ -1669,27 +1744,7 @@ async function forceSyncNow(silent = false) {
       const txSetChanged = dataChanged || (state.transactions || []).length !== dedupedCombined.length;
 
       // Notify for newly synced partner/family transactions (if not initial cold load)
-      if (prevIdSet.size > 0 && state.currentUser) {
-        const newPartnerTxs = dedupedCombined.filter(t =>
-          t && t.id && !prevIdSet.has(String(t.id)) &&
-          t.user_id && t.user_id !== state.currentUser.id &&
-          t.status !== 'deleted'
-        );
-        const recentNewPartnerTxs = newPartnerTxs.filter(t => {
-          const ts = t.created_at ? new Date(t.created_at).getTime() : (t.date ? new Date(t.date).getTime() : 0);
-          return ts > 0 && (Date.now() - ts) < 48 * 3600 * 1000;
-        });
-
-        if (recentNewPartnerTxs.length > 0 && recentNewPartnerTxs.length <= 3) {
-          recentNewPartnerTxs.forEach(tx => {
-            if (typeof notifyPartnerTransaction === 'function') notifyPartnerTransaction(tx);
-            else if (typeof window !== 'undefined' && typeof window.notifyPartnerTransaction === 'function') window.notifyPartnerTransaction(tx);
-          });
-        } else if (recentNewPartnerTxs.length > 3) {
-          if (typeof notifyPartnerTransactionsSummary === 'function') notifyPartnerTransactionsSummary(recentNewPartnerTxs);
-          else if (typeof window !== 'undefined' && typeof window.notifyPartnerTransactionsSummary === 'function') window.notifyPartnerTransactionsSummary(recentNewPartnerTxs);
-        }
-      }
+      notifyNewPartnerTransactions(prevIdSet, dedupedCombined);
 
       // ANTI-FREEZE: rewriting the offline cache means serialising EVERY transaction
       // (a multi-MB string on long histories) synchronously on the main thread. Only
@@ -1814,20 +1869,27 @@ if (typeof window !== 'undefined') {
   window.applyCategoryTombstones = applyCategoryTombstones;
 }
 
+let _partnerSyncTicks = 0;
 function startPartnerSyncPolling() {
   if (_partnerSyncInterval) clearInterval(_partnerSyncInterval);
+  _partnerSyncTicks = 0;
   _partnerSyncInterval = setInterval(async () => {
     if (!state.supabaseClient || !state.currentUser || navigator.onLine === false) return;
     if (document.visibilityState === 'hidden') return;
     // Quiet partner sync: only runs if user is not currently interacting or submitting
     if (typeof _isSubmittingTransaction !== 'undefined' && _isSubmittingTransaction) return;
     if (typeof _isProcessingSyncQueue !== 'undefined' && _isProcessingSyncQueue) return;
+    _partnerSyncTicks++;
     try {
-      if (typeof forceSyncNow === 'function') {
+      // Every 60s only new/changed transactions (tiny request); the full sync
+      // (categories, accounts, templates…) every 10 minutes.
+      if (_partnerSyncTicks % 10 === 0 && typeof forceSyncNow === 'function') {
         await forceSyncNow(true);
+      } else {
+        await catchUpTransactions('poll');
       }
     } catch (_) {}
-  }, 90000); // every 90 seconds as gentle fallback
+  }, 60000);
 }
 
   return {
@@ -1859,6 +1921,7 @@ function startPartnerSyncPolling() {
     uploadPendingLocalCategories,
     writeSyncTombstones,
     ensureIncrementalSyncCapability,
+    catchUpTransactions,
     forceSyncNow,
     startPartnerSyncPolling,
     stopPartnerSyncPolling,

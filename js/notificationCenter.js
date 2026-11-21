@@ -752,7 +752,9 @@ async function sendPartnerPushNotification(transaction, partnerUserId) {
     const title = state.lang === 'el' ? `👥 Νέο ${typeLabel} από ${senderName}` : `👥 New ${typeLabel} from ${senderName}`;
     const body = `${category ? category + ' — ' : ''}${amountStr}${transaction.notes ? ' (' + transaction.notes + ')' : ''}`;
 
-    await fetch('/api/push-notify', {
+    const pushUrl = (typeof getBackendApiUrl === 'function') ? getBackendApiUrl('/api/push-notify')
+      : ((typeof window !== 'undefined' && typeof window.getBackendApiUrl === 'function') ? window.getBackendApiUrl('/api/push-notify') : '/api/push-notify');
+    await fetch(pushUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
