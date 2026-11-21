@@ -94,6 +94,9 @@
         <receiver
             android:name=".BankNotificationUndoReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".BankNotificationSplitReceiver"
+            android:exported="false" />
 
         <!-- Bank Push Notification Listener Service for Greek Banks & Revolut -->
         <service

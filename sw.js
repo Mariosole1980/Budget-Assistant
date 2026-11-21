@@ -44,6 +44,7 @@ const ASSETS = [
   'js/calcKeypad.js',
   'js/PremiumService.js',
   'js/SafeToSpendEngine.js',
+  'js/settleUpService.js',
   'js/SubscriptionEngine.js',
   'js/safeToSpendView.js',
   'js/userGuide.js',

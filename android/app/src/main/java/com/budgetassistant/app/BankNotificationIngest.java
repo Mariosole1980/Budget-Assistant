@@ -234,6 +234,34 @@ public final class BankNotificationIngest {
         }
     }
 
+    /** Mark an auto-recorded expense personal (false) or shared (true) for Settle-Up. Blocking. */
+    public static boolean setSplit(Context context, String transactionId, boolean split) {
+        SharedPreferences p = prefs(context);
+        String token = p.getString(KEY_TOKEN, "");
+        String baseUrl = p.getString(KEY_BASE_URL, "");
+        if (token.isEmpty() || baseUrl.isEmpty() || transactionId == null || transactionId.isEmpty()) return false;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "split");
+            body.put("transactionId", transactionId);
+            body.put("split", split);
+            HttpResult res = post(baseUrl + "/api/bank-notification", token, body);
+            JSONObject json = res.json();
+            boolean ok = res.status == 200 && json != null && json.optBoolean("updated", false);
+            if (ok) {
+                JSONObject payload = new JSONObject();
+                payload.put("id", transactionId);
+                payload.put("splitChanged", true);
+                payload.put("split", split);
+                broadcastRecorded(context, payload);
+            }
+            return ok;
+        } catch (Exception e) {
+            Log.w(TAG, "Split update failed: " + e.getMessage());
+            return false;
+        }
+    }
+
     /** Undo an auto-recorded transaction (moves it to the app's trash). Blocking. */
     public static boolean undo(Context context, String transactionId) {
         SharedPreferences p = prefs(context);
@@ -362,7 +390,7 @@ public final class BankNotificationIngest {
         }
     }
 
-    private static void showRecordedNotification(Context context, JSONObject tx) {
+    static void showRecordedNotification(Context context, JSONObject tx) {
         try {
             ensureRecordedChannel(context);
             String txId = tx.optString("id", "");
@@ -385,9 +413,13 @@ public final class BankNotificationIngest {
             String account = tx.optString("account_from", "");
             String category = tx.optString("category", "");
             String line = formatAmount(tx) + (note.isEmpty() ? "" : " · " + note);
+            // shared: true / false for family members (Settle-Up), absent otherwise.
+            boolean hasSplit = tx.has("shared") && !tx.isNull("shared");
+            boolean shared = tx.optBoolean("shared", true);
             String details = line
                 + (category.isEmpty() ? "" : "\nΚατηγορία: " + category)
-                + (account.isEmpty() ? "" : "\nΛογαριασμός: " + account);
+                + (account.isEmpty() ? "" : "\nΛογαριασμός: " + account)
+                + (hasSplit ? (shared ? "\nΚοινό έξοδο · μετράει στο «Ποιος χρωστάει»" : "\nΠροσωπικό · δεν μετράει στο «Ποιος χρωστάει»") : "");
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RECORDED_CHANNEL_ID)
                 .setSmallIcon(smallIcon(context))
@@ -400,6 +432,13 @@ public final class BankNotificationIngest {
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(openPi);
+            if (!txId.isEmpty() && hasSplit) {
+                Intent toggle = new Intent(context, BankNotificationSplitReceiver.class);
+                toggle.putExtra(BankNotificationSplitReceiver.EXTRA_TRANSACTION, tx.toString());
+                toggle.putExtra(BankNotificationSplitReceiver.EXTRA_SPLIT, !shared);
+                PendingIntent togglePi = PendingIntent.getBroadcast(context, notifId ^ 0x5a5a5a5a, toggle, flags);
+                builder.addAction(0, shared ? "Προσωπικό" : "Κοινό", togglePi);
+            }
             if (!txId.isEmpty()) {
                 builder.addAction(0, "Αναίρεση", undoPi);
             }
