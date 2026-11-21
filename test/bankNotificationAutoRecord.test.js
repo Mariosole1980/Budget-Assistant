@@ -407,3 +407,25 @@ test('auto-record is PRO: free users are not recorded, a PRO household member is
   const r2 = await ingestBankNotification(DB, USER, sampleNotification({ key: 'k2' }));
   assert.equal(r2.recorded, true);
 });
+
+test('ingest reads categories without the non-existent hidden column', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const world = {
+    accounts: [{ name: 'Eurobank Visa ****1234', type: 'card', is_active: true }],
+    categories: [{ name: '🛒 Σούπερ Μάρκετ', type: 'expense' }],
+    profiles: [{ family_id: null, premium_active: true }]
+  };
+  fakeSupabase(world);
+  const inner = global.fetch;
+  global.fetch = async (url, init) => {
+    const u = new URL(url);
+    // Like PostgREST: selecting a column that does not exist is a 400.
+    if (u.pathname === '/rest/v1/categories' && /\bhidden\b/.test(u.searchParams.get('select') || '')) {
+      return { ok: false, status: 400, json: async () => ({}), text: async () => 'column categories.hidden does not exist' };
+    }
+    return inner(url, init);
+  };
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ key: 'hidden-col' }));
+  assert.equal(r.recorded, true);
+  assert.equal(r.transaction.category, '🛒 Σούπερ Μάρκετ');
+});
