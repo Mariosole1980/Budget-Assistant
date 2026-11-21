@@ -271,13 +271,8 @@ function selectCurrencyOption(code) {
     const baseCurrency = localStorage.getItem('app_currency') || 'EUR';
     if (code !== baseCurrency && code !== 'EUR' && code !== 'USD' && !isPremium()) {
       closeModal('currency-picker-modal');
-      if (typeof openPremiumModal === 'function') openPremiumModal('currency');
-      showSyncToast(
-        state.lang === 'el'
-          ? 'Μόνο το Ευρώ (€) και το Δολάριο ($) είναι διαθέσιμα δωρεάν. Τα υπόλοιπα νομίσματα απαιτούν Premium.'
-          : 'Only Euro (€) and Dollar ($) are free. Other currencies require Premium.',
-        4000
-      );
+      if (typeof showLimitSheet === 'function') showLimitSheet('currency');
+      else if (typeof openPremiumModal === 'function') openPremiumModal('currency');
       return;
     }
     setTransactionCurrency(code);

@@ -115,45 +115,25 @@ function renderPartnerSection() {
           <div style="display: flex; align-items: center; gap: 8px;">
             <i class="fa-solid fa-crown" style="color: #fbbf24; font-size: 14px;"></i>
             <div>
-              <div style="font-size: 12.5px; font-weight: 700; color: #fbbf24;">${state.lang === 'el' ? 'Κοινό Ταμείο Ενεργό (Premium)' : 'Shared Budget Active (Premium)'}</div>
+              <div style="font-size: 12.5px; font-weight: 700; color: #fbbf24;">${state.lang === 'el' ? 'Κοινό Ταμείο Ενεργό (PRO)' : 'Shared Budget Active (PRO)'}</div>
               <div style="font-size: 10.5px; color: var(--text-secondary);">${state.lang === 'el' ? '1 άδεια καλύπτει όλο το σπίτι' : '1 license covers the entire household'}</div>
             </div>
           </div>
           <span style="font-size: 10px; font-weight: 800; background: rgba(245,158,11,0.2); color: #fbbf24; padding: 3px 8px; border-radius: 6px;">LIFETIME</span>
         </div>
       `;
-    } else if (trialStatus.inTrial) {
-      trialBannerHtml = `
-        <div style="padding: 12px 14px; background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(168,85,247,0.08)); border: 1px solid rgba(99,102,241,0.3); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="width: 30px; height: 30px; border-radius: 8px; background: rgba(99,102,241,0.2); color: #a5b4fc; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">
-              <i class="fa-solid fa-gift"></i>
-            </div>
-            <div>
-              <div style="font-size: 12.5px; font-weight: 800; color: #fff;">${state.lang === 'el' ? 'Δωρεάν Δοκιμή Κοινού Ταμείου' : 'Family Sync Free Trial'}</div>
-              <div style="font-size: 11px; color: #c7d2fe;">${state.lang === 'el' ? `Απομένουν <strong>${trialStatus.daysRemaining} ημέρες</strong> real-time συγχρονισμού` : `<strong>${trialStatus.daysRemaining} days</strong> remaining`}</div>
-            </div>
-          </div>
-          <button type="button" onclick="openPremiumModal('family')" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; border: none; padding: 6px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(245,158,11,0.3);">
-            ${state.lang === 'el' ? '€9,99 Για Πάντα' : '€9.99 Lifetime'}
-          </button>
-        </div>
-      `;
     } else {
+      // Free plan: shared family budget for up to 2 members (PRO: unlimited).
       trialBannerHtml = `
-        <div style="padding: 12px 14px; background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="width: 30px; height: 30px; border-radius: 8px; background: rgba(244,63,94,0.2); color: #f43f5e; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">
-              <i class="fa-solid fa-lock"></i>
-            </div>
-            <div>
-              <div style="font-size: 12.5px; font-weight: 800; color: #fff;">${state.lang === 'el' ? 'Η Δοκιμή Κοινού Ταμείου Έληξε' : 'Family Sync Trial Expired'}</div>
-              <div style="font-size: 11px; color: var(--text-secondary);">${state.lang === 'el' ? 'Κρατήστε το κοινό ταμείο ενεργό' : 'Keep your household synced'}</div>
+        <div style="padding: 10px 14px; background: var(--overlay-alpha); border: 1px solid var(--border); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+            <i class="fa-solid fa-users" style="color: var(--accent); font-size: 14px;"></i>
+            <div style="min-width: 0;">
+              <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main);">${state.lang === 'el' ? 'Κοινό ταμείο: δωρεάν έως 2 μέλη' : 'Shared budget: free for up to 2 members'}</div>
+              <div style="font-size: 10.5px; color: var(--text-secondary);">${state.lang === 'el' ? 'Με το PRO όσα μέλη θέλετε, για όλο το σπίτι' : 'PRO: as many members as you like, for the whole home'}</div>
             </div>
           </div>
-          <button type="button" onclick="openPremiumModal('family')" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; border: none; padding: 6px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(245,158,11,0.3);">
-            ${state.lang === 'el' ? 'Ξεκλείδωμα (€9,99)' : 'Unlock (€9.99)'}
-          </button>
+          <button type="button" onclick="openPremiumModal('family')" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; border: none; padding: 6px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;">PRO</button>
         </div>
       `;
     }
@@ -1097,15 +1077,8 @@ async function inviteMemberByEmail() {
     // server-side in join_family_group / the RPC.
     const currentMemberCount = (state.familyProfiles || []).length;
     if (currentMemberCount >= PREMIUM_LIMITS.familyMembers && !isPremium()) {
-      if (typeof openPremiumModal === 'function') {
-        openPremiumModal('family');
-      }
-      showSyncToast(
-        state.lang === 'el'
-          ? '⭐ Το δωρεάν πλάνο επιτρέπει έως 2 μέλη. Αναβάθμισε σε Premium για περισσότερα.'
-          : '⭐ The free plan allows up to 2 members. Upgrade to Premium for more.',
-        4000
-      );
+      if (typeof showLimitSheet === 'function') showLimitSheet('members');
+      else if (typeof openPremiumModal === 'function') openPremiumModal('family');
       return;
     }
 

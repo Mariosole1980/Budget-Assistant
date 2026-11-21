@@ -66,6 +66,7 @@ let selectedExportPeriod = 'current-month';
 let selectedExportFormat = 'xlsx';
 
 function openExportPeriodSheet() {
+  if (typeof isPremium === 'function' && !isPremium() && typeof showLimitSheet === 'function') { showLimitSheet('export'); return; }
   if (typeof closeSearchBottomSheet === 'function') {
     closeSearchBottomSheet(true);
   }

@@ -428,9 +428,11 @@
             }
           } catch (_) { /* ignore parse errors */ }
           if (banner) banner.style.display = 'none';
-          showSyncToast(quotaMsg, 4000);
-          if (!isPremium() && typeof openPremiumModal === 'function') {
-            openPremiumModal('receipts');
+          if (typeof showLimitSheet === 'function') {
+            showLimitSheet('receipts');
+          } else {
+            showSyncToast(quotaMsg, 4000);
+            if (!isPremium() && typeof openPremiumModal === 'function') openPremiumModal('receipts');
           }
           throw new Error('AI_SCAN_QUOTA_REACHED');
         }

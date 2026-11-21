@@ -53,13 +53,16 @@ function updatePremiumUI() {
     window.Capacitor.isNativePlatform();
 
   if (banner) banner.style.display = active ? 'block' : 'none';
+  if (typeof window.renderPlanUpgrade === 'function') {
+    try { window.renderPlanUpgrade(); } catch (e) { console.warn('[Billing] plan render failed:', e); }
+  }
   if (buyBtn) buyBtn.style.display = active ? 'none' : 'block';
 
   if (isNative) {
     if (cardBtn) cardBtn.style.display = 'none';
     if (paypalBtn) paypalBtn.style.display = 'none';
     if (gpayBtn) gpayBtn.style.display = 'none';
-    if (gplayBtn) gplayBtn.style.display = active ? 'none' : 'flex';
+    if (gplayBtn) gplayBtn.style.display = 'none';
     if (chooseHeading && chooseHeading.parentElement) {
       chooseHeading.parentElement.style.display = 'none';
     }
@@ -82,7 +85,7 @@ function updatePremiumUI() {
   if (subtitle) {
     subtitle.textContent = active
       ? (state.lang === 'el' ? 'Όλα τα features ξεκλειδωμένα' : 'All features unlocked')
-      : (state.lang === 'el' ? 'Ξεκλείδωσε όλα τα features — εφάπαξ' : 'Unlock all features — one-time');
+      : (state.lang === 'el' ? 'Αυτόματη καταγραφή, ανάλυση, AI — εφάπαξ' : 'Auto-record, analysis, AI — one-time');
   }
 
   const footnoteEl = document.querySelector('#premium-modal [data-i18n="premium_footnote"]');
@@ -366,7 +369,7 @@ async function startGooglePayPurchase() {
       merchantInfo: { merchantName: 'MKlogic' },
       transactionInfo: {
         totalPriceStatus: 'FINAL',
-        totalPrice: '9.99',
+        totalPrice: (window.PremiumService ? window.PremiumService.PRICE_EUR : 14.99).toFixed(2),
         currencyCode: 'EUR',
         countryCode: 'GR'
       }

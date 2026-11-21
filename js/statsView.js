@@ -1076,13 +1076,8 @@ function saveCategoryBudgetFromModal() {
     const activeBudgetCount = (state.budgets || []).filter(b => !b.is_deleted).length;
     if (activeBudgetCount >= PREMIUM_LIMITS.budgets && !isPremium()) {
       closeModal('category-budget-modal');
-      if (typeof openPremiumModal === 'function') openPremiumModal('budgets');
-      showToast(
-        lang === 'el'
-          ? 'Μπορείτε να δημιουργήσετε έως 2 προϋπολογισμούς με το δωρεάν πλάνο. Αναβαθμίστε σε Premium για απεριόριστους.'
-          : 'You can create up to 2 budgets on the free plan. Upgrade to Premium for unlimited budgets.',
-        'warning'
-      );
+      if (typeof showLimitSheet === 'function') showLimitSheet('budgets');
+      else if (typeof openPremiumModal === 'function') openPremiumModal('budgets');
       return;
     }
     state.budgets.push(budgetRecord);
