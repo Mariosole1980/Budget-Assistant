@@ -347,24 +347,9 @@ async function renameSubcategoryGlobally(categoryName, oldSub, newSub) {
       : null);
   if (remDelFn) remDelFn(categoryName, newSub);
 
-  if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
-    try {
-      await state.supabaseClient.from('categories').upsert({
-        id: cat.id || (typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID()),
-        user_id: state.currentUser.id,
-        family_id: state.userProfile ? state.userProfile.family_id : null,
-        name: cat.name,
-        type: cat.type || 'expense',
-        icon: cat.icon || '',
-        color: cat.color || '',
-        hidden: !!cat.hidden,
-        subcategories: cat.subcategories,
-        updated_at: now
-      });
-    } catch (err) {
-      console.warn('Supabase categories update error:', err);
-    }
-  }
+  // No categories upsert: the table has no subcategories column (it always
+  // failed with 400). Subcategories sync through transactions and tombstones.
+  void now;
 
   // 2. Update transactions
   let updatedCount = 0;
@@ -470,24 +455,9 @@ async function deleteSubcategoryGlobally(categoryName, subToDelete) {
       : null);
   if (recDelFn) recDelFn(categoryName, subToDelete);
 
-  if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
-    try {
-      await state.supabaseClient.from('categories').upsert({
-        id: cat.id || (typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID()),
-        user_id: state.currentUser.id,
-        family_id: state.userProfile ? state.userProfile.family_id : null,
-        name: cat.name,
-        type: cat.type || 'expense',
-        icon: cat.icon || '',
-        color: cat.color || '',
-        hidden: !!cat.hidden,
-        subcategories: cat.subcategories,
-        updated_at: now
-      });
-    } catch (err) {
-      console.warn('Supabase categories update error:', err);
-    }
-  }
+  // No categories upsert: the table has no subcategories column (it always
+  // failed with 400). Subcategories sync through transactions and tombstones.
+  void now;
 
   // NOTE: Existing transactions are preserved untouched (their category & subcategory remain intact)
   _lastSubcatDeleteBackup = {
@@ -553,20 +523,8 @@ async function undoLastSubcategoryDelete() {
         : null);
     if (remDelFn) remDelFn(categoryName, subcategoryName);
 
-    if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
-      state.supabaseClient.from('categories').upsert({
-        id: cat.id || (typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID()),
-        user_id: state.currentUser.id,
-        family_id: state.userProfile ? state.userProfile.family_id : null,
-        name: cat.name,
-        type: cat.type || 'expense',
-        icon: cat.icon || '',
-        color: cat.color || '',
-        hidden: !!cat.hidden,
-        subcategories: cat.subcategories,
-        updated_at: now
-      }).then(() => { }, err => console.warn('Supabase categories undo update error:', err));
-    }
+    // No categories upsert (no subcategories column in the cloud table).
+    void now;
   }
 
   _lastSubcatDeleteBackup = null;

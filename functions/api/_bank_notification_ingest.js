@@ -241,7 +241,7 @@ export async function ingestBankNotification(db, userId, notification) {
 
   const [accounts, categories] = await Promise.all([
     fetchList('accounts', 'name,type,is_active', ',is_joint'),
-    fetchList('categories', 'name,type,hidden', ',split_default')
+    fetchList('categories', 'name,type', ',split_default')
   ]);
 
   const when = Number(n.when || n.postTime || n.timestamp);

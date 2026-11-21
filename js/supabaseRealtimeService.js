@@ -1145,10 +1145,10 @@ function applyCategoryTombstones(tombstoneRows, cloudCategories) {
   });
 
   if (staleCloudRowIds.length > 0 && state.supabaseClient && state.currentUser) {
-    // UUID and legacy text keys go in separate requests: one non-UUID value
-    // would make a uuid column reject the whole filter.
+    // sync_tombstones.row_id is a uuid column: a text key can never match and
+    // the request fails with 400 on every sync, so only UUIDs are sent.
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    [staleCloudRowIds.filter(r => uuidRe.test(r)), staleCloudRowIds.filter(r => !uuidRe.test(r))].forEach(batch => {
+    [staleCloudRowIds.filter(r => uuidRe.test(r))].forEach(batch => {
       if (batch.length === 0) return;
       try {
         state.supabaseClient
@@ -1189,8 +1189,6 @@ function uploadPendingLocalCategories(candidates) {
           type: cat.type || 'expense',
           icon: cat.icon || '',
           color: cat.color || '',
-          hidden: !!cat.hidden,
-          subcategories: Array.isArray(cat.subcategories) ? cat.subcategories : [],
           created_at: cat.created_at || new Date().toISOString(),
           updated_at: new Date().toISOString()
         }, { onConflict: 'id' })

@@ -499,20 +499,10 @@ function addSubcategoryToCategory(categoryName, subcatName) {
       : null);
   if (remDelFn) remDelFn(categoryName, cleanSub);
 
-  if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
-    state.supabaseClient.from('categories').upsert({
-      id: cat.id || (typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID()),
-      user_id: state.currentUser.id,
-      family_id: state.userProfile ? state.userProfile.family_id : null,
-      name: cat.name,
-      type: cat.type || 'expense',
-      icon: cat.icon || '',
-      color: cat.color || '',
-      hidden: !!cat.hidden,
-      subcategories: cat.subcategories,
-      updated_at: now
-    }).then(() => { }, err => console.warn('Sync categories subcategories warning:', err));
-  }
+  // No cloud write here: public.categories has no subcategories column (the
+  // upsert used to fail with 400 on every call). Subcategories sync through
+  // the transactions and the subcategory tombstones.
+  void now;
 }
 
 function openCategoryManagerAddDialog() {

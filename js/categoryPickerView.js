@@ -1333,8 +1333,7 @@ async function _saveNewCategoryFromPickerImpl() {
       }
       const ok = await _renameCategoryInCloud(cat, oldName, name, catType, typeStrict, {
         icon: newCategorySelectedIcon,
-        color: newCategorySelectedColor,
-        hidden: !!cat.hidden
+        color: newCategorySelectedColor
       });
       if (!ok) return;
     }
@@ -1374,7 +1373,6 @@ async function _saveNewCategoryFromPickerImpl() {
         state.supabaseClient.from('categories').update({
           icon: cat.icon,
           color: cat.color,
-          hidden: !!cat.hidden,
           updated_at: now
         }).eq('id', cat.id)
           .then(({ error }) => { if (error) console.warn('Cloud category update warning:', error); });
@@ -1444,13 +1442,13 @@ async function _saveNewCategoryFromPickerImpl() {
       const uuidFn = (typeof getCategoryTombstoneUuid === 'function')
         ? getCategoryTombstoneUuid
         : ((typeof window !== 'undefined' && typeof window.getCategoryTombstoneUuid === 'function') ? window.getCategoryTombstoneUuid : null);
-      // UUID ids and legacy text keys in separate requests: one non-UUID value
-      // makes a uuid column reject the whole filter.
+      // sync_tombstones.row_id is a uuid column, so only UUID ids are sent
+      // (text keys always failed with 400).
+      void keyFn;
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const uuidIds = [newCategory.id];
       if (uuidFn) uuidIds.push(uuidFn(name, catTypeForKey));
-      const legacyKeys = [`${catTypeForKey}:::${String(name).toLowerCase()}`];
-      if (keyFn) legacyKeys.push(keyFn(name, catTypeForKey));
-      [uuidIds, Array.from(new Set(legacyKeys))].forEach(batch => {
+      [uuidIds.filter(id => uuidRe.test(String(id || '')))].filter(b => b.length).forEach(batch => {
         state.supabaseClient
           .from('sync_tombstones')
           .delete()

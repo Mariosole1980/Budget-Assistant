@@ -92,12 +92,18 @@
       }
       if (s.isSupabaseEnabled && s.supabaseClient && userId) {
         try {
-          s.supabaseClient
-            .from('sync_tombstones')
-            .delete()
-            .eq('table_name', 'categories')
-            .in('row_id', [canonical.name, `${canonical.type || 'expense'}:::${canonical.name.toLowerCase()}`])
-            .then(() => {}).catch(() => {});
+          // row_id is a uuid column: use the name-derived tombstone UUID (text
+          // keys always failed with 400).
+          const uuidFn = (typeof getCategoryTombstoneUuid === 'function') ? getCategoryTombstoneUuid
+            : ((typeof window !== 'undefined' && typeof window.getCategoryTombstoneUuid === 'function') ? window.getCategoryTombstoneUuid : null);
+          if (uuidFn) {
+            s.supabaseClient
+              .from('sync_tombstones')
+              .delete()
+              .eq('table_name', 'categories')
+              .in('row_id', [uuidFn(canonical.name, canonical.type || 'expense')])
+              .then(() => {}).catch(() => {});
+          }
         } catch (_) {}
       }
 
@@ -517,7 +523,6 @@ async function loadData() {
             type: localCat.type || 'expense',
             icon: localCat.icon || '💸',
             color: localCat.color || '#78909c',
-            hidden: !!localCat.hidden,
             created_at: localCat.created_at || now,
             updated_at: localCat.updated_at || now
           }).then(({ error }) => { if (error) console.warn('Background sync category warning:', error); });
