@@ -14,9 +14,9 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // The AI Plus subscription is bought through Google Play; until its product
-  // exists and the purchase flow ships, the card says "coming soon".
-  var AI_PLUS_AVAILABLE = false;
+  // The AI Plus subscription is bought through Google Play, so the button works
+  // in the Android app; on the web the card points there.
+  function aiPlusAvailable() { return isNative(); }
 
   function S() { return (typeof state !== 'undefined' ? state : (typeof window !== 'undefined' ? window.state : null)) || {}; }
   function isEl() { return (S().lang || 'el') === 'el'; }
@@ -76,11 +76,12 @@
     var btn;
     if (active) {
       var until = new Date(S().userProfile.ai_plus_until);
-      btn = '<button type="button" class="pm-btn pm-btn-ghost" disabled>' + (el ? 'Ενεργό έως ' : 'Active until ') + until.toLocaleDateString(el ? 'el-GR' : 'en-GB') + '</button>';
-    } else if (AI_PLUS_AVAILABLE) {
+      btn = '<div class="pm-usage-r" style="margin:0 0 8px"><span>' + (el ? '✓ Ενεργό έως ' : '✓ Active until ') + until.toLocaleDateString(el ? 'el-GR' : 'en-GB') + '</span><span></span></div>' +
+        '<button type="button" class="pm-btn pm-btn-ghost" onclick="manageAiPlusSubscription()">' + (el ? 'Διαχείριση συνδρομής' : 'Manage subscription') + '</button>';
+    } else if (aiPlusAvailable()) {
       btn = '<button type="button" class="pm-btn ' + (primary ? 'pm-btn-indigo' : 'pm-btn-ghost') + '" onclick="startAiPlusPurchase()">' + (el ? 'Συνδρομή AI Plus' : 'Subscribe to AI Plus') + '</button>';
     } else {
-      btn = '<button type="button" class="pm-btn pm-btn-ghost" disabled>' + (el ? 'Σύντομα διαθέσιμο' : 'Coming soon') + '</button>';
+      btn = '<button type="button" class="pm-btn pm-btn-ghost" disabled>' + (el ? 'Διαθέσιμο στην εφαρμογή Android' : 'Available in the Android app') + '</button>';
     }
     return '<div class="pm-ai"><div class="pm-ai-top"><div class="pm-ai-name"><span class="pm-ai-ic"><i class="fa-solid fa-wand-magic-sparkles"></i></span>AI Plus</div>' +
       '<div class="pm-ai-price">' + euro(aiPlusPrice()) + ' <small>/ ' + (el ? 'μήνα' : 'month') + '</small></div></div>' +
@@ -232,9 +233,9 @@
     }
     if (def.ai && t !== 'plus') {
       var plus = limitsFor('plus')[def.ai];
-      buttons += AI_PLUS_AVAILABLE
+      buttons += aiPlusAvailable()
         ? '<button type="button" class="pm-btn ' + (showPro ? 'pm-btn-ghost' : 'pm-btn-indigo') + '" onclick="closeModal(\'limit-sheet-modal\'); startAiPlusPurchase()">AI Plus: ' + plus + (el ? ' τον μήνα · ' : ' a month · ') + euro(aiPlusPrice()) + (el ? '/μήνα' : '/month') + '</button><div style="height:8px"></div>'
-        : '<button type="button" class="pm-btn pm-btn-ghost" disabled>AI Plus (' + plus + (el ? ' τον μήνα) · σύντομα' : ' a month) · coming soon') + '</button><div style="height:8px"></div>';
+        : '<button type="button" class="pm-btn pm-btn-ghost" disabled>AI Plus (' + plus + (el ? ' τον μήνα) · στην εφαρμογή Android' : ' a month) · in the Android app') + '</button><div style="height:8px"></div>';
     }
     buttons += '<button type="button" class="pm-btn pm-btn-ghost" onclick="closeModal(\'limit-sheet-modal\')">' + (el ? 'Όχι τώρα' : 'Not now') + '</button>';
     ensureSheet();
@@ -247,10 +248,11 @@
   }
 
   function startAiPlusPurchase() {
-    if (typeof showSyncToast === 'function') showSyncToast(isEl() ? 'Το AI Plus έρχεται σύντομα.' : 'AI Plus is coming soon.', 2500);
+    if (typeof closeModal === 'function') { try { closeModal('limit-sheet-modal'); } catch (e) { } }
+    if (typeof window !== 'undefined' && typeof window.purchaseAiPlus === 'function') return window.purchaseAiPlus();
   }
 
-  var api = { render: render, showLimitSheet: showLimitSheet, SHEETS: SHEETS, AI_PLUS_AVAILABLE: AI_PLUS_AVAILABLE };
+  var api = { render: render, showLimitSheet: showLimitSheet, SHEETS: SHEETS };
   if (typeof window !== 'undefined') {
     window.showLimitSheet = showLimitSheet;
     window.startAiPlusPurchase = startAiPlusPurchase;

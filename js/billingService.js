@@ -748,8 +748,130 @@ async function reconcilePremiumPurchase() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// AI Plus — monthly Google Play subscription (product ai_plus_monthly).
+// The server (functions/api/_play_subscriptions.js) verifies the token, links
+// it to this account and sets profiles.ai_plus_until to the paid period's end.
+// ---------------------------------------------------------------------------
+const AI_PLUS_PRODUCT_ID = 'ai_plus_monthly';
+const AI_PLUS_REFRESH_KEY = 'ai_plus_refreshed_at';
+
+function isNativeApp() {
+  return typeof window.Capacitor !== 'undefined' && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+}
+
+async function postPlayBilling(body) {
+  const { data: sessionData } = await state.supabaseClient.auth.getSession();
+  const token = sessionData && sessionData.session ? sessionData.session.access_token : null;
+  if (!token) return { ok: false, error: 'no_session' };
+  const res = await fetch(getBackendApiUrl('/api/play-billing'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify(body)
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { }
+  return Object.assign({ httpStatus: res.status }, data);
+}
+
+async function purchaseAiPlus() {
+  const isEl = state.lang === 'el';
+  if (!state.currentUser || !state.supabaseClient) {
+    showSyncToast(isEl ? '⚠️ Συνδέσου πρώτα.' : '⚠️ Please sign in first.', 3000);
+    return;
+  }
+  const Billing = isNativeApp() ? getBillingPlugin() : null;
+  if (!Billing) {
+    showSyncToast(isEl ? 'Το AI Plus αγοράζεται από την εφαρμογή Android.' : 'AI Plus is bought in the Android app.', 3500);
+    return;
+  }
+  let purchaseToken = null;
+  try {
+    const result = await Billing.launchBillingFlow({ product: AI_PLUS_PRODUCT_ID, type: 'SUBS' });
+    purchaseToken = result && result.purchaseToken;
+  } catch (err) {
+    const msg = ((err && (err.message || err.errorMessage)) || String(err)).toLowerCase();
+    if (msg.includes('cancel')) {
+      showSyncToast(isEl ? 'Η αγορά ακυρώθηκε.' : 'Purchase cancelled.', 2500);
+    } else {
+      console.warn('AI Plus purchase error:', err);
+      showSyncToast('⚠️ Google Play: ' + ((err && err.message) || err), 5000);
+    }
+    return;
+  }
+  if (!purchaseToken) return;
+  try { await Billing.sendAck({ purchaseToken }); } catch (e) { /* the server acknowledges too */ }
+
+  let ver = null;
+  try { ver = await postPlayBilling({ purchaseToken, productId: AI_PLUS_PRODUCT_ID }); } catch (e) { ver = { ok: false, error: e.message }; }
+  if (ver && ver.ok) {
+    try { localStorage.setItem(AI_PLUS_REFRESH_KEY, String(Date.now())); } catch (e) { }
+    await loadUserProfiles(state.currentUser);
+    updatePremiumUI();
+    showSyncToast(isEl ? '✓ Το AI Plus ενεργοποιήθηκε!' : '✓ AI Plus activated!', 3000);
+  } else {
+    // Charged but not activated yet: keep the token to retry on next start.
+    try {
+      localStorage.setItem('pending_ai_plus_' + state.currentUser.id, JSON.stringify({ purchaseToken, at: new Date().toISOString() }));
+    } catch (e) { }
+    const reason = (ver && ver.error) || (isEl ? 'άγνωστο σφάλμα' : 'unknown error');
+    showSyncToast(isEl ? `⚠️ Η συνδρομή ολοκληρώθηκε, αλλά η ενεργοποίηση απέτυχε: ${reason}` : `⚠️ Subscribed, but activation failed: ${reason}`, 7000);
+  }
+}
+
+/**
+ * On app start: re-check AI Plus with Google when it renews soon or has just
+ * ended (renewal, cancellation or refund), and retry a purchase that was paid
+ * but not activated. At most every 6 hours.
+ */
+async function refreshAiPlusIfNeeded() {
+  if (!state.currentUser || !state.supabaseClient) return false;
+  const pendingKey = 'pending_ai_plus_' + state.currentUser.id;
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem(pendingKey) || 'null'); } catch (e) { }
+  const profile = state.userProfile || {};
+  const until = profile.ai_plus_until ? Date.parse(profile.ai_plus_until) : NaN;
+  const now = Date.now();
+  const nearEnd = !isNaN(until) && until - now < 2 * 86400000 && now - until < 60 * 86400000;
+  if (!pending && !nearEnd) return false;
+  let last = 0;
+  try { last = Number(localStorage.getItem(AI_PLUS_REFRESH_KEY) || 0); } catch (e) { }
+  if (!pending && now - last < 6 * 3600000) return false;
+  try { localStorage.setItem(AI_PLUS_REFRESH_KEY, String(now)); } catch (e) { }
+
+  try {
+    const res = pending
+      ? await postPlayBilling({ purchaseToken: pending.purchaseToken, productId: AI_PLUS_PRODUCT_ID })
+      : await postPlayBilling({ action: 'refresh_ai_plus' });
+    if (pending && res && res.ok) { try { localStorage.removeItem(pendingKey); } catch (e) { } }
+    const newUntil = res && Object.prototype.hasOwnProperty.call(res, 'ai_plus_until') ? res.ai_plus_until : undefined;
+    if (newUntil !== undefined && newUntil !== profile.ai_plus_until) {
+      await loadUserProfiles(state.currentUser);
+      updatePremiumUI();
+    }
+    return !!(res && res.ok);
+  } catch (e) {
+    console.warn('AI Plus refresh failed:', e);
+    return false;
+  }
+}
+
+function manageAiPlusSubscription() {
+  const url = 'https://play.google.com/store/account/subscriptions?sku=' + AI_PLUS_PRODUCT_ID + '&package=com.budgetassistant.app';
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser) {
+      window.Capacitor.Plugins.Browser.open({ url });
+      return;
+    }
+  } catch (e) { }
+  window.open(url, '_blank');
+}
+
   // UMD Exports & Window Bindings
   if (typeof window !== 'undefined') {
+    window.purchaseAiPlus = purchaseAiPlus;
+    window.refreshAiPlusIfNeeded = refreshAiPlusIfNeeded;
+    window.manageAiPlusSubscription = manageAiPlusSubscription;
     window.openPremiumModal = openPremiumModal;
     window.updatePremiumUI = updatePremiumUI;
     window.startPremiumPurchase = startPremiumPurchase;
