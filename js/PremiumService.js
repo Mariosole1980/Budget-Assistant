@@ -29,18 +29,77 @@
     /**
      * Tier limits definition for Free and Premium tiers.
      */
+    /*
+     * Plans (2026-11 restructure):
+     *   Free     unlimited cloud sync & backup, 2 family members, base currency
+     *            (+EUR/USD), 2 budgets, AI 5 questions + 3 receipt scans / month
+     *   PRO      one-time per household: auto-record, unlimited members, budgets
+     *            and currencies, Safe-to-Spend analysis, Settle-Up, exports,
+     *            AI 20 + 20 / month
+     *   Legacy   PRO bought before LEGACY_CUTOFF keeps what it had: AI 50 + 100
+     *   AI Plus  monthly subscription (profiles.ai_plus_until): AI 100 + 100
+     * functions/api/_plan_limits.js mirrors the AI numbers server-side.
+     */
     var LIMITS = Object.freeze({
-        familyMembers: 2,        // Free: user + 1. Premium: unlimited (3+)
-        cloudTxPerMonth: 75,     // Free: 75 cloud-synced tx/month. Premium: unlimited
-        currencies: 1,           // Free: 1 active currency. Premium: unlimited
-        budgets: 2,              // Free: 2 category budgets. Premium: unlimited
-        aiCoachFree: 10,         // Free: 10 online AI calls/month
-        aiCoachPremium: 50,      // Premium: 50 online AI calls/month (fair-use)
-        aiReceiptsFree: 5,       // Free: 5 AI receipt scans/month
-        aiReceiptsPremium: 100   // Premium: 100 AI receipt scans/month (fair-use)
+        familyMembers: 2,          // Free: user + 1. PRO: unlimited
+        cloudTxPerMonth: Infinity, // Cloud sync is unlimited on every plan
+        currencies: 1,             // Free: base currency (+EUR/USD). PRO: unlimited
+        budgets: 2,                // Free: 2 category budgets. PRO: unlimited
+        aiCoachFree: 5,
+        aiReceiptsFree: 3,
+        aiCoachPremium: 20,
+        aiReceiptsPremium: 20,
+        aiCoachLegacy: 50,
+        aiReceiptsLegacy: 100,
+        aiCoachPlus: 100,
+        aiReceiptsPlus: 100
     });
 
-    var PRICE_EUR = 9.99;
+    var PRICE_EUR = 14.99;
+    var AI_PLUS_PRICE_EUR = 1.99;
+    // PRO bought before this moment keeps the old (larger) AI allowance.
+    var LEGACY_CUTOFF = '2026-11-22T00:00:00Z';
+
+    /** Features that need PRO (everything else is free). */
+    var PRO_FEATURES = Object.freeze(['autoRecord', 'safeToSpend', 'settleUp', 'export']);
+
+    function hasAiPlus(profile, now) {
+        if (!profile || !profile.ai_plus_until) return false;
+        var until = new Date(profile.ai_plus_until).getTime();
+        return !isNaN(until) && until > (now ? new Date(now).getTime() : Date.now());
+    }
+
+    function isLegacyPro(profile) {
+        if (!profile || profile.premium_active !== true) return false;
+        if (!profile.premium_purchased_at) return true; // granted before purchase dates were stored
+        var t = new Date(profile.premium_purchased_at).getTime();
+        return isNaN(t) || t < new Date(LEGACY_CUTOFF).getTime();
+    }
+
+    /**
+     * AI tier for limits: 'plus' | 'legacy' | 'pro' | 'free'.
+     * householdPro: PRO from another family member (one licence per household).
+     */
+    function getAiTier(profile, householdPro, now) {
+        if (hasAiPlus(profile, now)) return 'plus';
+        if (isLegacyPro(profile)) return 'legacy';
+        if ((profile && profile.premium_active === true) || householdPro) return 'pro';
+        return 'free';
+    }
+
+    function aiLimitsForTier(tier) {
+        switch (tier) {
+            case 'plus': return { coach: LIMITS.aiCoachPlus, receipts: LIMITS.aiReceiptsPlus };
+            case 'legacy': return { coach: LIMITS.aiCoachLegacy, receipts: LIMITS.aiReceiptsLegacy };
+            case 'pro': return { coach: LIMITS.aiCoachPremium, receipts: LIMITS.aiReceiptsPremium };
+            default: return { coach: LIMITS.aiCoachFree, receipts: LIMITS.aiReceiptsFree };
+        }
+    }
+    // Older callers pass true/false for premium; newer ones pass a tier.
+    function tierOf(premiumOrTier) {
+        if (typeof premiumOrTier === 'string') return premiumOrTier;
+        return premiumOrTier ? 'pro' : 'free';
+    }
 
     /**
      * Evaluates whether a given user profile has active Premium entitlement.
@@ -133,7 +192,7 @@
      */
     function canScanReceipt(scansThisMonth, premium) {
         var count = typeof scansThisMonth === 'number' && !isNaN(scansThisMonth) ? scansThisMonth : 0;
-        var limit = premium ? LIMITS.aiReceiptsPremium : LIMITS.aiReceiptsFree;
+        var limit = aiLimitsForTier(tierOf(premium)).receipts;
         var allowed = count < limit;
         return {
             allowed: allowed,
@@ -149,18 +208,9 @@
      * @param {boolean} premium
      * @returns {{ allowed: boolean, limit: number, remaining: number, requiresUpgrade: boolean }}
      */
-    function canSyncCloudTx(txCountThisMonth, premium) {
-        var count = typeof txCountThisMonth === 'number' && !isNaN(txCountThisMonth) ? txCountThisMonth : 0;
-        if (premium) {
-            return { allowed: true, limit: Infinity, remaining: Infinity, requiresUpgrade: false };
-        }
-        var allowed = count < LIMITS.cloudTxPerMonth;
-        return {
-            allowed: allowed,
-            limit: LIMITS.cloudTxPerMonth,
-            remaining: Math.max(0, LIMITS.cloudTxPerMonth - count),
-            requiresUpgrade: !allowed
-        };
+    function canSyncCloudTx() {
+        // Unlimited on every plan since the 2026-11 restructure.
+        return { allowed: true, limit: Infinity, remaining: Infinity, requiresUpgrade: false };
     }
 
     /**
@@ -170,7 +220,7 @@
      * @returns {{ allowed: boolean, limit: number, remaining: number, requiresUpgrade: boolean }}
      */
     function canUseOnlineCoach(usageCount, premium) {
-        var limit = premium ? LIMITS.aiCoachPremium : LIMITS.aiCoachFree;
+        var limit = aiLimitsForTier(tierOf(premium)).coach;
         // Offline or indeterminate usage is allowed client-side (server will verify)
         if (usageCount == null || typeof usageCount !== 'number' || isNaN(usageCount)) {
             return {
@@ -216,6 +266,11 @@
             case 'ai':
             case 'aiCoach':
                 return canUseOnlineCoach(context.usageCount, premium);
+            case 'autoRecord':
+            case 'safeToSpend':
+            case 'settleUp':
+            case 'export':
+                return { allowed: !!premium, requiresUpgrade: !premium };
             default:
                 // If feature key is unknown, premium users get access, free users require upgrade
                 return {
@@ -257,6 +312,13 @@
     return {
         LIMITS: LIMITS,
         PRICE_EUR: PRICE_EUR,
+        AI_PLUS_PRICE_EUR: AI_PLUS_PRICE_EUR,
+        LEGACY_CUTOFF: LEGACY_CUTOFF,
+        PRO_FEATURES: PRO_FEATURES,
+        hasAiPlus: hasAiPlus,
+        isLegacyPro: isLegacyPro,
+        getAiTier: getAiTier,
+        aiLimitsForTier: aiLimitsForTier,
         isPremium: isPremium,
         getPremiumStatus: getPremiumStatus,
         getFamilyTrialStatus: getFamilyTrialStatus,

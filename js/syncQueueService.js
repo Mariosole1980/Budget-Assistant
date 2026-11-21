@@ -191,7 +191,8 @@
    */
   async function _freeCloudTxLimitReached(userId) {
     if (typeof isPremium === 'function' && isPremium()) return false;
-    if (typeof PREMIUM_LIMITS === 'undefined' || !PREMIUM_LIMITS || !PREMIUM_LIMITS.cloudTxPerMonth) return false;
+    // Cloud sync has been unlimited on every plan since the 2026-11 restructure.
+    if (typeof PREMIUM_LIMITS === 'undefined' || !PREMIUM_LIMITS || !PREMIUM_LIMITS.cloudTxPerMonth || !isFinite(PREMIUM_LIMITS.cloudTxPerMonth)) return false;
     if (!state.supabaseClient || !state.currentUser) return false;
 
     const now = new Date();
@@ -398,7 +399,8 @@ async function processSyncQueue(options = {}) {
   // A Premium upgrade must immediately release items that were deferred by the
   // free-plan limit, otherwise they would wait for the next limit-cache expiry.
   const premiumUser = (typeof isPremium === 'function') ? !!isPremium() : true;
-  if (premiumUser) {
+  const unlimitedSync = typeof PREMIUM_LIMITS === 'undefined' || !PREMIUM_LIMITS || !isFinite(PREMIUM_LIMITS.cloudTxPerMonth);
+  if (premiumUser || unlimitedSync) {
     queue.forEach(item => {
       if (item && item.deferredReason === 'premium') {
         delete item.deferredReason;

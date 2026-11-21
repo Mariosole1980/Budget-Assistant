@@ -78,7 +78,11 @@ function fakeSupabase(world) {
     switch (`${method} ${u.pathname}`) {
       case 'GET /rest/v1/accounts': return res(200, world.accounts || []);
       case 'GET /rest/v1/categories': return res(200, world.categories || []);
-      case 'GET /rest/v1/profiles': return res(200, world.profiles || []);
+      case 'GET /rest/v1/profiles': {
+        const rows = world.profiles || [{ premium_active: true }];
+        if (q('premium_active') === 'eq.true') return res(200, rows.filter(r => r.premium_active === true));
+        return res(200, rows);
+      }
       case 'GET /rest/v1/transactions': {
         const btx = q('bank_transaction_id') || '';
         if (btx.startsWith('eq.')) {
@@ -319,7 +323,7 @@ test('a family member auto-recorded transaction is shared with the family', asyn
   const log = fakeSupabase({
     accounts: [{ name: 'Cash', type: 'cash' }, { name: 'Card', type: 'card' }],
     categories: [],
-    profiles: [{ family_id: 'fam-1' }]
+    profiles: [{ family_id: 'fam-1', premium_active: true }]
   });
   const out = await ingestBankNotification(DB, USER, sampleNotification());
   assert.equal(out.recorded, true);
@@ -329,7 +333,7 @@ test('a family member auto-recorded transaction is shared with the family', asyn
 
 test('a user without a family records a personal transaction', async () => {
   const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
-  const log = fakeSupabase({ accounts: [], categories: [], profiles: [{ family_id: null }] });
+  const log = fakeSupabase({ accounts: [], categories: [], profiles: [{ family_id: null, premium_active: true }] });
   await ingestBankNotification(DB, USER, sampleNotification());
   assert.equal('family_id' in log.inserts[0], false);
 });
@@ -367,7 +371,7 @@ test('settle-up: ingest reports shared, and still works before the migration', a
   const world = {
     accounts: [{ name: 'Eurobank Visa ****1234', type: 'card', is_active: true }],
     categories: [{ name: '🛒 Σούπερ Μάρκετ', type: 'expense', split_default: false }],
-    profiles: [{ family_id: 'fam-1' }]
+    profiles: [{ family_id: 'fam-1', premium_active: true }]
   };
   fakeSupabase(world);
   const r1 = await ingestBankNotification(DB, USER, sampleNotification());
@@ -388,4 +392,18 @@ test('settle-up: ingest reports shared, and still works before the migration', a
   assert.equal(r2.recorded, true);
   assert.equal(r2.transaction.category, '🛒 Σούπερ Μάρκετ', 'category still resolved from the fallback list');
   assert.equal(r2.transaction.shared, true);
+});
+
+test('auto-record is PRO: free users are not recorded, a PRO household member is', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const free = fakeSupabase({ accounts: [{ name: 'Card', type: 'card' }], categories: [], profiles: [{ family_id: null, premium_active: false }] });
+  const r1 = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.deepEqual(r1, { recorded: false, reason: 'NOT_PRO' });
+  assert.equal(free.inserts.length, 0);
+
+  // Own flag false, but the partner bought PRO for the household.
+  const world = { accounts: [{ name: 'Card', type: 'card' }], categories: [], profiles: [{ family_id: 'fam-1', premium_active: false }, { family_id: 'fam-1', premium_active: true }] };
+  fakeSupabase(world);
+  const r2 = await ingestBankNotification(DB, USER, sampleNotification({ key: 'k2' }));
+  assert.equal(r2.recorded, true);
 });

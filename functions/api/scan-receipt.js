@@ -1,4 +1,5 @@
 import { validateRequest, getSupabasePublicConfig, generateWithGeminiFallback } from './_security.js';
+import { fetchAiPlan } from './_plan_limits.js';
 
 export async function onRequestOptions(context) {
   const { request } = context;
@@ -127,35 +128,17 @@ export async function onRequestPost(context) {
         } catch (_) { return null; }
       };
 
-      // Determine the user's plan limit.
-      let premiumActive = false;
-      try {
-        const profileRes = await fetch(
-          `${supabaseUrl}/rest/v1/profiles?select=premium_active&id=eq.${authenticatedUserId}&limit=1`,
-          {
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${authToken}`
-            }
-          }
-        );
-        if (profileRes.ok) {
-          const rows = await profileRes.json();
-          if (Array.isArray(rows) && rows.length > 0) {
-            premiumActive = rows[0].premium_active === true;
-          }
-        }
-      } catch (_) { /* ignore profile fetch errors */ }
-
-      const limit = premiumActive ? 100 : 5;
+      // Monthly allowance of the user's plan (free / PRO / legacy PRO / AI Plus).
+      const plan = await fetchAiPlan({ supabaseUrl, supabaseKey, authToken, userId: authenticatedUserId });
+      const limit = plan.limits.receipts;
       const currentUsage = await rpcCall('get_scan_usage');
 
       if (currentUsage != null && currentUsage >= limit) {
         return new Response(JSON.stringify({
           error: 'SCAN_LIMIT_REACHED',
-          message: premiumActive
-            ? 'Monthly AI scan limit (100) reached.'
-            : 'Monthly AI scan limit (5) reached. Upgrade to Premium for 100/month.'
+          tier: plan.tier,
+          limit,
+          message: `Monthly AI scan limit (${limit}) reached.`
         }), {
           status: 429,
           headers: corsHeaders

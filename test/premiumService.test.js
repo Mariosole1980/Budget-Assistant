@@ -91,40 +91,38 @@ describe('PremiumService Unit Tests', () => {
     });
 
     describe('AI Receipt OCR Gating (canScanReceipt)', () => {
-        test('Free plan: 5 scans/month limit', () => {
-            const under = PremiumService.canScanReceipt(4, false);
+        test('Free plan: 3 scans/month limit', () => {
+            const under = PremiumService.canScanReceipt(2, false);
             assert.strictEqual(under.allowed, true);
             assert.strictEqual(under.remaining, 1);
-            assert.strictEqual(under.limit, 5);
+            assert.strictEqual(under.limit, 3);
 
-            const atLimit = PremiumService.canScanReceipt(5, false);
+            const atLimit = PremiumService.canScanReceipt(3, false);
             assert.strictEqual(atLimit.allowed, false);
             assert.strictEqual(atLimit.remaining, 0);
             assert.strictEqual(atLimit.requiresUpgrade, true);
         });
 
-        test('Premium plan: 100 scans/month fair-use limit', () => {
-            const under = PremiumService.canScanReceipt(50, true);
+        test('PRO: 20 scans/month; legacy PRO and AI Plus: 100', () => {
+            const under = PremiumService.canScanReceipt(10, true);
             assert.strictEqual(under.allowed, true);
-            assert.strictEqual(under.remaining, 50);
-            assert.strictEqual(under.limit, 100);
+            assert.strictEqual(under.remaining, 10);
+            assert.strictEqual(under.limit, 20);
+            assert.strictEqual(PremiumService.canScanReceipt(20, true).allowed, false);
+            assert.strictEqual(PremiumService.canScanReceipt(50, 'legacy').limit, 100);
+            assert.strictEqual(PremiumService.canScanReceipt(50, 'plus').limit, 100);
 
-            const atLimit = PremiumService.canScanReceipt(100, true);
+            const atLimit = PremiumService.canScanReceipt(100, 'legacy');
             assert.strictEqual(atLimit.allowed, false);
             assert.strictEqual(atLimit.remaining, 0);
         });
     });
 
     describe('Cloud Sync Gating (canSyncCloudTx)', () => {
-        test('Free plan: 75 tx/month limit', () => {
-            const under = PremiumService.canSyncCloudTx(74, false);
-            assert.strictEqual(under.allowed, true);
-            assert.strictEqual(under.remaining, 1);
-
-            const atLimit = PremiumService.canSyncCloudTx(75, false);
-            assert.strictEqual(atLimit.allowed, false);
-            assert.strictEqual(atLimit.requiresUpgrade, true);
-            assert.strictEqual(atLimit.remaining, 0);
+        test('Free plan: cloud sync is unlimited', () => {
+            const many = PremiumService.canSyncCloudTx(5000, false);
+            assert.strictEqual(many.allowed, true);
+            assert.strictEqual(many.requiresUpgrade, false);
         });
 
         test('Premium plan: unlimited cloud transactions', () => {
@@ -135,16 +133,19 @@ describe('PremiumService Unit Tests', () => {
     });
 
     describe('Online AI Coach Gating (canUseOnlineCoach)', () => {
-        test('Free plan: 10 queries/month', () => {
-            assert.strictEqual(PremiumService.canUseOnlineCoach(9, false).allowed, true);
-            const atLimit = PremiumService.canUseOnlineCoach(10, false);
+        test('Free plan: 5 queries/month', () => {
+            assert.strictEqual(PremiumService.canUseOnlineCoach(4, false).allowed, true);
+            const atLimit = PremiumService.canUseOnlineCoach(5, false);
             assert.strictEqual(atLimit.allowed, false);
             assert.strictEqual(atLimit.requiresUpgrade, true);
         });
 
-        test('Premium plan: 50 queries/month fair-use', () => {
-            assert.strictEqual(PremiumService.canUseOnlineCoach(49, true).allowed, true);
-            assert.strictEqual(PremiumService.canUseOnlineCoach(50, true).allowed, false);
+        test('PRO 20, legacy PRO 50, AI Plus 100 queries/month', () => {
+            assert.strictEqual(PremiumService.canUseOnlineCoach(19, true).allowed, true);
+            assert.strictEqual(PremiumService.canUseOnlineCoach(20, true).allowed, false);
+            assert.strictEqual(PremiumService.canUseOnlineCoach(49, 'legacy').allowed, true);
+            assert.strictEqual(PremiumService.canUseOnlineCoach(50, 'legacy').allowed, false);
+            assert.strictEqual(PremiumService.canUseOnlineCoach(99, 'plus').allowed, true);
         });
 
         test('Allows when usage is null or undefined (graceful fallback)', () => {
@@ -161,11 +162,36 @@ describe('PremiumService Unit Tests', () => {
             assert.strictEqual(PremiumService.checkEntitlement('budgets', { currentBudgetCount: 1 }, false).allowed, true);
             assert.strictEqual(PremiumService.checkEntitlement('budgets', { currentBudgetCount: 2 }, false).allowed, false);
 
-            assert.strictEqual(PremiumService.checkEntitlement('receipts', { scansThisMonth: 4 }, false).allowed, true);
-            assert.strictEqual(PremiumService.checkEntitlement('receipts', { scansThisMonth: 5 }, false).allowed, false);
+            assert.strictEqual(PremiumService.checkEntitlement('receipts', { scansThisMonth: 2 }, false).allowed, true);
+            assert.strictEqual(PremiumService.checkEntitlement('receipts', { scansThisMonth: 3 }, false).allowed, false);
 
-            assert.strictEqual(PremiumService.checkEntitlement('cloudSync', { txCountThisMonth: 50 }, false).allowed, true);
-            assert.strictEqual(PremiumService.checkEntitlement('cloudSync', { txCountThisMonth: 75 }, false).allowed, false);
+            assert.strictEqual(PremiumService.checkEntitlement('cloudSync', { txCountThisMonth: 500 }, false).allowed, true);
+
+            ['autoRecord', 'safeToSpend', 'settleUp', 'export'].forEach((k) => {
+                assert.strictEqual(PremiumService.checkEntitlement(k, {}, false).allowed, false, k + ' needs PRO');
+                assert.strictEqual(PremiumService.checkEntitlement(k, {}, true).allowed, true, k + ' with PRO');
+            });
+        });
+    });
+
+    describe('AI tier (getAiTier)', () => {
+        const now = '2026-12-01T00:00:00Z';
+        test('free, PRO, household PRO, legacy PRO, AI Plus', () => {
+            assert.strictEqual(PremiumService.getAiTier(null, false, now), 'free');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: false }, false, now), 'free');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: false }, true, now), 'pro', 'partner bought PRO');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: true, premium_purchased_at: '2026-11-25T10:00:00Z' }, false, now), 'pro');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: true, premium_purchased_at: '2026-10-01T10:00:00Z' }, false, now), 'legacy');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: true }, false, now), 'legacy', 'no purchase date = before the change');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: false, ai_plus_until: '2026-12-15T00:00:00Z' }, false, now), 'plus');
+            assert.strictEqual(PremiumService.getAiTier({ premium_active: false, ai_plus_until: '2026-11-15T00:00:00Z' }, false, now), 'free', 'expired AI Plus');
+        });
+        test('limits per tier', () => {
+            assert.deepStrictEqual(PremiumService.aiLimitsForTier('free'), { coach: 5, receipts: 3 });
+            assert.deepStrictEqual(PremiumService.aiLimitsForTier('pro'), { coach: 20, receipts: 20 });
+            assert.deepStrictEqual(PremiumService.aiLimitsForTier('legacy'), { coach: 50, receipts: 100 });
+            assert.deepStrictEqual(PremiumService.aiLimitsForTier('plus'), { coach: 100, receipts: 100 });
+            assert.strictEqual(PremiumService.PRICE_EUR, 14.99);
         });
     });
 
