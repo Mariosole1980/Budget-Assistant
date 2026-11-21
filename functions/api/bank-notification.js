@@ -2,11 +2,12 @@
 // Called by the Android notification listener, also while the app is closed.
 //   { action: "record", notification: { packageName, key, when, localDate, title, text, bigText } }
 //   { action: "undo", transactionId }
+//   { action: "split", transactionId, split: true|false }   (Κοινό / Προσωπικό)
 // "record" creates the transaction when the notification clearly describes a
 // completed payment/deposit (see classifyForAutoRecord); everything else is
 // ignored with a reason. Re-deliveries are idempotent.
 import { validateRequest, getSupabaseServiceConfig } from './_security.js';
-import { verifyDeviceToken, ingestBankNotification, undoNotificationTransaction } from './_bank_notification_ingest.js';
+import { verifyDeviceToken, ingestBankNotification, undoNotificationTransaction, setNotificationTransactionSplit } from './_bank_notification_ingest.js';
 
 function json(body, status, headers) {
   return new Response(JSON.stringify(body), { status, headers: { ...(headers || {}), 'Content-Type': 'application/json' } });
@@ -32,6 +33,10 @@ export async function onRequestPost(context) {
   try {
     if (body.action === 'undo') {
       const result = await undoNotificationTransaction(db, device.userId, String(body.transactionId || ''));
+      return json({ ok: true, ...result }, 200);
+    }
+    if (body.action === 'split') {
+      const result = await setNotificationTransactionSplit(db, device.userId, String(body.transactionId || ''), body.split);
       return json({ ok: true, ...result }, 200);
     }
     if (!body.notification || typeof body.notification !== 'object') return json({ error: 'Missing notification' }, 400);

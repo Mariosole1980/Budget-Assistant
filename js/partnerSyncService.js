@@ -157,99 +157,58 @@ function renderPartnerSection() {
       `;
     }
 
-    // Calculate Couple Settle-Up ("Ποιος χρωστάει σε ποιον")
+    // Settle-Up ("Ποιος χρωστάει σε ποιον"): shared expenses only, see settleUpService.js
     let settleUpHtml = '';
-    if (state.familyProfiles && state.familyProfiles.length >= 2) {
+    if (state.familyProfiles && state.familyProfiles.length >= 2 && typeof SettleUpService !== 'undefined') {
       try {
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonth = now.getMonth();
-        const myId = state.currentUser ? state.currentUser.id : null;
-
-        const p1 = state.familyProfiles.find(p => p.id === myId) || state.familyProfiles[0];
-        const p2 = state.familyProfiles.find(p => p.id !== p1.id) || state.familyProfiles[1];
-        const members = [
-          { id: p1.id, name: p1.display_name || (p1.email ? p1.email.split('@')[0] : (state.lang === 'el' ? 'Εσύ' : 'You')) },
-          { id: p2.id, name: p2.display_name || (p2.email ? p2.email.split('@')[0] : (state.lang === 'el' ? 'Σύντροφος' : 'Partner')) }
-        ];
-
-        const sharedTxs = (state.transactions || []).filter(t => {
-          if (!t || t.type !== 'expense' || t.is_shared === false) return false;
-          if (!t.date) return false;
-          const dStr = String(t.date).split('T')[0];
-          const parts = dStr.split('-');
-          if (parts.length !== 3) return false;
-          return parseInt(parts[0], 10) === currentYear && (parseInt(parts[1], 10) - 1) === currentMonth;
-        });
-
-        const settleData = (typeof SafeToSpendEngine !== 'undefined' && typeof SafeToSpendEngine.calculateCoupleSettleUp === 'function')
-          ? SafeToSpendEngine.calculateCoupleSettleUp(sharedTxs, members)
-          : null;
-
-        if (settleData) {
-          const total = settleData.totalSharedExpenses;
-          const m1 = settleData.members[0];
-          const m2 = settleData.members[1];
-          const settlement = settleData.settlement;
+        const summary = SettleUpService.getSummary();
+        if (summary) {
           const isEl = state.lang === 'el';
-
-          let debtText = '';
-          const isBalanced = settlement.amount === 0;
-
+          const r = summary.result;
+          const fmt = (n) => '€ ' + Number(n).toFixed(2).replace('.', ',');
+          const nameOf = (id) => { const m = r.members.find(x => x.id === id); return m ? m.name : ''; };
+          const t = summary.myTransfer || r.transfers[0] || null;
+          const isBalanced = !t;
+          let debtText;
           if (isBalanced) {
+            debtText = isEl ? 'Είστε πάτσι! ⚖️ Κανείς δεν χρωστάει.' : 'All settled up! ⚖️ No one owes anything.';
+          } else if (t.from === summary.myId) {
             debtText = isEl
-              ? 'Είστε πάτσι! ⚖️ Κανείς δεν χρωστάει για αυτόν τον μήνα.'
-              : 'All settled up! ⚖️ No one owes anything this month.';
-          } else if (settlement.from.id === myId) {
-            debtText = isEl
-              ? `Χρωστάς <span class="settle-up-amount-highlight">€ ${settlement.amount.toFixed(2).replace('.', ',')}</span> στον/στην <strong>${escapeHtml(settlement.to.name)}</strong>`
-              : `You owe <span class="settle-up-amount-highlight">€ ${settlement.amount.toFixed(2)}</span> to <strong>${escapeHtml(settlement.to.name)}</strong>`;
+              ? `Χρωστάς <span class="settle-up-amount-highlight">${fmt(t.amount)}</span> στον/στην <strong>${escapeHtml(nameOf(t.to))}</strong>`
+              : `You owe <span class="settle-up-amount-highlight">${fmt(t.amount)}</span> to <strong>${escapeHtml(nameOf(t.to))}</strong>`;
           } else {
             debtText = isEl
-              ? `Ο/Η <strong>${escapeHtml(settlement.from.name)}</strong> σου χρωστάει <span class="settle-up-amount-highlight">€ ${settlement.amount.toFixed(2).replace('.', ',')}</span>`
-              : `<strong>${escapeHtml(settlement.from.name)}</strong> owes you <span class="settle-up-amount-highlight">€ ${settlement.amount.toFixed(2)}</span>`;
+              ? `Ο/Η <strong>${escapeHtml(nameOf(t.from))}</strong> ${t.to === summary.myId ? 'σου χρωστάει' : 'χρωστάει'} <span class="settle-up-amount-highlight">${fmt(t.amount)}</span>`
+              : `<strong>${escapeHtml(nameOf(t.from))}</strong> owes ${t.to === summary.myId ? 'you' : escapeHtml(nameOf(t.to))} <span class="settle-up-amount-highlight">${fmt(t.amount)}</span>`;
           }
-
-          const pct1 = total > 0 ? Math.round((m1.paid / total) * 100) : 50;
-          const pct2 = 100 - pct1;
+          const total = r.month.total;
+          const ratioText = r.members.map(m => m.share_pct).join('/');
+          const legend = r.members.map(m => `<span>${escapeHtml(m.name)}: ${fmt(m.paid)}</span>`).join('');
+          const colors = ['settle-up-bar-segment-1', 'settle-up-bar-segment-2'];
+          const bars = r.members.slice(0, 2).map((m, i) => `<div class="${colors[i]}" style="width: ${total > 0 ? Math.round((m.paid / total) * 100) : 50}%;"></div>`).join('');
 
           settleUpHtml = `
             <div class="settle-up-card">
               <div class="settle-up-header">
                 <div class="settle-up-title">
                   <i class="fa-solid fa-scale-balanced" style="color: #818cf8; font-size: 15px;"></i>
-                  <span>${isEl ? 'Εκκαθάριση Κοινών Εξόδων (50/50)' : 'Shared Settle-Up (50/50)'}</span>
+                  <span>${isEl ? 'Ποιος χρωστάει σε ποιον' : 'Who owes whom'} (${ratioText})</span>
                 </div>
                 ${isBalanced ? `
-                  <span class="settle-up-balanced-badge">
-                    <i class="fa-solid fa-check"></i> ${isEl ? 'Πάτσι' : 'Settled'}
-                  </span>
+                  <span class="settle-up-balanced-badge"><i class="fa-solid fa-check"></i> ${isEl ? 'Πάτσι' : 'Settled'}</span>
                 ` : `
-                  <span style="font-size: 11px; font-weight: 700; color: #a5b4fc; background: rgba(99,102,241,0.15); padding: 3px 8px; border-radius: 10px;">
-                    ${isEl ? 'Εκκρεμεί' : 'Pending'}
-                  </span>
+                  <span style="font-size: 11px; font-weight: 700; color: #a5b4fc; background: rgba(99,102,241,0.15); padding: 3px 8px; border-radius: 10px;">${isEl ? 'Εκκρεμεί' : 'Pending'}</span>
                 `}
               </div>
-
-              <div class="settle-up-summary-box">
-                <div class="settle-up-debt-text">${debtText}</div>
-              </div>
-
+              <div class="settle-up-summary-box"><div class="settle-up-debt-text">${debtText}</div></div>
               <div>
-                <div class="settle-up-members-legend">
-                  <span>${escapeHtml(m1.name)}: € ${m1.paid.toFixed(2).replace('.', ',')} (${pct1}%)</span>
-                  <span>${escapeHtml(m2.name)}: € ${m2.paid.toFixed(2).replace('.', ',')} (${pct2}%)</span>
-                </div>
-                <div class="settle-up-comparison-bar" style="margin-top: 5px;">
-                  <div class="settle-up-bar-segment-1" style="width: ${pct1}%;"></div>
-                  <div class="settle-up-bar-segment-2" style="width: ${pct2}%;"></div>
-                </div>
+                <div class="settle-up-members-legend">${legend}</div>
+                <div class="settle-up-comparison-bar" style="margin-top: 5px;">${bars}</div>
               </div>
-
               <div class="settle-up-actions">
                 <button type="button" onclick="openSettleUpModal()" class="settle-up-btn-primary">
                   <i class="fa-solid fa-magnifying-glass-chart"></i>
-                  <span>${isEl ? 'Ανάλυση & Εκκαθάριση' : 'Details & Settle Up'}</span>
+                  <span>${isEl ? 'Ανάλυση & Εξόφληση' : 'Details & Settle Up'}</span>
                 </button>
               </div>
             </div>

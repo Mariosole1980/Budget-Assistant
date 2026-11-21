@@ -333,3 +333,59 @@ test('a user without a family records a personal transaction', async () => {
   await ingestBankNotification(DB, USER, sampleNotification());
   assert.equal('family_id' in log.inserts[0], false);
 });
+
+test('settle-up: shared flag follows family, joint account and category default', async () => {
+  const { isSharedForSettleUp } = await import('../functions/api/_bank_notification_ingest.js');
+  const accounts = [{ name: 'Card' }, { name: 'Κοινός', is_joint: true }];
+  const categories = [{ name: 'Ρούχα', type: 'expense', split_default: false }, { name: 'Σούπερ μάρκετ', type: 'expense' }];
+  const base = { familyId: 'fam', accounts, categories, type: 'expense' };
+  assert.equal(isSharedForSettleUp({ ...base, account: 'Card', category: 'Σούπερ μάρκετ' }), true);
+  assert.equal(isSharedForSettleUp({ ...base, account: 'Card', category: 'ρουχα' }), false);
+  assert.equal(isSharedForSettleUp({ ...base, account: 'Κοινός', category: 'Σούπερ μάρκετ' }), null);
+  assert.equal(isSharedForSettleUp({ ...base, familyId: null, account: 'Card', category: 'Σούπερ μάρκετ' }), null);
+  assert.equal(isSharedForSettleUp({ ...base, type: 'income', account: 'Card', category: 'Μισθός' }), null);
+});
+
+test('settle-up: the notification button sets split only on notification rows', async () => {
+  const { setNotificationTransactionSplit } = await import('../functions/api/_bank_notification_ingest.js');
+  const world = {
+    transactions: [
+      { id: 'n1', user_id: USER, status: 'active', bank_transaction_id: 'notif:abc' },
+      { id: 'b1', user_id: USER, status: 'active', bank_transaction_id: 'bank-entry-1' }
+    ]
+  };
+  fakeSupabase(world);
+  assert.deepEqual(await setNotificationTransactionSplit(DB, USER, 'n1', false), { updated: true, split: false });
+  assert.equal(world.transactions[0].split, false);
+  assert.ok(world.transactions[0].updated_at, 'updated_at bumped so other devices sync it');
+  assert.deepEqual(await setNotificationTransactionSplit(DB, USER, 'b1', false), { updated: false, split: false });
+  assert.deepEqual(await setNotificationTransactionSplit(DB, USER, 'n1', 'no'), { updated: false });
+});
+
+test('settle-up: ingest reports shared, and still works before the migration', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const world = {
+    accounts: [{ name: 'Eurobank Visa ****1234', type: 'card', is_active: true }],
+    categories: [{ name: '🛒 Σούπερ Μάρκετ', type: 'expense', split_default: false }],
+    profiles: [{ family_id: 'fam-1' }]
+  };
+  fakeSupabase(world);
+  const r1 = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(r1.transaction.shared, false, 'personal category');
+
+  // Columns missing (migration not run): PostgREST answers 400 for the extra select.
+  world.transactions = [];
+  world.categories = [{ name: '🛒 Σούπερ Μάρκετ', type: 'expense' }];
+  const inner = global.fetch;
+  const selects = [];
+  global.fetch = async (url, init) => {
+    const sel = new URL(url).searchParams.get('select') || '';
+    if (/is_joint|split_default/.test(sel)) { selects.push(sel); return { ok: false, status: 400, json: async () => ({}), text: async () => 'column does not exist' }; }
+    return inner(url, init);
+  };
+  const r2 = await ingestBankNotification(DB, USER, sampleNotification({ key: 'other-key', when: Date.parse('2026-11-18T10:00:00Z') }));
+  assert.equal(selects.length, 2);
+  assert.equal(r2.recorded, true);
+  assert.equal(r2.transaction.category, '🛒 Σούπερ Μάρκετ', 'category still resolved from the fallback list');
+  assert.equal(r2.transaction.shared, true);
+});

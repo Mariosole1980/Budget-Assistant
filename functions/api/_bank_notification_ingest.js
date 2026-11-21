@@ -222,13 +222,19 @@ export async function ingestBankNotification(db, userId, notification) {
     if (Array.isArray(rows) && rows.length) return { recorded: false, reason: 'DUPLICATE', fingerprint, transactionId: rows[0].id };
   }
 
-  const [accountsRes, categoriesRes, profileRes] = await Promise.all([
-    fetch(`${db.supabaseUrl}/rest/v1/accounts?user_id=eq.${encodeURIComponent(userId)}&select=name,type,is_active`, { headers }),
-    fetch(`${db.supabaseUrl}/rest/v1/categories?user_id=eq.${encodeURIComponent(userId)}&select=name,type,hidden`, { headers }),
+  // is_joint / split_default come from settle-up-migration.sql; fall back to the
+  // plain columns until it has been applied.
+  const fetchList = async (table, cols, extra) => {
+    const base = `${db.supabaseUrl}/rest/v1/${table}?user_id=eq.${encodeURIComponent(userId)}&select=`;
+    let r = await fetch(base + cols + extra, { headers });
+    if (!r.ok) r = await fetch(base + cols, { headers });
+    return r.ok ? r.json().catch(() => []) : [];
+  };
+  const [accounts, categories, profileRes] = await Promise.all([
+    fetchList('accounts', 'name,type,is_active', ',is_joint'),
+    fetchList('categories', 'name,type,hidden', ',split_default'),
     fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=family_id&limit=1`, { headers })
   ]);
-  const accounts = accountsRes.ok ? await accountsRes.json() : [];
-  const categories = categoriesRes.ok ? await categoriesRes.json() : [];
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
   // Family members record shared transactions by default (the app's default view
   // mode is 'family'), so an auto-recorded one is shared the same way.
@@ -262,6 +268,7 @@ export async function ingestBankNotification(db, userId, notification) {
   }
   const created = await insertRes.json();
   const tx = (Array.isArray(created) && created[0]) || row;
+  const shared = isSharedForSettleUp({ familyId, accounts, categories, account: row.account_from, category: row.category, type: row.type });
   return {
     recorded: true,
     reason: 'OK',
@@ -276,9 +283,44 @@ export async function ingestBankNotification(db, userId, notification) {
       category: tx.category,
       account_from: tx.account_from,
       family_id: tx.family_id || null,
-      bank: parsed.bank
+      bank: parsed.bank,
+      shared
     }
   };
+}
+
+/**
+ * Does this auto-recorded expense count in Settle-Up? Only for family members,
+ * not from a joint account, and not in a category marked personal.
+ * null = not applicable (no family, or income).
+ */
+export function isSharedForSettleUp({ familyId, accounts, categories, account, category, type }) {
+  if (!familyId || type !== 'expense') return null;
+  const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const acc = (accounts || []).find(a => a && norm(a.name) === norm(account));
+  if (acc && acc.is_joint === true) return null;
+  const cat = (categories || []).find(c => c && norm(c.name) === norm(category) && (!c.type || c.type === 'expense'));
+  return !(cat && cat.split_default === false);
+}
+
+/**
+ * "Προσωπικό" / "Κοινό" from the notification: per-transaction override that
+ * Settle-Up uses instead of the category default. Only rows this feature created.
+ */
+export async function setNotificationTransactionSplit(db, userId, transactionId, split) {
+  if (!transactionId || typeof split !== 'boolean') return { updated: false };
+  const res = await fetch(
+    `${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(transactionId)}` +
+    `&user_id=eq.${encodeURIComponent(userId)}&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_ID_PREFIX)}*&status=eq.active`,
+    {
+      method: 'PATCH',
+      headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+      body: JSON.stringify({ split, updated_at: new Date().toISOString() })
+    }
+  );
+  if (!res.ok) return { updated: false };
+  const rows = await res.json().catch(() => []);
+  return { updated: Array.isArray(rows) && rows.length > 0, split };
 }
 
 /**

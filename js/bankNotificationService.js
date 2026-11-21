@@ -242,7 +242,7 @@
   /** Native event: the listener recorded (or undid) a transaction server-side. */
   function handleRecordedEvent(payload) {
     refreshTransactionsFromCloud();
-    if (!payload || payload.undone) return;
+    if (!payload || payload.undone || payload.splitChanged) return;
     rememberLastRecorded(payload);
     refreshAutoRecordStatus();
     var isEl = isGreekUi();
