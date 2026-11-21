@@ -75,7 +75,8 @@
    * @param {object} input
    *   transactions, members [{id,name}], categories [{name,type,split_default}],
    *   accounts [{name,is_joint}], settlements [{from_user,to_user,amount,date}],
-   *   ratio {id: share}, startDate 'YYYY-MM-DD', year, month0, toBase(tx) optional
+   *   ratio {id: share}, startDate 'YYYY-MM-DD', year, month0, toBase(tx) optional,
+   *   otherMemberIds: family members who do not take part (e.g. children)
    */
   function computeSettleUp(input) {
     var members = (input.members || []).filter(function (m) { return m && m.id; });
@@ -100,15 +101,17 @@
     var net = {}, netBefore = {}, paidMonth = {}, shareMonth = {};
     members.forEach(function (m) { net[m.id] = 0; netBefore[m.id] = 0; paidMonth[m.id] = 0; shareMonth[m.id] = 0; });
 
-    var month = { total: 0, sharedCount: 0, personalCount: 0, jointCount: 0, items: [], settlements: [] };
+    var others = {};
+    (input.otherMemberIds || []).forEach(function (id) { if (id && !memberIds[id]) others[id] = true; });
+    var month = { total: 0, sharedCount: 0, personalCount: 0, jointCount: 0, otherCount: 0, items: [], settlements: [] };
 
     (input.transactions || []).forEach(function (tx) {
       if (!tx || tx.type !== 'expense' || tx.status === 'deleted' || tx.is_demo) return;
       var d = dateOnly(tx.date);
       if (!d || d < start || d > bounds.end) return;
       var payer = tx.paid_by || tx.user_id;
-      if (!memberIds[payer]) return;
       var inMonth = d >= bounds.start;
+      if (!memberIds[payer]) { if (inMonth && others[payer]) month.otherCount++; return; }
 
       if (!isSharedExpense(tx, categoryDefaults)) { if (inMonth) month.personalCount++; return; }
       if (jointAccounts[normName(tx.account_from)]) { if (inMonth) month.jointCount++; return; }
@@ -230,45 +233,62 @@
     writeJson(SETTLEMENTS_KEY, all);
   }
 
-  /** Tracking starts on the 1st of the month the feature is first opened. */
-  function ensureSettings() {
-    var s = getSettings();
-    if (!s) {
-      var now = new Date();
-      s = { ratio: null, start_date: monthBounds(now.getFullYear(), now.getMonth()).start };
-      putSettings(s);
-    }
-    return s;
+  /**
+   * Settle-Up is off until a family turns it on. Settings: { ratio, start_date }
+   * where ratio's keys are the members who take part (children are left out)
+   * and its values their shares. No settings / fewer than 2 participants = off.
+   */
+  function participantIds(s) {
+    var members = getMembers();
+    if (!s || !s.ratio || typeof s.ratio !== 'object') return [];
+    return members.filter(function (m) { return typeof s.ratio[m.id] === 'number'; }).map(function (m) { return m.id; });
   }
+  function isEnabled() { return participantIds(getSettings()).length >= 2; }
+  function firstOfThisMonth() { var now = new Date(); return monthBounds(now.getFullYear(), now.getMonth()).start; }
 
   function client() { var st = S(); return st.supabaseClient && st.currentUser ? st.supabaseClient : null; }
 
-  /** Pull settings and settlements from the cloud (missing tables → local only). */
+  /** Pull settings and settlements from the cloud (no row = off). */
   async function loadFromCloud() {
     var c = client(), fid = familyId();
     if (!c || !fid) return;
     try {
       var r1 = await c.from('settle_settings').select('*').eq('family_id', fid).maybeSingle();
-      if (!r1.error) {
-        if (r1.data) putSettings({ ratio: r1.data.ratio || null, start_date: r1.data.start_date });
-        else {
-          var s = ensureSettings();
-          await c.from('settle_settings').upsert({ family_id: fid, ratio: s.ratio, start_date: s.start_date, updated_by: S().currentUser.id });
-        }
-      }
+      if (!r1.error) putSettings(r1.data ? { ratio: r1.data.ratio || null, start_date: r1.data.start_date } : null);
       var r2 = await c.from('settlements').select('*').eq('family_id', fid).order('date', { ascending: true });
       if (!r2.error && Array.isArray(r2.data)) putSettlements(r2.data);
     } catch (e) {
-      console.warn('[SettleUp] cloud load failed (offline or migration not applied):', e);
+      console.warn('[SettleUp] cloud load failed (offline?):', e);
     }
+  }
+
+  var _loadedFor = null;
+  /** Load once per family, then refresh whatever shows Settle-Up. */
+  function ensureLoaded() {
+    var fid = familyId();
+    if (!fid || _loadedFor === fid || !client()) return;
+    _loadedFor = fid;
+    loadFromCloud().then(function () {
+      render();
+      refreshCard();
+    });
+  }
+
+  /** Changes whenever what the family card shows could change. */
+  function stateKey() {
+    var s = getSettings();
+    return (s ? JSON.stringify(s) : 'off') + '#' + getSettlements().length;
   }
 
   function compute(year, month0) {
     var st = S();
-    var s = ensureSettings();
+    var s = getSettings() || {};
+    var ids = participantIds(s);
+    var all = getMembers();
     return computeSettleUp({
       transactions: st.transactions || [],
-      members: getMembers(),
+      members: all.filter(function (m) { return ids.indexOf(m.id) !== -1; }),
+      otherMemberIds: all.filter(function (m) { return ids.indexOf(m.id) === -1; }).map(function (m) { return m.id; }),
       categories: st.categories || [],
       accounts: st.accounts || [],
       settlements: getSettlements(),
@@ -280,15 +300,15 @@
     });
   }
 
-  /** Compact result for the family card. */
+  /** For the family card: null (no family), { enabled:false }, or the result. */
   function getSummary() {
-    var members = getMembers();
-    if (members.length < 2) return null;
+    if (getMembers().length < 2) return null;
+    if (!isEnabled()) return { enabled: false };
     var now = new Date();
     var r = compute(now.getFullYear(), now.getMonth());
     var myId = S().currentUser ? S().currentUser.id : null;
     var mine = r.transfers.filter(function (t) { return t.from === myId || t.to === myId; })[0] || null;
-    return { result: r, myTransfer: mine, myId: myId };
+    return { enabled: true, result: r, myTransfer: mine, myId: myId };
   }
 
   function nameOf(r, id) {
@@ -301,7 +321,8 @@
   function render() {
     var root = typeof document !== 'undefined' ? document.getElementById('settle-up-root') : null;
     if (!root) return;
-    root.innerHTML = _view === 'settings' ? renderSettings() : renderMain();
+    if (_view === 'main' && !isEnabled()) _view = 'setup';
+    root.innerHTML = _view === 'settings' ? renderSettings() : (_view === 'setup' ? renderSetup() : renderMain());
   }
 
   function renderMain() {
@@ -338,6 +359,7 @@
       var excluded = [];
       if (r.month.personalCount) excluded.push(r.month.personalCount + (el ? ' προσωπικά' : ' personal'));
       if (r.month.jointCount) excluded.push(r.month.jointCount + (el ? ' από κοινό λογαριασμό' : ' from a joint account'));
+      if (r.month.otherCount) excluded.push(r.month.otherCount + (el ? ' από μέλη που δεν συμμετέχουν' : ' by members not taking part'));
       if (excluded.length) parts.push((el ? 'Δεν μετράνε: ' : 'Not counted: ') + excluded.join(', '));
       var btnLabel = t.from === myId ? (el ? 'Εξόφληση ' : 'Settle ') + money(t.amount) : (el ? 'Λήψη ' : 'Received ') + money(t.amount);
       verdict = '<div class="su-verdict"><div class="su-v-k">' + heading + '</div><div class="su-v-v">' + money(t.amount) + '</div>' +
@@ -346,6 +368,7 @@
     }
 
     var ratioText = r.members.map(function (m) { return m.share_pct; }).join(' / ');
+    var whoText = r.members.map(function (m) { return esc(m.name); }).join(', ');
     var startText = r.start.split('-').reverse().join('/');
 
     var rows = r.month.items.slice(0, 40).map(function (it) {
@@ -360,11 +383,71 @@
 
     return '<div class="su-total"><div class="su-total-k">' + (el ? 'ΚΟΙΝΑ ΕΞΟΔΑ ΜΗΝΑ' : 'SHARED THIS MONTH') + '</div><div class="su-total-v">' + money(total) + '</div></div>' +
       '<div class="su-card">' + bars + '</div>' + verdict +
-      '<div class="su-opt" onclick="SettleUpService.chooseRatio()"><span>' + (el ? 'Αναλογία' : 'Split ratio') + '</span><b>' + ratioText + ' ›</b></div>' +
+      '<div class="su-opt" onclick="SettleUpService.showSetup()"><span>' + (el ? 'Συμμετέχουν' : 'Taking part') + '</span><b>' + whoText + ' ›</b></div>' +
+      (r.members.length === 2
+        ? '<div class="su-opt" onclick="SettleUpService.chooseRatio()"><span>' + (el ? 'Αναλογία' : 'Split ratio') + '</span><b>' + ratioText + ' ›</b></div>'
+        : '<div class="su-opt" onclick="SettleUpService.showSetup()"><span>' + (el ? 'Αναλογία' : 'Split ratio') + '</span><b>' + (el ? 'Ίσα μερίδια ›' : 'Equal shares ›') + '</b></div>') +
       '<div class="su-opt" onclick="SettleUpService.showSettings()"><span>' + (el ? 'Τι είναι κοινό' : 'What is shared') + '</span><b>' + (el ? 'Κατηγορίες & λογαριασμοί ›' : 'Categories & accounts ›') + '</b></div>' +
+      '<div class="su-opt" onclick="SettleUpService.disable()"><span class="su-danger">' + (el ? 'Απενεργοποίηση' : 'Turn off') + '</span><span></span></div>' +
       '<div class="su-note">' + (el ? 'Μετράει από ' : 'Counting from ') + startText + '</div>' +
       '<div class="su-sect">' + (el ? 'ΚΟΙΝΑ ΕΞΟΔΑ ΜΗΝΑ (' : 'SHARED THIS MONTH (') + r.month.sharedCount + ')</div>' +
       (rows ? '<div class="su-card su-list">' + rows + '</div>' : '<div class="su-note">' + (el ? 'Δεν υπάρχουν κοινά έξοδα αυτόν τον μήνα.' : 'No shared expenses this month.') + '</div>');
+  }
+
+  // Draft while choosing participants and ratio: { ids: {id:true}, pct: number }
+  var _draft = null;
+  function initDraft() {
+    var members = getMembers();
+    var myId = S().currentUser ? S().currentUser.id : null;
+    var cur = getSettings();
+    var ids = {}, curIds = participantIds(cur);
+    if (curIds.length >= 2) curIds.forEach(function (id) { ids[id] = true; });
+    else if (members.length === 2) members.forEach(function (m) { ids[m.id] = true; });
+    else if (myId) ids[myId] = true;
+    var pct = 50;
+    if (curIds.length === 2 && cur.ratio) pct = Math.round((cur.ratio[curIds[0]] / (cur.ratio[curIds[0]] + cur.ratio[curIds[1]])) * 100);
+    _draft = { ids: ids, pct: pct };
+  }
+  function draftIds() { return getMembers().filter(function (m) { return _draft && _draft.ids[m.id]; }); }
+
+  function renderSetup() {
+    var el = isEl();
+    if (!_draft) initDraft();
+    var colors = ['#38bdf8', '#f472b6', '#a78bfa', '#fbbf24', '#4ade80'];
+    var members = getMembers();
+    var chosen = draftIds();
+    var rows = members.map(function (m, i) {
+      var on = !!_draft.ids[m.id];
+      var c = colors[i % colors.length];
+      return '<div class="su-row su-pick" onclick="SettleUpService.toggleParticipant(\'' + esc(m.id) + '\')"><span class="su-row-n su-who">' +
+        '<span class="su-avatar" style="background:' + c + '22;color:' + c + '">' + esc(String(m.name).charAt(0).toUpperCase()) + '</span>' + esc(m.name) + '</span>' +
+        '<span class="su-check' + (on ? ' su-check-on' : '') + '">' + (on ? '<i class="fa-solid fa-check"></i>' : '') + '</span></div>';
+    }).join('');
+    var ratioHtml;
+    if (chosen.length === 2) {
+      var presets = [50, 60, 40, 70];
+      var isPreset = presets.indexOf(_draft.pct) !== -1;
+      ratioHtml = '<div class="su-seg su-seg-full">' + presets.map(function (p) {
+        return '<span class="' + (_draft.pct === p ? 'su-on-sh' : '') + '" onclick="SettleUpService.setDraftRatio(' + p + ')">' + p + '/' + (100 - p) + '</span>';
+      }).join('') + '<span class="' + (!isPreset ? 'su-on-sh' : '') + '" onclick="SettleUpService.customRatio()">' + (isPreset ? (el ? 'Άλλη' : 'Other') : _draft.pct + '/' + (100 - _draft.pct)) + '</span></div>' +
+        '<div class="su-note">' + esc(chosen[0].name) + ' ' + _draft.pct + '% · ' + esc(chosen[1].name) + ' ' + (100 - _draft.pct) + '%</div>';
+    } else if (chosen.length > 2) {
+      ratioHtml = '<div class="su-note">' + (el ? 'Ίσα μερίδια ανάμεσα σε ' + chosen.length + ' άτομα.' : 'Equal shares between ' + chosen.length + ' people.') + '</div>';
+    } else {
+      ratioHtml = '<div class="su-note">' + (el ? 'Διάλεξε τουλάχιστον 2 άτομα.' : 'Choose at least 2 people.') + '</div>';
+    }
+    var enabled = isEnabled();
+    var start = enabled ? (getSettings().start_date || firstOfThisMonth()) : firstOfThisMonth();
+    var canSave = chosen.length >= 2;
+    return (enabled ? '<div class="su-opt" onclick="SettleUpService.showMain()"><b>‹ ' + (el ? 'Πίσω' : 'Back') + '</b><span></span></div>' : '') +
+      '<div class="su-setup-h">' + (el ? 'Ποιοι μοιράζονται τα έξοδα;' : 'Who shares expenses?') + '</div>' +
+      '<div class="su-note" style="margin-top:4px">' + (el ? 'Μόνο αυτοί χρωστάνε ή παίρνουν χρήματα. Ό,τι πληρώνουν οι υπόλοιποι (π.χ. τα παιδιά) δεν μετράει.'
+        : 'Only they owe or get money. What the others (e.g. children) pay is not counted.') + '</div>' +
+      '<div class="su-card" style="margin-top:12px">' + rows + '</div>' +
+      '<div class="su-sect">' + (el ? 'ΑΝΑΛΟΓΙΑ' : 'SPLIT') + '</div>' + ratioHtml +
+      '<div class="su-note">' + (el ? 'Μετράει από ' : 'Counting from ') + start.split('-').reverse().join('/') + (enabled ? '' : (el ? '. Προηγούμενες κινήσεις δεν μετράνε.' : '. Earlier transactions are not counted.')) + '</div>' +
+      '<button type="button" class="su-btn" style="margin-top:16px"' + (canSave ? '' : ' disabled') + ' onclick="SettleUpService.saveSetup()">' +
+      (enabled ? (el ? 'Αποθήκευση' : 'Save') : (el ? 'Ενεργοποίηση' : 'Turn on')) + '</button>';
   }
 
   function renderSettings() {
@@ -395,13 +478,102 @@
   // ---------------- actions ----------------
 
   function open() {
-    _view = 'main';
-    ensureSettings();
+    _draft = null;
+    _view = isEnabled() ? 'main' : 'setup';
     render();
     if (typeof openModal === 'function') openModal('settle-up-modal');
-    if (!_loaded) {
-      _loaded = true;
-      loadFromCloud().then(render);
+    _loadedFor = null;
+    ensureLoaded();
+  }
+
+  function showSetup() { initDraft(); _view = 'setup'; render(); }
+  function toggleParticipant(id) {
+    if (!_draft) initDraft();
+    if (_draft.ids[id]) delete _draft.ids[id]; else _draft.ids[id] = true;
+    render();
+  }
+  function setDraftRatio(pct) { if (!_draft) initDraft(); _draft.pct = pct; render(); }
+
+  async function customRatio() {
+    var el = isEl();
+    var chosen = draftIds();
+    if (chosen.length !== 2 || typeof showCustomDialog !== 'function') return;
+    var p = showCustomDialog({
+      title: el ? 'Άλλη αναλογία' : 'Custom split',
+      icon: '<i class="fa-solid fa-scale-balanced"></i>',
+      message: '<div class="su-ratio"><label class="su-note" style="margin:0">' + (el ? 'Μερίδιο για ' : 'Share for ') + '<b>' + esc(chosen[0].name) + '</b> (%)</label>' +
+        '<input id="su-custom-pct" type="number" inputmode="numeric" min="1" max="99" value="' + _draft.pct + '" class="su-ratio-btn" style="text-align:center"></div>',
+      showCancel: true,
+      confirmBtnText: el ? 'Εφαρμογή' : 'Apply',
+      cancelBtnText: el ? 'Άκυρο' : 'Cancel'
+    });
+    var val = null;
+    setTimeout(function () {
+      var inp = document.getElementById('su-custom-pct');
+      if (inp) { inp.focus(); inp.addEventListener('input', function () { val = inp.value; }); }
+    }, 50);
+    var ok = await p;
+    var n = Math.round(Number(val == null ? _draft.pct : val));
+    if (ok && n >= 1 && n <= 99) { _draft.pct = n; render(); }
+  }
+
+  async function saveSettings(s) {
+    putSettings(s);
+    var c = client(), fid = familyId();
+    if (c && fid) {
+      try {
+        var res = await c.from('settle_settings').upsert({ family_id: fid, ratio: s.ratio, start_date: s.start_date, updated_by: S().currentUser.id, updated_at: new Date().toISOString() });
+        if (res && res.error) console.warn('[SettleUp] settings save failed:', res.error);
+      } catch (e) { console.warn('[SettleUp] settings save failed:', e); }
+    }
+  }
+
+  function refreshCard() {
+    if (typeof renderPartnerSection === 'function') { try { renderPartnerSection(); } catch (e) { /* ignore */ } }
+  }
+
+  async function saveSetup() {
+    var chosen = draftIds();
+    if (chosen.length < 2) return;
+    var wasEnabled = isEnabled();
+    var ratio = {};
+    if (chosen.length === 2) {
+      ratio[chosen[0].id] = _draft.pct / 100;
+      ratio[chosen[1].id] = (100 - _draft.pct) / 100;
+    } else {
+      chosen.forEach(function (m) { ratio[m.id] = 1; });
+    }
+    var s = { ratio: ratio, start_date: wasEnabled ? (getSettings().start_date || firstOfThisMonth()) : firstOfThisMonth() };
+    _view = 'main';
+    var pending = saveSettings(s);
+    render();
+    refreshCard();
+    if (typeof showSyncToast === 'function') showSyncToast(isEl() ? (wasEnabled ? '✓ Αποθηκεύτηκε' : '✓ Ενεργοποιήθηκε') : (wasEnabled ? '✓ Saved' : '✓ Turned on'), 2000);
+    await pending;
+  }
+
+  async function disable() {
+    var el = isEl();
+    var ok = true;
+    if (typeof showCustomDialog === 'function') {
+      ok = await showCustomDialog({
+        title: el ? 'Απενεργοποίηση' : 'Turn off',
+        icon: '<i class="fa-solid fa-scale-balanced"></i>',
+        message: el ? 'Να σταματήσει ο υπολογισμός «ποιος χρωστάει σε ποιον» για όλη την οικογένεια; Οι κινήσεις σας δεν αλλάζουν.'
+          : 'Stop working out who owes whom for the whole family? Your transactions are not changed.',
+        showCancel: true,
+        confirmBtnText: el ? 'Απενεργοποίηση' : 'Turn off',
+        cancelBtnText: el ? 'Άκυρο' : 'Cancel'
+      });
+    }
+    if (!ok) return;
+    putSettings(null);
+    _draft = null;
+    if (typeof closeModal === 'function') closeModal('settle-up-modal');
+    refreshCard();
+    var c = client(), fid = familyId();
+    if (c && fid) {
+      try { await c.from('settle_settings').delete().eq('family_id', fid); } catch (e) { console.warn('[SettleUp] turn off failed:', e); }
     }
   }
 
@@ -443,7 +615,9 @@
 
   async function chooseRatio() {
     var el = isEl();
-    var members = getMembers();
+    var cur = getSettings();
+    var ids = participantIds(cur);
+    var members = getMembers().filter(function (m) { return ids.indexOf(m.id) !== -1; });
     if (members.length !== 2) return;
     var options = [[50, 50], [60, 40], [40, 60], [70, 30], [30, 70]];
     var choice = null;
@@ -466,16 +640,13 @@
       if (accepted && picked.i !== null) choice = options[picked.i];
     }
     if (!choice) return;
-    var s = ensureSettings();
-    s.ratio = {};
-    s.ratio[members[0].id] = choice[0] / 100;
-    s.ratio[members[1].id] = choice[1] / 100;
-    putSettings(s);
+    var ratio = {};
+    ratio[members[0].id] = choice[0] / 100;
+    ratio[members[1].id] = choice[1] / 100;
+    var pending = saveSettings({ ratio: ratio, start_date: cur.start_date || firstOfThisMonth() });
     render();
-    var c = client(), fid = familyId();
-    if (c && fid) {
-      try { await c.from('settle_settings').upsert({ family_id: fid, ratio: s.ratio, start_date: s.start_date, updated_by: S().currentUser.id, updated_at: new Date().toISOString() }); } catch (e) { console.warn('[SettleUp] ratio save failed:', e); }
-    }
+    refreshCard();
+    await pending;
   }
 
   async function settle(fromId, toId, amount) {
@@ -504,7 +675,7 @@
     putSettlements(list);
     render();
     if (typeof showSyncToast === 'function') showSyncToast(el ? '✓ Η εξόφληση καταγράφηκε' : '✓ Settlement recorded', 2500);
-    if (typeof renderPartnerSection === 'function') { try { renderPartnerSection(); } catch (e) { /* ignore */ } }
+    refreshCard();
     var c = client();
     if (c && row.family_id) {
       try {
@@ -531,7 +702,16 @@
     setAccountJoint: setAccountJoint,
     chooseRatio: chooseRatio,
     settle: settle,
-    loadFromCloud: loadFromCloud
+    loadFromCloud: loadFromCloud,
+    ensureLoaded: ensureLoaded,
+    stateKey: stateKey,
+    isEnabled: isEnabled,
+    showSetup: showSetup,
+    toggleParticipant: toggleParticipant,
+    setDraftRatio: setDraftRatio,
+    customRatio: customRatio,
+    saveSetup: saveSetup,
+    disable: disable
   };
   return api;
 }));

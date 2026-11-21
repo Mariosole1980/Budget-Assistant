@@ -14996,3 +14996,13 @@ body {
 .su-ratio { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .su-ratio-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .su-ratio-btn.su-ratio-on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.12); }
+.su-setup-h { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-main); margin-top: 2px; }
+.su-pick { cursor: pointer; }
+.su-who { display: flex; align-items: center; gap: 10px; }
+.su-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex: none; }
+.su-check { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--border-light); display: flex; align-items: center; justify-content: center; flex: none; }
+.su-check-on { background: #38bdf8; border-color: #38bdf8; color: #0b1220; font-size: 13px; }
+.su-seg.su-seg-full { display: flex; width: 100%; }
+.su-seg.su-seg-full span { flex: 1; text-align: center; padding: 8px 4px; }
+.su-danger { color: #f87171; }
+.su-btn:disabled { opacity: 0.4; cursor: default; }
