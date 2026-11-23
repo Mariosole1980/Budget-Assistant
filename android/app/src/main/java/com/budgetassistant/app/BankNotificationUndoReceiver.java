@@ -29,6 +29,7 @@ public class BankNotificationUndoReceiver extends BroadcastReceiver {
                 BankNotificationIngest.ensureRecordedChannel(app);
                 NotificationCompat.Builder builder = new NotificationCompat.Builder(app, BankNotificationIngest.RECORDED_CHANNEL_ID)
                     .setSmallIcon(BankNotificationIngest.smallIcon(app))
+                    .setColor(BankNotificationIngest.BRAND_COLOR)
                     .setContentTitle(ok ? "Η κίνηση αναιρέθηκε" : "Δεν έγινε αναίρεση")
                     .setContentText(ok
                         ? "Μεταφέρθηκε στον κάδο της εφαρμογής."
@@ -36,6 +37,8 @@ public class BankNotificationUndoReceiver extends BroadcastReceiver {
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(true);
+                android.graphics.Bitmap logo = BankNotificationIngest.largeIcon(app);
+                if (logo != null) builder.setLargeIcon(logo);
                 if (ok) builder.setTimeoutAfter(5000);
                 try {
                     NotificationManagerCompat.from(app).notify(notifId, builder.build());

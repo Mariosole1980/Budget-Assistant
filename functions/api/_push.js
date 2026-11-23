@@ -41,7 +41,7 @@ export function buildFcmMessage(token, { title, body, data }) {
       token,
       notification: { title: String(title).slice(0, 200), body: String(body).slice(0, 500) },
       data: stringData,
-      android: { priority: 'HIGH', notification: { icon: 'ic_stat_icon_config_sample', sound: 'default' } }
+      android: { priority: 'HIGH', notification: { icon: 'ic_stat_icon_config_sample', color: '#0F1219', sound: 'default' } }
     }
   };
 }

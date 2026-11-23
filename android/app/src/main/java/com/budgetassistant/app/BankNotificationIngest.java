@@ -6,6 +6,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Build;
 import android.util.Log;
@@ -369,6 +371,19 @@ public final class BankNotificationIngest {
         return sign + String.format(Locale.GERMANY, "%.2f", amount) + " €";
     }
 
+    // Same look as the app's other notifications: dark accent, the real logo as
+    // the large icon (the status-bar icon is the logo's white silhouette).
+    static final int BRAND_COLOR = Color.parseColor("#0F1219");
+
+    static Bitmap largeIcon(Context context) {
+        try {
+            int res = context.getResources().getIdentifier("ic_notification_large", "drawable", context.getPackageName());
+            return res != 0 ? BitmapFactory.decodeResource(context.getResources(), res) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     static int smallIcon(Context context) {
         int res = context.getResources().getIdentifier("ic_stat_icon_config_sample", "drawable", context.getPackageName());
         return res != 0 ? res : context.getApplicationInfo().icon;
@@ -428,10 +443,12 @@ public final class BankNotificationIngest {
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(details))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setColor(Color.parseColor("#10B981"))
+                .setColor(BRAND_COLOR)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(openPi);
+            Bitmap logo = largeIcon(context);
+            if (logo != null) builder.setLargeIcon(logo);
             if (!txId.isEmpty() && hasSplit) {
                 Intent toggle = new Intent(context, BankNotificationSplitReceiver.class);
                 toggle.putExtra(BankNotificationSplitReceiver.EXTRA_TRANSACTION, tx.toString());
