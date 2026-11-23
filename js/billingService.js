@@ -34,7 +34,9 @@ function openPremiumModal(featureKey) {
 
 // Updates the Premium modal + Settings Hub badge to reflect current status.
 function updatePremiumUI() {
-  const active = isPremium();
+  // Purchase UI follows what was bought; a running trial still lets you buy.
+  const active = (typeof hasPurchasedPro === 'function') ? hasPurchasedPro() : isPremium();
+  const trial = (typeof getProTrialInfo === 'function') ? getProTrialInfo() : { active: false };
   const banner = document.getElementById('premium-active-banner');
   const buyBtn = document.getElementById('premium-purchase-btn');
   const cardBtn = document.getElementById('premium-pay-card-btn');
@@ -75,17 +77,23 @@ function updatePremiumUI() {
       chooseHeading.parentElement.style.display = active ? 'none' : 'flex';
     }
   }
+  const el = state.lang === 'el';
+  const priceLabel = (typeof PremiumService !== 'undefined' && PremiumService.PRICE_EUR ? PremiumService.PRICE_EUR : 14.99).toFixed(2).replace('.', ',') + ' €';
   if (badge) {
-    badge.textContent = active
-      ? (state.lang === 'el' ? 'Ενεργό' : 'Active')
-      : (state.lang === 'el' ? 'Αναβάθμισε' : 'Upgrade');
+    badge.textContent = active ? (el ? 'Ενεργό' : 'Active')
+      : trial.active ? (el ? 'Δοκιμή' : 'Trial')
+        : (el ? 'Αναβάθμισε' : 'Upgrade');
     badge.style.background = active ? 'rgba(34,197,94,0.2)' : 'rgba(255,193,7,0.2)';
     badge.style.color = active ? '#22c55e' : '#ffc107';
   }
   if (subtitle) {
     subtitle.textContent = active
-      ? (state.lang === 'el' ? 'Όλα τα features ξεκλειδωμένα' : 'All features unlocked')
-      : (state.lang === 'el' ? 'Αυτόματη καταγραφή, ανάλυση, AI — εφάπαξ' : 'Auto-record, analysis, AI — one-time');
+      ? (el ? '✓ Ενεργό για πάντα, για όλο το σπίτι' : '✓ Active forever, for the whole household')
+      : (el ? priceLabel + ' εφάπαξ · όλο το σπίτι · χωρίς συνδρομή' : priceLabel + ' one-time · whole household · no subscription');
+    subtitle.style.color = active ? '#4ade80' : '';
+  }
+  if (typeof window !== 'undefined' && window.ProTrialService) {
+    try { window.ProTrialService.renderMoreCard(); } catch (e) { }
   }
 
   const footnoteEl = document.querySelector('#premium-modal [data-i18n="premium_footnote"]');

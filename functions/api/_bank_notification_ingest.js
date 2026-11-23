@@ -16,6 +16,7 @@
 // of inserting a duplicate.
 
 import parserModule from '../../js/bankNotificationParser.js';
+import { isTrialActive } from './_pro_trial.js';
 import { inferCategoryFromDescription, NOTIFICATION_TX_PREFIX, linkNotificationTransactions } from './_bank_service.js';
 
 const BankNotificationParser = parserModule && parserModule.classifyForAutoRecord
@@ -231,7 +232,10 @@ export async function ingestBankNotification(db, userId, notification) {
     return r.ok ? r.json().catch(() => []) : [];
   };
   // Automatic recording is part of PRO (own purchase or the household's).
-  const profileRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=family_id,premium_active&limit=1`, { headers });
+  // pro_trial_until comes from pro-trial-migration.sql; fall back without it.
+  const profileBase = `${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=`;
+  let profileRes = await fetch(profileBase + 'family_id,premium_active,pro_trial_until', { headers });
+  if (!profileRes.ok) profileRes = await fetch(profileBase + 'family_id,premium_active', { headers });
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
   const me = (Array.isArray(profiles) && profiles[0]) || {};
   // Family members record shared transactions by default (the app's default view
@@ -293,12 +297,19 @@ export async function ingestBankNotification(db, userId, notification) {
   };
 }
 
-/** PRO bought by this user or by anyone in their family (one licence per household). */
-export async function isHouseholdPro(db, headers, me) {
+/**
+ * PRO bought by this user or by anyone in their family (one licence per
+ * household), or a running 7-day PRO trial in the household.
+ */
+export async function isHouseholdPro(db, headers, me, now = Date.now()) {
   if (me && me.premium_active === true) return true;
+  if (me && isTrialActive(me, now)) return true;
   if (!me || !me.family_id) return false;
   try {
-    const res = await fetch(`${db.supabaseUrl}/rest/v1/profiles?family_id=eq.${encodeURIComponent(me.family_id)}&premium_active=eq.true&select=id&limit=1`, { headers });
+    const base = `${db.supabaseUrl}/rest/v1/profiles?family_id=eq.${encodeURIComponent(me.family_id)}&limit=1&select=id`;
+    const trial = encodeURIComponent(`(premium_active.eq.true,pro_trial_until.gt.${new Date(now).toISOString()})`);
+    let res = await fetch(`${base}&or=${trial}`, { headers });
+    if (!res.ok) res = await fetch(`${base}&premium_active=eq.true`, { headers });
     if (!res.ok) return false;
     const rows = await res.json();
     return Array.isArray(rows) && rows.length > 0;

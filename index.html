@@ -670,6 +670,8 @@
       <script src="js/transactionListService.js"></script>
       <!-- Premium Entitlements & API Resolution Subsystem (loaded before app.js) -->
       <script src="js/premiumEntitlementService.js"></script>
+      <script src="js/proTrialService.js"></script>
+      <script src="js/welcomeIntro.js"></script>
       <!-- Stats Period Navigation & Header Sync Subsystem (loaded before app.js) -->
       <script src="js/statsPeriodService.js"></script>
       <!-- In-App Calculator Keypad Subsystem (loaded before app.js) -->
@@ -1023,7 +1025,7 @@
           </div>
         </div>
         <!-- Safe-to-Spend Smart Status Bar (Option B) -->
-        <div id="ai-check-bar" class="ai-check-bar" onclick="openSafeToSpendModal()" style="cursor: pointer;" role="button" aria-label="Ημερήσιο Περιθώριο Δαπανών">
+        <div id="ai-check-bar" class="ai-check-bar" onclick="handleStsBarClick()" style="cursor: pointer;" role="button" aria-label="Ημερήσιο Περιθώριο Δαπανών">
           <div class="ai-check-content">
             <div class="ai-check-badge">
               <i class="fa-solid fa-shield-halved"></i>
@@ -1047,6 +1049,8 @@
 
         <!-- Scrollable transactions area -->
         <div class="trans-scroll-content">
+          <!-- PRO trial nudge (js/proTrialService.js) -->
+          <div id="pro-trial-nudge-slot" hidden></div>
           <!-- Grouped Transactions List -->
           <div id="transactions-list" style="margin-top: 8px;">
             <!-- Dynamically populated day groups and transactions -->
@@ -1491,13 +1495,14 @@
                     <span class="settings-item-label" data-i18n="settings_premium_title"
                       style="font-weight:800; font-family:'Outfit',sans-serif; font-size:15px; color:#fbbf24;">⭐ Premium
                       Lifetime</span>
-                    <span id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">Ξεκλείδωσε όλα τα features — εφάπαξ</span>
+                    <span id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">14,99 € εφάπαξ · όλο το σπίτι · χωρίς συνδρομή</span>
                   </div>
                 </div>
                 <span id="hub-premium-badge"
                   style="font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);flex-shrink:0;">Αναβάθμισε</span>
                 <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;margin-left:4px;"></i>
               </div>
+              <div id="hub-pro-trial-slot" hidden></div>
             </div>
 
             <!-- Group: Οικονομικά Εργαλεία -->

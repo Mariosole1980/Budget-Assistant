@@ -29,7 +29,27 @@
   function euro(n) { return Number(n).toFixed(2).replace('.', ',') + ' €'; }
   function proPrice() { var p = PS(); return p ? p.PRICE_EUR : 14.99; }
   function aiPlusPrice() { var p = PS(); return p && p.AI_PLUS_PRICE_EUR ? p.AI_PLUS_PRICE_EUR : 1.99; }
-  function pro() { return typeof isPremium === 'function' ? !!isPremium() : false; }
+  // PRO actually bought (own or household). A running trial still shows the buy screen.
+  function pro() {
+    if (typeof hasPurchasedPro === 'function') return !!hasPurchasedPro();
+    if (typeof window !== 'undefined' && typeof window.hasPurchasedPro === 'function') return !!window.hasPurchasedPro();
+    return typeof isPremium === 'function' ? !!isPremium() : false;
+  }
+  function trialInfo() {
+    var fn = (typeof getProTrialInfo === 'function') ? getProTrialInfo : (typeof window !== 'undefined' ? window.getProTrialInfo : null);
+    return typeof fn === 'function' ? fn() : { active: false, eligible: false, signedIn: true };
+  }
+  function trialHtml() {
+    var el = isEl();
+    var tr = trialInfo();
+    if (tr.active) {
+      return '<div class="pm-usage-r" style="margin:10px 0 0;color:#fbbf24"><span>⏳ ' + (el ? 'Δοκιμή PRO: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα') : 'PRO trial: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' day left' : ' days left')) + '</span><span></span></div>';
+    }
+    if (tr.eligible || !tr.signedIn) {
+      return '<div style="height:8px"></div><button type="button" class="pm-btn pm-btn-ghost" onclick="closeModal(\'premium-modal\'); ProTrialService.openSheet(\'plans\')">' + (el ? 'Δοκίμασε 7 μέρες δωρεάν' : 'Try 7 days free') + '</button>';
+    }
+    return '';
+  }
   function isNative() {
     return typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
   }
@@ -106,7 +126,7 @@
       '<div class="pm-buy-desc">' + (el
         ? 'Μία πληρωμή για <b>όλο το νοικοκυριό</b>: ισχύει για όλα τα μέλη της οικογένειάς σας. Χωρίς συνδρομή.'
         : 'One payment for <b>the whole household</b>: it covers every member of your family. No subscription.') + '</div>' +
-      buyBtn + '</div>' +
+      buyBtn + trialHtml() + '</div>' +
       aiPlusHtml(false) +
       '</div>';
   }
@@ -225,6 +245,10 @@
     var titles = { budgets: el ? 'Προϋπολογισμοί' : 'Budgets', members: el ? 'Οικογένεια' : 'Family', currency: el ? 'Νομίσματα' : 'Currencies', ai: 'AI', receipts: 'AI' };
     var buttons = '';
     var showPro = !pro();
+    var tr = trialInfo();
+    if (showPro && !def.ai && !tr.active && (tr.eligible || !tr.signedIn)) {
+      buttons += '<button type="button" class="pm-btn pm-btn-gold" onclick="closeModal(\'limit-sheet-modal\'); ProTrialService.openSheet(\'' + kind + '\')">' + (el ? 'Δοκίμασε 7 μέρες δωρεάν' : 'Try 7 days free') + '</button><div style="height:8px"></div>';
+    }
     if (showPro) {
       var label = def.ai
         ? (el ? 'PRO: ' + limitsFor('pro')[def.ai] + ' τον μήνα · ' : 'PRO: ' + limitsFor('pro')[def.ai] + ' a month · ') + euro(proPrice())

@@ -107,6 +107,8 @@ const ASSETS = [
   'js/modalBackdropService.js',
   'js/transactionListService.js',
   'js/premiumEntitlementService.js',
+  'js/proTrialService.js',
+  'js/welcomeIntro.js',
   'js/statsPeriodService.js',
   'js/calculatorKeypadService.js',
   'js/swipeNavigationService.js',

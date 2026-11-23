@@ -55,6 +55,69 @@
    * localStorage is only a cache for faster UI; it is NOT a security boundary.
    */
   function isPremium() {
+    return hasPurchasedPro() || getProTrialInfo().active;
+  }
+
+  function _readCache(key) {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function _householdProfiles() {
+    var appState = _getState();
+    var me = appState.userProfile || _readCache('cached_user_profile');
+    var fam = (appState.familyProfiles && appState.familyProfiles.length) ? appState.familyProfiles : (_readCache('cached_family_profiles') || []);
+    var list = Array.isArray(fam) ? fam.slice() : [];
+    if (me && !list.some(function (p) { return p && p.id === me.id; })) list.push(me);
+    return list.filter(Boolean);
+  }
+
+  var TRIAL_DAYS = 7;
+
+  /**
+   * The 7-day PRO trial (once per household, started via /api/pro-trial).
+   * active: running now (anyone in the household); used: someone already had it;
+   * eligible: signed in, no PRO bought, never used.
+   */
+  function getProTrialInfo(now) {
+    var t = typeof now === 'number' ? now : Date.now();
+    var list = _householdProfiles();
+    var best = null;
+    var used = false;
+    list.forEach(function (p) {
+      if (p.pro_trial_started_at || p.pro_trial_until) used = true;
+      if (!p.pro_trial_until) return;
+      var until = new Date(p.pro_trial_until).getTime();
+      if (!isNaN(until) && until > t && (!best || until > best.until)) {
+        best = { until: until, startedAt: p.pro_trial_started_at ? new Date(p.pro_trial_started_at).getTime() : (until - TRIAL_DAYS * 86400000) };
+      }
+    });
+    var latest = null;
+    list.forEach(function (p) {
+      var u = p.pro_trial_until ? new Date(p.pro_trial_until).getTime() : NaN;
+      if (!isNaN(u) && (latest == null || u > latest)) latest = u;
+    });
+    var appState = _getState();
+    var signedIn = !!(appState.currentUser && !appState.guestMode);
+    var purchased = hasPurchasedPro();
+    return {
+      active: !!best,
+      until: best ? best.until : latest,
+      startedAt: best ? best.startedAt : null,
+      daysLeft: best ? Math.max(1, Math.ceil((best.until - t) / 86400000)) : 0,
+      hoursLeft: best ? Math.max(0, Math.round((best.until - t) / 3600000)) : 0,
+      used: used,
+      expiredAt: (!best && latest != null && latest <= t) ? latest : null,
+      eligible: !purchased && !used && !best,
+      signedIn: signedIn
+    };
+  }
+
+  /** PRO actually bought by this user or someone in the household (no trial). */
+  function hasPurchasedPro() {
     var appState = _getState();
     // If connected to family, 1 license covers the whole household
     if (appState.familyProfiles && appState.familyProfiles.length > 0) {
@@ -260,6 +323,8 @@
     PREMIUM_LIMITS: PREMIUM_LIMITS,
     PREMIUM_PRICE_EUR: PREMIUM_PRICE_EUR,
     isPremium: isPremium,
+    hasPurchasedPro: hasPurchasedPro,
+    getProTrialInfo: getProTrialInfo,
     getPremiumStatus: getPremiumStatus,
     requirePremium: requirePremium,
     getBackendApiUrl: getBackendApiUrl,
@@ -276,6 +341,8 @@
     window.PREMIUM_LIMITS = PREMIUM_LIMITS;
     window.PREMIUM_PRICE_EUR = PREMIUM_PRICE_EUR;
     window.isPremium = isPremium;
+    window.hasPurchasedPro = hasPurchasedPro;
+    window.getProTrialInfo = getProTrialInfo;
     window.getPremiumStatus = getPremiumStatus;
     window.requirePremium = requirePremium;
     window.getBackendApiUrl = getBackendApiUrl;
