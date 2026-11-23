@@ -14,8 +14,9 @@ function sbHeaders(key) {
 }
 
 /**
- * Recipient's token, only when sender and recipient share a family.
- * Returns { token } or { reason }.
+ * Recipient's Android (FCM) token, only when sender and recipient share a
+ * family. Returns { ok: true, token } (token may be null: the recipient may
+ * only have the web app, reached by Web Push) or { reason }.
  */
 export async function resolveFamilyRecipient(db, senderId, recipientId) {
   if (!recipientId || recipientId === senderId) return { reason: 'INVALID_RECIPIENT' };
@@ -28,8 +29,7 @@ export async function resolveFamilyRecipient(db, senderId, recipientId) {
   const sender = (rows || []).find(r => r.id === senderId);
   const recipient = (rows || []).find(r => r.id === recipientId);
   if (!sender || !recipient || !sender.family_id || sender.family_id !== recipient.family_id) return { reason: 'NOT_SAME_FAMILY' };
-  if (!recipient.fcm_token) return { reason: 'NO_TOKEN' };
-  return { token: recipient.fcm_token };
+  return { ok: true, token: recipient.fcm_token || null };
 }
 
 /** FCM v1 message body. data values must be strings. */

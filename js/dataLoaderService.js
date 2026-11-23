@@ -154,6 +154,46 @@
     }
   }
 
+/**
+ * Incremental transaction load for loadData(): applies the rows changed since
+ * the stored cursor (and the deletions) to the local copy. Returns false when a
+ * full fetch is needed: no incremental support, no baseline, the daily full
+ * reconcile is due, the local cache belongs to another account, or any error.
+ */
+async function loadChangedTransactionsOnly(userId) {
+  const svc = (typeof globalThis !== 'undefined' && globalThis.SupabaseRealtimeService) || null;
+  const fn = (name) => (svc && typeof svc[name] === 'function') ? svc[name] : null;
+  const ensure = fn('ensureIncrementalSyncCapability');
+  const shouldFull = fn('shouldFullSync');
+  const fetchTx = fn('fetchIncrementalTransactions');
+  const fetchTombs = fn('fetchIncrementalTombstones');
+  const apply = fn('applyIncrementalTransactions');
+  const getCursors = fn('getSyncCursors');
+  const saveCursors = fn('saveSyncCursors');
+  const tableCursor = fn('getTableCursor');
+  if (!ensure || !shouldFull || !fetchTx || !fetchTombs || !apply || !getCursors || !saveCursors || !tableCursor) return false;
+  try {
+    const owner = localStorage.getItem('offline_transactions_owner');
+    if (!owner || owner !== userId) return false;
+    if (!(await ensure()) || shouldFull()) return false;
+    const cursors = getCursors();
+    const timeout = (typeof promiseTimeout === 'function') ? promiseTimeout : ((p) => p);
+    const [txResult, tombResult] = await timeout(Promise.all([
+      fetchTx(tableCursor(cursors, 'transactions')),
+      fetchTombs(tableCursor(cursors, 'transactions_tombstones'))
+    ]), 15000);
+    apply((txResult && txResult.rows) || [], (tombResult && tombResult.rows) || []);
+    const next = { ...getCursors() };
+    if (txResult && txResult.nextCursor) next.transactions = txResult.nextCursor;
+    if (tombResult && tombResult.nextCursor) next.transactions_tombstones = tombResult.nextCursor;
+    saveCursors(next);
+    return true;
+  } catch (err) {
+    console.warn('[loadData] incremental load failed, doing a full fetch:', err && err.message ? err.message : err);
+    return false;
+  }
+}
+
 async function loadData() {
   // Cancel any pending realtime debounce timer to prevent stale DB events
   // from overwriting the fresh data we are about to fetch.
@@ -237,6 +277,16 @@ async function loadData() {
       const pageSize = 1000;
       let hasMore = true;
 
+      // EGRESS: with a local copy of this user's data and a sync cursor, fetch
+      // only what changed since the last sync (as forceSyncNow does) instead of
+      // every transaction of the household on every app open. The full fetch
+      // still runs the first time, every 24h (shouldFullSync) and on any error.
+      const usedIncremental = await loadChangedTransactionsOnly(userId);
+      if (usedIncremental) {
+        allTransactions = (state.transactions || []).filter(t => t && t.status !== 'deleted');
+        hasMore = false;
+      }
+
       while (hasMore) {
         let transQuery = state.supabaseClient
           .from('transactions')
@@ -280,10 +330,13 @@ async function loadData() {
       // active. Clean any stale local tombstone/trash entries that claim a
       // cloud-active transaction was permanently deleted (this is what caused
       // "dozens of transactions disappeared from web after refresh").
-      try {
-        reconcileStaleTombstones(allTransactions);
-      } catch (reconcileErr) {
-        console.warn('[DataIntegrity] reconcileStaleTombstones failed in loadData:', reconcileErr);
+      // Only a full fetch is the cloud's complete active set.
+      if (!usedIncremental) {
+        try {
+          reconcileStaleTombstones(allTransactions);
+        } catch (reconcileErr) {
+          console.warn('[DataIntegrity] reconcileStaleTombstones failed in loadData:', reconcileErr);
+        }
       }
 
       let categories = catsRes.data || [];
@@ -552,7 +605,7 @@ async function loadData() {
 
       // Establish incremental sync cursor baseline from full fetch
       try {
-        if (typeof getSyncCursors === 'function' && typeof saveSyncCursors === 'function') {
+        if (!usedIncremental && typeof getSyncCursors === 'function' && typeof saveSyncCursors === 'function') {
           const cursors = getSyncCursors();
           const nextCursors = { ...cursors };
           if (allTransactions.length > 0) {
@@ -863,6 +916,7 @@ function loadOfflineData() {
 
   return {
     loadData,
+    loadChangedTransactionsOnly,
     loadOfflineData,
     autoHealUserCategories
   };

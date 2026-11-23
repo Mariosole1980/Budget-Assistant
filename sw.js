@@ -108,6 +108,7 @@ const ASSETS = [
   'js/transactionListService.js',
   'js/premiumEntitlementService.js',
   'js/proTrialService.js',
+  'js/webPushService.js',
   'js/welcomeIntro.js',
   'js/statsPeriodService.js',
   'js/calculatorKeypadService.js',
@@ -169,6 +170,35 @@ self.addEventListener('activate', (e) => {
       });
     })
   );
+});
+
+// Web Push (family notifications on the installed web app, e.g. iPhone).
+// Payload: { title, body, data } sent encrypted by /api/push-notify.
+self.addEventListener('push', (e) => {
+  let msg = {};
+  try { msg = e.data ? e.data.json() : {}; } catch (_) { msg = { title: 'Budget Assistant', body: e.data ? e.data.text() : '' }; }
+  const data = msg.data || {};
+  e.waitUntil(self.registration.showNotification(msg.title || 'Budget Assistant', {
+    body: msg.body || '',
+    icon: 'icon-192.png?v=100',
+    badge: 'icon-192.png?v=100',
+    tag: data.transaction_id ? 'tx-' + data.transaction_id : undefined,
+    data
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      try {
+        c.postMessage({ type: 'WEB_PUSH_OPENED', data: e.notification.data || {} });
+        if ('focus' in c) return c.focus();
+      } catch (_) { /* next */ }
+    }
+    return self.clients.openWindow('./');
+  })());
 });
 
 // Listen for SKIP_WAITING from page
