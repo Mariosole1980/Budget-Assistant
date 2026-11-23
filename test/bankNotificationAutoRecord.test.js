@@ -429,3 +429,55 @@ test('ingest reads categories without the non-existent hidden column', async () 
   assert.equal(r.recorded, true);
   assert.equal(r.transaction.category, '🛒 Σούπερ Μάρκετ');
 });
+
+// ---------------------------------------------------------------------------
+// Same payment from two alerts (generic bank alert + card alert) or two phones
+// ---------------------------------------------------------------------------
+
+test('near-duplicate rules: generic alert or another phone of the household', async () => {
+  const { isGenericNote, isSameRecording } = await import('../functions/api/_bank_notification_ingest.js');
+  assert.equal(isGenericNote('Eurobank Συναλλαγή'), true);
+  assert.equal(isGenericNote('Τραπεζική Συναλλαγή'), true);
+  assert.equal(isGenericNote('EPASS'), false);
+  assert.equal(isSameRecording('Eurobank Συναλλαγή', 'EPASS', true), true);
+  assert.equal(isSameRecording('EPASS', 'Eurobank Συναλλαγή', true), true);
+  assert.equal(isSameRecording('EPASS', 'E-PASS', false), true, 'partner phone, same merchant');
+  assert.equal(isSameRecording('EPASS', 'EPASS', true), false, 'same phone, same merchant = second purchase');
+  assert.equal(isSameRecording('EPASS', 'SKLAVENITIS', false), false);
+});
+
+test('card alert after the generic alert fills in the merchant instead of a second row', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const generic = { id: 'tx-generic', user_id: USER, note: 'Eurobank Συναλλαγή', amount: 15.5, type: 'expense', status: 'active', bank_transaction_id: 'notif:generic' };
+  const log = fakeSupabase({ transactions: [generic] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_MERGED');
+  assert.equal(r.transactionId, 'tx-generic');
+  assert.equal(log.inserts.length, 0);
+  assert.equal(log.patches[0].id, 'tx-generic');
+  assert.match(log.patches[0].body.note, /SKLAVENITIS/);
+});
+
+test('generic alert after the card alert is dropped', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const card = { id: 'tx-card', user_id: USER, note: 'SKLAVENITIS', amount: 15.5, type: 'expense', status: 'active', bank_transaction_id: 'notif:card' };
+  const log = fakeSupabase({ transactions: [card] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ text: 'Χρέωση λογαριασμού 15,50 EUR' }));
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_SIMILAR');
+  assert.equal(log.inserts.length, 0);
+  assert.equal(log.patches.length, 0, 'the better row is kept as it is');
+});
+
+test('near-duplicate lookup asks for same amount, type, day, household and a 20-minute window', async () => {
+  const { findNearDuplicate, NEAR_DUPLICATE_WINDOW_MS } = await import('../functions/api/_bank_notification_ingest.js');
+  let seen = '';
+  global.fetch = async (url) => { seen = decodeURIComponent(url); return res(200, []); };
+  const now = Date.parse('2026-11-22T10:32:12Z');
+  await findNearDuplicate(DB, {}, { userId: USER, familyId: 'fam', amount: 15, type: 'expense', date: '2026-11-22' }, now);
+  assert.match(seen, /or=\(family_id\.eq\.fam,user_id\.eq\.11111111/);
+  assert.match(seen, /amount=eq\.15&type=eq\.expense&date=eq\.2026-11-22/);
+  assert.ok(seen.includes('created_at=gte.' + new Date(now - NEAR_DUPLICATE_WINDOW_MS).toISOString()));
+  assert.match(seen, /status=eq\.active/);
+});

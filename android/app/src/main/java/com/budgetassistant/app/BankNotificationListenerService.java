@@ -1,6 +1,7 @@
 package com.budgetassistant.app;
 
 import android.app.Notification;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -47,6 +48,32 @@ public class BankNotificationListenerService extends NotificationListenerService
     public static final String KEY_ENABLED = "bank_notifications_enabled";
     public static final String KEY_PENDING_QUEUE = "pending_bank_notifications_queue";
     public static final String BANK_CHANNEL_ID = "budget_assistant_bank_alerts_channel";
+    public static final String KEY_LISTENER_CONNECTED_AT = "listener_connected_at";
+    public static final String KEY_LISTENER_DISCONNECTED_AT = "listener_disconnected_at";
+
+    /**
+     * Android sometimes unbinds a notification listener (app update, battery
+     * saving, low memory) and does not bind it again until access is toggled, so
+     * automatic recording silently stops. Ask the system to bind it again; this
+     * is a no-op when it is already bound or access was not granted.
+     */
+    public static void ensureBound(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        try {
+            Set<String> enabled = NotificationManagerCompat.getEnabledListenerPackages(context);
+            if (!enabled.contains(context.getPackageName())) return;
+            requestRebind(new ComponentName(context, BankNotificationListenerService.class));
+        } catch (Exception e) {
+            Log.w(TAG, "requestRebind failed", e);
+        }
+    }
+
+    private void stamp(String key) {
+        try {
+            getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putLong(key, System.currentTimeMillis()).apply();
+        } catch (Exception ignored) { }
+    }
 
     // Package ids of the banks' CURRENT Android apps (verified on Google Play,
     // Nov 2026). The earlier ids did not match the real apps, so only Revolut
@@ -68,13 +95,22 @@ public class BankNotificationListenerService extends NotificationListenerService
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        stamp(KEY_LISTENER_CONNECTED_AT);
         Log.i(TAG, "BankNotificationListenerService connected and active");
     }
 
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
-        Log.w(TAG, "BankNotificationListenerService disconnected");
+        stamp(KEY_LISTENER_DISCONNECTED_AT);
+        Log.w(TAG, "BankNotificationListenerService disconnected, asking to rebind");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(new ComponentName(this, BankNotificationListenerService.class));
+            } catch (Exception e) {
+                Log.w(TAG, "requestRebind after disconnect failed", e);
+            }
+        }
     }
 
     @Override

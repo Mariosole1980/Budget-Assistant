@@ -31,6 +31,15 @@ public class BankNotificationPlugin extends Plugin {
     public void load() {
         super.load();
         registerLiveBroadcastReceiver();
+        BankNotificationListenerService.ensureBound(getContext());
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        // Re-bind the listener whenever the app comes to the front, so automatic
+        // recording recovers on its own after Android dropped it.
+        BankNotificationListenerService.ensureBound(getContext());
     }
 
     private void registerLiveBroadcastReceiver() {
@@ -229,6 +238,9 @@ public class BankNotificationPlugin extends Plugin {
         ret.put("configured", BankNotificationIngest.isConfigured(context));
         ret.put("queued", BankNotificationIngest.queuedCount(context));
         ret.put("deviceId", BankNotificationIngest.getDeviceId(context));
+        SharedPreferences prefs = context.getSharedPreferences(BankNotificationListenerService.PREFS_NAME, Context.MODE_PRIVATE);
+        ret.put("listenerConnectedAt", prefs.getLong(BankNotificationListenerService.KEY_LISTENER_CONNECTED_AT, 0));
+        ret.put("listenerDisconnectedAt", prefs.getLong(BankNotificationListenerService.KEY_LISTENER_DISCONNECTED_AT, 0));
         call.resolve(ret);
     }
 

@@ -145,7 +145,11 @@ function makeSupabaseMock() {
                         }
                     };
                 },
-                select: async () => ({ data: [], error: null })
+                select: () => {
+                    const q = Promise.resolve({ data: [], error: null });
+                    q.in = async (col, ids) => ({ data: ids.filter(id => cloud.transactions.has(String(id))).map(id => ({ id })), error: null });
+                    return q;
+                }
             };
         }
     };
@@ -217,6 +221,8 @@ eval([
     'reconcileStaleTombstones',
     'collectPermanentlyDeletedTxIds',
     'purgePermanentlyDeletedTxIds',
+    'isOwnOrUnowned',
+    'fetchExistingTxIds',
     'autoSyncMissingTransactionsToCloud',
     'mergeAndDeduplicateTransactions',
     'readSyncQueueForMerge',
@@ -592,4 +598,30 @@ test('G3: applyIncrementalTransactions still adds legitimate active transactions
 
     const ids = state.transactions.map(t => String(t.id));
     assert.ok(ids.includes('new-active-1'), 'legitimate active tx added by incremental sync');
+});
+
+// ===========================================================================
+// TEST H: a family member's row that is no longer active in the cloud (deleted
+// on their phone) is never re-uploaded, and never as this user's row.
+// Seen 2026-11-23: a deleted auto-recorded €15 came back active, owned by the
+// partner whose phone still had the stale copy.
+// ===========================================================================
+test('H: partner row and rows deleted on another device are not re-uploaded', async () => {
+    cloud.reset();
+    const partnerId = '33333333-3333-3333-3333-333333333333';
+    const deletedElsewhere = '44444444-4444-4444-4444-444444444444';
+    const fresh = '55555555-5555-5555-5555-555555555555';
+    seedLocalStorage({ offline: [], perm: [] });
+    // deleted on another device: present in the cloud (status deleted)
+    cloud.transactions.set(deletedElsewhere, { id: deletedElsewhere, status: 'deleted' });
+    state.transactions = [
+        makeTx(partnerId, { user_id: 'partner-1' }),
+        makeTx(deletedElsewhere),
+        makeTx(fresh)
+    ];
+    state.supabaseClient = makeSupabaseMock();
+    const missing = await autoSyncMissingTransactionsToCloud([], 'user-1');
+    const uploadedIds = cloud.upserted.map(r => String(r.id));
+    assert.deepStrictEqual(uploadedIds, [fresh]);
+    assert.deepStrictEqual(missing.map(t => String(t.id)), [fresh]);
 });

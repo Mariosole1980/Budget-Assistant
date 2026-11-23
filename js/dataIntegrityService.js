@@ -430,6 +430,34 @@ function purgePermanentlyDeletedTxIds(ids, { writeCloudTombstone = false } = {})
   }
 }
 
+function isOwnOrUnowned(t, userId) {
+  const uid = t && typeof t.user_id === 'string' ? t.user_id.trim() : '';
+  return !uid || uid === 'guest' || uid === 'offline-user' || uid === userId;
+}
+
+/** Ids (from the given list) that exist in the cloud in any status. */
+async function fetchExistingTxIds(ids) {
+  const found = new Set();
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const list = (ids || []).filter(id => uuid.test(id));
+  if (!list.length || !state.supabaseClient) return found;
+  for (let i = 0; i < list.length; i += 100) {
+    const chunk = list.slice(i, i + 100);
+    try {
+      const { data, error } = await _promiseTimeout(
+        state.supabaseClient.from('transactions').select('id').in('id', chunk),
+        15000
+      );
+      if (error) throw error;
+      (data || []).forEach(r => found.add(String(r.id)));
+    } catch (e) {
+      // Unknown state: do not upload what we cannot check.
+      chunk.forEach(id => found.add(id));
+    }
+  }
+  return found;
+}
+
 async function autoSyncMissingTransactionsToCloud(cloudTransactions, userId) {
   if (!state.supabaseClient || !userId) return [];
   const cloudIds = new Set((cloudTransactions || []).map(t => String(t.id)));
@@ -450,6 +478,17 @@ async function autoSyncMissingTransactionsToCloud(cloudTransactions, userId) {
       }
     }
   });
+
+  // Only rows this user created (or wrote offline before signing in) are
+  // rescued. A family member's row missing from the active list was deleted or
+  // changed on their device: re-uploading it would bring it back as active and
+  // make it this user's (seen: a deleted auto-recorded payment came back).
+  const ownMissing = missingInCloud.filter(t => isOwnOrUnowned(t, userId));
+  // The active-only cloud list cannot tell "never uploaded" from "deleted
+  // elsewhere": ask for these ids in any status and skip the ones that exist.
+  const existing = await fetchExistingTxIds(ownMissing.map(t => String(t.id)));
+  missingInCloud.length = 0;
+  ownMissing.forEach(t => { if (!existing.has(String(t.id))) missingInCloud.push(t); });
 
   if (missingInCloud.length > 0) {
     console.info(`[AutoSync] Uploading ${missingInCloud.length} active local transactions to cloud...`);
