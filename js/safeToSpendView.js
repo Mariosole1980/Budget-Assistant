@@ -521,6 +521,33 @@ function getEffectiveMonthlySavingsGoal(baseGoal, progress) {
   };
 }
 
+/**
+ * True while there is nothing to base an allowance on: no income recorded this
+ * month and nothing left to spend. The bar then asks for income instead of
+ * showing a red "€0,00 Over".
+ */
+function isStsWaitingForIncome(stsResult, inputs) {
+  if (!stsResult || stsResult.safeDaily > 0) return false;
+  if (inputs && Number(inputs.balance) > 0) return false;
+  const now = new Date();
+  const key = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const txs = (typeof state !== 'undefined' && state && Array.isArray(state.transactions)) ? state.transactions : [];
+  return !txs.some(t => t && t.type === 'income' && (!t.status || t.status === 'active') && String(t.date || '').slice(0, 7) === key);
+}
+
+/** Tap on the Transactions allowance bar: add income while empty, else the analysis. */
+function handleStsBarClick() {
+  const bar = typeof document !== 'undefined' ? document.getElementById('ai-check-bar') : null;
+  if (bar && bar.classList.contains('sts-empty') && typeof openAddTransactionModal === 'function') {
+    return openAddTransactionModal('income');
+  }
+  if (typeof openSafeToSpendModal === 'function') return openSafeToSpendModal();
+}
+if (typeof window !== 'undefined') {
+  window.handleStsBarClick = handleStsBarClick;
+  window.isStsWaitingForIncome = isStsWaitingForIncome;
+}
+
 function updateSafeToSpendUI() {
   if (typeof SafeToSpendEngine === 'undefined') return;
 
@@ -598,14 +625,31 @@ function updateSafeToSpendUI() {
   const translations = (typeof TRANSLATIONS !== 'undefined' ? TRANSLATIONS : (typeof window !== 'undefined' ? window.TRANSLATIONS : null)) || {};
   const t = (translations && translations[lang]) || {};
 
-  if (transDailyEl) {
+  // A new user with no income yet: a neutral prompt instead of a red "€0,00 Over".
+  const transBar = document.getElementById('ai-check-bar');
+  const needsIncome = isStsWaitingForIncome(stsResult, stsInputs);
+  if (transBar) transBar.classList.toggle('sts-empty', needsIncome);
+  const transActionEl = transBar ? transBar.querySelector('.ai-check-btn-text') : null;
+  if (transActionEl) {
+    transActionEl.textContent = needsIncome
+      ? (lang === 'el' ? '+ Έσοδα' : '+ Income')
+      : (t['sts_bar_action'] || (lang === 'el' ? 'Ανάλυση' : 'Analysis'));
+  }
+  if (needsIncome) {
+    if (transDailyEl) transDailyEl.textContent = lang === 'el' ? 'Βάλε έσοδα για να δεις το ημερήσιο όριο' : 'Add your income to see your daily allowance';
+    if (transSubtitleEl) transSubtitleEl.textContent = '';
+    if (transStatusBadge) transStatusBadge.style.display = 'none';
+  }
+  if (transStatusBadge && !needsIncome) transStatusBadge.style.display = '';
+
+  if (transDailyEl && !needsIncome) {
     transDailyEl.textContent = `${currSym} ${formatDisplayAmount(stsResult.safeDaily)}`;
   }
-  if (transSubtitleEl) {
+  if (transSubtitleEl && !needsIncome) {
     const dayLabel = lang === 'el' ? 'ημ. απομένουν' : 'days left';
     transSubtitleEl.textContent = `• ${stsResult.daysRemaining} ${dayLabel}`;
   }
-  if (transStatusBadge) {
+  if (transStatusBadge && !needsIncome) {
     if (stsResult.status === 'caution') {
       transStatusBadge.textContent = t['sts_status_caution'] || (lang === 'el' ? 'Προσοχή' : 'Caution');
       transStatusBadge.style.color = '#f59e0b';

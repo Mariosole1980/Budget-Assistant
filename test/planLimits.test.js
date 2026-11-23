@@ -35,5 +35,6 @@ test('fetchAiPlan falls back when ai_plus_until does not exist yet', async () =>
   const plan = await fetchAiPlan({ supabaseUrl: 'https://sb.test', supabaseKey: 'k', authToken: 't', userId: 'u1' });
   assert.equal(plan.tier, 'pro');
   assert.deepEqual(plan.limits, { coach: 20, receipts: 20 });
-  assert.equal(seen.length, 2);
+  assert.equal(seen.length, 3);
+  assert.ok(seen[0].includes('pro_trial_until'));
 });

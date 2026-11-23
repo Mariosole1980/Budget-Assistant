@@ -137,6 +137,9 @@
       } else if (typeof window !== 'undefined' && typeof window.updateSafeToSpendUI === 'function') {
         try { window.updateSafeToSpendUI(); } catch (_) {}
       }
+      if (typeof window !== 'undefined' && window.ProTrialService) {
+        try { window.ProTrialService.refresh(); } catch (_) {}
+      }
     }
 
     var lang = appState.lang || 'el';

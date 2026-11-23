@@ -53,7 +53,7 @@ test('updatePremiumUI sets badge to Ενεργό when isPremium is true', () => 
 
   BillingService.updatePremiumUI();
   assert.strictEqual(badgeMock.textContent, 'Ενεργό');
-  assert.strictEqual(subtitleMock.textContent, 'Όλα τα features ξεκλειδωμένα');
+  assert.strictEqual(subtitleMock.textContent, '✓ Ενεργό για πάντα, για όλο το σπίτι');
 });
 
 test('index.html Pro badge and subtitle do NOT have data-i18n that would overwrite status', () => {
