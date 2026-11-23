@@ -264,6 +264,22 @@ export async function ingestBankNotification(db, userId, notification) {
   };
   if (familyId) row.family_id = familyId;
 
+  // The same payment often arrives twice: the bank app posts a generic alert
+  // ("Eurobank Συναλλαγή", no merchant) and a card alert with the merchant, or the
+  // same card is used by two family members' phones. Keep one row.
+  const near = await findNearDuplicate(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date });
+  if (near && isSameRecording(near.note, row.note, near.user_id === userId)) {
+    if (isGenericNote(near.note) && !isGenericNote(row.note) && near.user_id === userId) {
+      await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
+        method: 'PATCH',
+        headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ note: row.note, category: row.category, account_from: row.account_from, updated_at: new Date().toISOString() })
+      }).catch(() => null);
+      return { recorded: false, reason: 'DUPLICATE_MERGED', fingerprint, transactionId: near.id };
+    }
+    return { recorded: false, reason: 'DUPLICATE_SIMILAR', fingerprint, transactionId: near.id };
+  }
+
   const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
     method: 'POST',
     headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
@@ -295,6 +311,51 @@ export async function ingestBankNotification(db, userId, notification) {
       shared
     }
   };
+}
+
+// A row from a notification within this window, same amount, type and day,
+// in the same household, is treated as the same payment.
+export const NEAR_DUPLICATE_WINDOW_MS = 20 * 60 * 1000;
+
+/** "Eurobank Συναλλαγή" / "Τραπεζική Συναλλαγή": the parser found no merchant. */
+export function isGenericNote(note) {
+  const s = String(note || '').trim();
+  return !s || /Συναλλαγή$/i.test(s) || /^Τραπεζική/i.test(s);
+}
+
+function normalizeNote(note) {
+  return String(note || '').toUpperCase().replace(/[^A-Z0-9Α-Ω]+/g, '');
+}
+
+/**
+ * Same payment: one of the two alerts has no merchant (the bank's generic alert
+ * next to its card alert), or another phone of the household recorded the same
+ * merchant. The same phone naming the same merchant twice is a second purchase
+ * (an exact repeat of one alert is caught by the fingerprint).
+ */
+export function isSameRecording(existingNote, newNote, sameUser) {
+  if (isGenericNote(existingNote) || isGenericNote(newNote)) return true;
+  return !sameUser && normalizeNote(existingNote) === normalizeNote(newNote);
+}
+
+/** Most recent auto-recorded row of the household that could be the same payment. */
+export async function findNearDuplicate(db, headers, { userId, familyId, amount, type, date }, now = Date.now()) {
+  try {
+    const since = new Date(now - NEAR_DUPLICATE_WINDOW_MS).toISOString();
+    const owner = familyId
+      ? `or=${encodeURIComponent(`(family_id.eq.${familyId},user_id.eq.${userId})`)}`
+      : `user_id=eq.${encodeURIComponent(userId)}`;
+    const url = `${db.supabaseUrl}/rest/v1/transactions?${owner}` +
+      `&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_ID_PREFIX)}*&status=eq.active` +
+      `&amount=eq.${encodeURIComponent(amount)}&type=eq.${encodeURIComponent(type)}&date=eq.${encodeURIComponent(date)}` +
+      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,user_id,created_at&order=created_at.desc&limit=5`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 /**
