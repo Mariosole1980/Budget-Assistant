@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.net.Uri;
 import android.provider.Settings;
 import android.util.Log;
 import androidx.core.app.NotificationManagerCompat;
@@ -31,7 +34,20 @@ public class BankNotificationPlugin extends Plugin {
     public void load() {
         super.load();
         registerLiveBroadcastReceiver();
-        BankNotificationListenerService.ensureBound(getContext());
+        ListenerWatchdogWorker.schedule(getContext());
+        checkListenerSoon();
+    }
+
+    // A live binding reconnects within a moment of the process starting; only
+    // a listener still missing after that is treated as stuck.
+    private void checkListenerSoon() {
+        final Context ctx = getContext().getApplicationContext();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            SharedPreferences prefs = ctx.getSharedPreferences(BankNotificationListenerService.PREFS_NAME, Context.MODE_PRIVATE);
+            if (prefs.getBoolean(BankNotificationListenerService.KEY_ENABLED, true)) {
+                BankNotificationListenerService.ensureBound(ctx);
+            }
+        }, 4000);
     }
 
     @Override
@@ -39,7 +55,7 @@ public class BankNotificationPlugin extends Plugin {
         super.handleOnResume();
         // Re-bind the listener whenever the app comes to the front, so automatic
         // recording recovers on its own after Android dropped it.
-        BankNotificationListenerService.ensureBound(getContext());
+        checkListenerSoon();
     }
 
     private void registerLiveBroadcastReceiver() {
@@ -205,6 +221,12 @@ public class BankNotificationPlugin extends Plugin {
             Context context = getContext();
             SharedPreferences prefs = context.getSharedPreferences(BankNotificationListenerService.PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().putBoolean(BankNotificationListenerService.KEY_ENABLED, enabled).apply();
+            if (enabled) {
+                ListenerWatchdogWorker.schedule(context);
+                BankNotificationListenerService.ensureBound(context);
+            } else {
+                ListenerWatchdogWorker.cancel(context);
+            }
 
             JSObject ret = new JSObject();
             ret.put("enabled", enabled);
@@ -239,9 +261,37 @@ public class BankNotificationPlugin extends Plugin {
         ret.put("queued", BankNotificationIngest.queuedCount(context));
         ret.put("deviceId", BankNotificationIngest.getDeviceId(context));
         SharedPreferences prefs = context.getSharedPreferences(BankNotificationListenerService.PREFS_NAME, Context.MODE_PRIVATE);
+        ret.put("listenerConnected", BankNotificationListenerService.isConnected());
         ret.put("listenerConnectedAt", prefs.getLong(BankNotificationListenerService.KEY_LISTENER_CONNECTED_AT, 0));
         ret.put("listenerDisconnectedAt", prefs.getLong(BankNotificationListenerService.KEY_LISTENER_DISCONNECTED_AT, 0));
         call.resolve(ret);
+    }
+
+    /** "Επανασύνδεση": drop a stuck listener binding and bind again. */
+    @PluginMethod
+    public void reconnectListener(PluginCall call) {
+        boolean ok = BankNotificationListenerService.recover(getContext(), true);
+        JSObject ret = new JSObject();
+        ret.put("requested", ok);
+        call.resolve(ret);
+    }
+
+    /** Opens the battery-optimisation list (Samsung freezes optimised apps). */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        Context context = getContext();
+        try {
+            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent d = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.getPackageName()));
+                d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(d);
+            } catch (Exception ignored) { }
+        }
+        call.resolve();
     }
 
     @PluginMethod
