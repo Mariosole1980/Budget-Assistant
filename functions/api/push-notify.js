@@ -1,5 +1,6 @@
 import { validateRequest, getSupabasePublicConfig, getSupabaseServiceConfig } from './_security.js';
 import { resolveFamilyRecipient, sendFcm, clearToken } from './_push.js';
+import { sendToUser, vapidFromEnv } from './_webpush.js';
 
 export async function onRequestOptions(context) {
   const { request } = context;
@@ -92,20 +93,37 @@ export async function onRequestPost(context) {
     }
     const db = { supabaseUrl: service.supabaseUrl, serviceRoleKey: service.serviceRoleKey };
     const target = await resolveFamilyRecipient(db, senderId, recipient_user_id);
-    if (!target.token) {
+    if (!target.ok) {
       const status = target.reason === 'NOT_SAME_FAMILY' || target.reason === 'INVALID_RECIPIENT' ? 403 : 200;
       return new Response(JSON.stringify({ success: false, message: target.reason }), { status, headers: corsHeaders });
     }
+    const payloadData = { ...(data || {}), sender_id: senderId };
+    const outcome = { android: 'NO_TOKEN', web: 0 };
 
-    let serviceAccount = null;
-    try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || 'null'); } catch (_) { serviceAccount = null; }
-    if (!serviceAccount || !serviceAccount.client_email || !serviceAccount.private_key || !serviceAccount.project_id) {
-      return new Response(JSON.stringify({ success: false, message: 'FIREBASE_SERVICE_ACCOUNT_JSON not configured' }), { status: 200, headers: corsHeaders });
+    // Android app (Firebase Cloud Messaging)
+    if (target.token) {
+      let serviceAccount = null;
+      try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || 'null'); } catch (_) { serviceAccount = null; }
+      if (!serviceAccount || !serviceAccount.client_email || !serviceAccount.private_key || !serviceAccount.project_id) {
+        outcome.android = 'NOT_CONFIGURED';
+      } else {
+        const result = await sendFcm(serviceAccount, target.token, { title, body, data: payloadData });
+        if (!result.sent && result.staleToken) await clearToken(db, recipient_user_id);
+        outcome.android = result.sent ? 'sent' : (result.reason || 'failed');
+      }
     }
 
-    const result = await sendFcm(serviceAccount, target.token, { title, body, data: { ...(data || {}), sender_id: senderId } });
-    if (!result.sent && result.staleToken) await clearToken(db, recipient_user_id);
-    return new Response(JSON.stringify({ success: result.sent, message: result.reason || 'sent' }), { status: 200, headers: corsHeaders });
+    // Installed web app, e.g. iPhone (Web Push)
+    const vapid = vapidFromEnv(env);
+    if (vapid) {
+      try {
+        const web = await sendToUser(db, recipient_user_id, { title, body, data: payloadData }, vapid);
+        outcome.web = web.sent;
+      } catch (_) { /* Web Push is best effort */ }
+    }
+
+    const success = outcome.android === 'sent' || outcome.web > 0;
+    return new Response(JSON.stringify({ success, message: success ? 'sent' : outcome.android, ...outcome }), { status: 200, headers: corsHeaders });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,

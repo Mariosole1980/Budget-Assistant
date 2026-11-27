@@ -24,11 +24,11 @@ test('recipient must be in the sender family and have a token', async () => {
     const ids = decodeURIComponent(new URL(url).searchParams.get('id')).replace(/^in\.\(|\)$/g, '').split(',');
     return res(200, profiles.filter(p => ids.includes(p.id)));
   };
-  assert.deepEqual(await resolveFamilyRecipient(DB, A, B), { token: 'tok-b' });
+  assert.deepEqual(await resolveFamilyRecipient(DB, A, B), { ok: true, token: 'tok-b' });
   assert.deepEqual(await resolveFamilyRecipient(DB, A, C), { reason: 'NOT_SAME_FAMILY' });
   assert.deepEqual(await resolveFamilyRecipient(DB, A, A), { reason: 'INVALID_RECIPIENT' });
   profiles[1].fcm_token = null;
-  assert.deepEqual(await resolveFamilyRecipient(DB, A, B), { reason: 'NO_TOKEN' });
+  assert.deepEqual(await resolveFamilyRecipient(DB, A, B), { ok: true, token: null }, 'web-only member: still a valid recipient');
 });
 
 test('FCM v1 message: notification + string data, high priority', async () => {

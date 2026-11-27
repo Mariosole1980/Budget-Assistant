@@ -671,6 +671,7 @@
       <!-- Premium Entitlements & API Resolution Subsystem (loaded before app.js) -->
       <script src="js/premiumEntitlementService.js"></script>
       <script src="js/proTrialService.js"></script>
+      <script src="js/webPushService.js"></script>
       <script src="js/welcomeIntro.js"></script>
       <!-- Stats Period Navigation & Header Sync Subsystem (loaded before app.js) -->
       <script src="js/statsPeriodService.js"></script>
@@ -1049,6 +1050,8 @@
 
         <!-- Scrollable transactions area -->
         <div class="trans-scroll-content">
+          <!-- Family notifications on the web app / iPhone (js/webPushService.js) -->
+          <div id="web-push-prompt-slot" hidden></div>
           <!-- PRO trial nudge (js/proTrialService.js) -->
           <div id="pro-trial-nudge-slot" hidden></div>
           <!-- Grouped Transactions List -->
@@ -2714,6 +2717,7 @@
           <!-- SUBSCREEN: Notifications -->
           <div id="subscreen-notifications" class="subscreen-section"
             style="display:none; flex-direction:column; gap:18px; padding-bottom:20px;">
+            <div id="web-push-settings-slot" hidden></div>
 
             <!-- Notifications Card -->
             <div

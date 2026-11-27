@@ -15166,3 +15166,16 @@ body {
 .ai-check-bar.sts-empty .trans-sts-daily-amount{color:var(--text-main,#f1f5f9);font-size:13.5px;font-weight:700;white-space:normal;line-height:1.3}
 .ai-check-bar.sts-empty .ai-check-badge{background:rgba(56,189,248,.15);color:#38bdf8}
 .ai-check-bar.sts-empty{border-color:rgba(56,189,248,.35)}
+
+/* Family notifications on the web app / iPhone (js/webPushService.js) */
+#web-push-prompt-slot[hidden],#web-push-settings-slot[hidden]{display:none!important}
+.wp-card{margin:6px 10px 8px;padding:14px;border-radius:18px;background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(99,102,241,.08));border:1px solid rgba(56,189,248,.35)}
+.wp-top,.wp-row{display:flex;gap:12px;align-items:flex-start}
+.wp-row{align-items:center;padding:14px 16px;background:var(--bg-card,#161622);border:1px solid var(--border,rgba(255,255,255,.08));border-radius:16px}
+.wp-ic{width:36px;height:36px;border-radius:11px;background:rgba(56,189,248,.15);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex:none}
+.wp-txt{flex:1;min-width:0}.wp-txt>b{display:block;font:700 15px Commissioner,Inter,sans-serif;color:var(--text-main,#f1f5f9)}
+.wp-txt span{display:block;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.45}
+.wp-x{background:none;border:0;color:var(--text-muted,#64748b);font-size:20px;line-height:1;padding:0 2px;cursor:pointer}
+.wp-btn{display:flex;align-items:center;justify-content:center;width:100%;height:42px;margin-top:12px;border:0;border-radius:12px;background:linear-gradient(90deg,#38bdf8,#4ade80);color:#06121c;font:700 14px Commissioner,Inter,sans-serif;cursor:pointer}
+.wp-btn.wp-sm{width:auto;margin:0;padding:0 14px;height:36px;flex:none}
+.wp-link{background:none;border:0;color:#94a3b8;font-size:13px;font-weight:600;cursor:pointer;flex:none}
