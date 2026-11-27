@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
@@ -58,13 +59,42 @@ public class BankNotificationListenerService extends NotificationListenerService
      * is a no-op when it is already bound or access was not granted.
      */
     public static void ensureBound(Context context) {
-        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        if (context == null || isConnected()) return;
+        recover(context, false);
+    }
+
+    // True while this process holds a connected listener (set by the system
+    // callbacks). The system can report the listener as "bound" while it is not
+    // running at all, so this is the only reliable signal.
+    private static volatile boolean sConnected = false;
+
+    public static boolean isConnected() {
+        return sConnected;
+    }
+
+    /**
+     * Brings the listener back when Android stopped delivering to it: disabling
+     * and re-enabling the service component drops the stale binding and makes
+     * the system bind it again; requestRebind() covers a plain unbind.
+     * @param force also when it looks connected (user tapped "reconnect")
+     * @return false when notification access is not granted
+     */
+    public static boolean recover(Context context, boolean force) {
+        if (context == null) return false;
         try {
             Set<String> enabled = NotificationManagerCompat.getEnabledListenerPackages(context);
-            if (!enabled.contains(context.getPackageName())) return;
-            requestRebind(new ComponentName(context, BankNotificationListenerService.class));
+            if (!enabled.contains(context.getPackageName())) return false;
+            if (!force && isConnected()) return true;
+            ComponentName cn = new ComponentName(context, BankNotificationListenerService.class);
+            PackageManager pm = context.getPackageManager();
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) requestRebind(cn);
+            Log.w(TAG, "listener recover requested (force=" + force + ")");
+            return true;
         } catch (Exception e) {
-            Log.w(TAG, "requestRebind failed", e);
+            Log.w(TAG, "listener recover failed", e);
+            return false;
         }
     }
 
@@ -95,6 +125,7 @@ public class BankNotificationListenerService extends NotificationListenerService
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        sConnected = true;
         stamp(KEY_LISTENER_CONNECTED_AT);
         Log.i(TAG, "BankNotificationListenerService connected and active");
     }
@@ -102,6 +133,7 @@ public class BankNotificationListenerService extends NotificationListenerService
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
+        sConnected = false;
         stamp(KEY_LISTENER_DISCONNECTED_AT);
         Log.w(TAG, "BankNotificationListenerService disconnected, asking to rebind");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

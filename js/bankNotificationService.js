@@ -231,15 +231,47 @@
           ? (isEl ? 'Τελευταία: ' : 'Last: ') + formatWhen(last.at, isEl) + ' · ' + formatRecordedLine(last)
           : (isEl ? 'Περιμένει την πρώτη κίνηση' : 'Waiting for the first transaction');
         btn.hidden = true;
+        showListenerHealth(plugin, pill, meta, btn, isEl);
       } else {
         pill.className = 'bank-notif-pill is-warn';
         pill.textContent = isEl ? '⚠ Λείπει η άδεια ειδοποιήσεων' : '⚠ Notification access missing';
         meta.textContent = '';
         btn.textContent = isEl ? 'Ενεργοποίηση' : 'Enable';
+        // The inline onclick was cleared above (btn.onclick = null); set it again.
+        btn.onclick = openBankNotificationAccess;
         btn.hidden = false;
       }
       box.hidden = false;
     }).catch(function () { box.hidden = true; });
+  }
+
+  /**
+   * Access granted but Android is not running the listener (it can say
+   * "bound" while the service is frozen or dead): say so and offer to fix it.
+   * Older native builds do not report listenerConnected, so nothing changes.
+   */
+  function showListenerHealth(plugin, pill, meta, btn, isEl) {
+    if (!plugin || typeof plugin.getIngestStatus !== 'function') return;
+    // Give a just-started process a moment to reconnect before warning.
+    setTimeout(function () {
+      Promise.resolve(plugin.getIngestStatus()).then(function (st) {
+        if (!st || st.listenerConnected !== false) return;
+        pill.className = 'bank-notif-pill is-warn';
+        pill.textContent = isEl ? '⚠ Δεν λαμβάνει ειδοποιήσεις' : '⚠ Not receiving notifications';
+        meta.textContent = isEl
+          ? 'Το Android σταμάτησε την καταγραφή. Πάτα Επανασύνδεση και βάλε την εφαρμογή «Χωρίς περιορισμούς» στη μπαταρία.'
+          : 'Android stopped the recording. Tap Reconnect and set the app to "Unrestricted" battery use.';
+        btn.textContent = isEl ? 'Επανασύνδεση' : 'Reconnect';
+        btn.hidden = false;
+        btn.onclick = function () {
+          var r = typeof plugin.reconnectListener === 'function' ? plugin.reconnectListener() : null;
+          Promise.resolve(r).then(function () {
+            if (typeof plugin.openBatterySettings === 'function') plugin.openBatterySettings();
+            setTimeout(refreshAutoRecordStatus, 3000);
+          });
+        };
+      }).catch(function () {});
+    }, 5000);
   }
 
   /** Opens Android's notification-access setting for this app. */
