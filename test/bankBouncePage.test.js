@@ -319,8 +319,9 @@ test('landing page keeps marketing visitors and the explicit opt-out on the page
 });
 
 test('landing page still sends returning users and installed PWAs to the app', () => {
+  // Signed-in browser visitors are marked so the app can offer a link back.
   const returning = runLanding({ url: 'https://www.budgetassistant.org/', session: true });
-  assert.deepEqual(returning.replacements, ['/app']);
+  assert.deepEqual(returning.replacements, ['/app?from_site=1']);
 
   const standalone = runLanding({ url: 'https://www.budgetassistant.org/', standalone: true });
   assert.deepEqual(standalone.replacements, ['/app']);

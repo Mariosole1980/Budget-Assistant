@@ -15179,3 +15179,16 @@ body {
 .wp-btn{display:flex;align-items:center;justify-content:center;width:100%;height:42px;margin-top:12px;border:0;border-radius:12px;background:linear-gradient(90deg,#38bdf8,#4ade80);color:#06121c;font:700 14px Commissioner,Inter,sans-serif;cursor:pointer}
 .wp-btn.wp-sm{width:auto;margin:0;padding:0 14px;height:36px;flex:none}
 .wp-link{background:none;border:0;color:#94a3b8;font-size:13px;font-weight:600;cursor:pointer;flex:none}
+
+/* Website link for signed-in visitors on the web (js/siteLink.js) */
+.header-site-btn{display:none;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--border,#2a303c);color:var(--text-secondary,#94a3b8);font:600 13px Inter,sans-serif;text-decoration:none;white-space:nowrap}
+.header-site-btn svg{width:15px;height:15px;color:#38bdf8}
+.header-site-btn:hover{color:var(--text-primary,#f1f5f9);border-color:rgba(56,189,248,.5)}
+@media (min-width:900px){.header-site-btn{display:inline-flex}}
+.site-redirect-bar{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;background:#141924;border-bottom:1px solid rgba(56,189,248,.45);box-shadow:0 8px 20px rgba(0,0,0,.35);position:relative;z-index:20}
+.site-redirect-bar .srb-ic{width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.15);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex:none}
+.site-redirect-bar .srb-ic svg{width:16px;height:16px}
+.site-redirect-bar .srb-txt{flex:1;min-width:0;color:#cbd5e1;font-size:13px;line-height:1.35}
+.site-redirect-bar .srb-txt b{color:#f1f5f9;font-weight:600}
+.site-redirect-bar .srb-go{flex:none;background:linear-gradient(90deg,#38bdf8,#4ade80);color:#06121c;font:700 13px Commissioner,Inter,sans-serif;padding:8px 11px;border-radius:10px;text-decoration:none}
+.site-redirect-bar .srb-x{flex:none;background:none;border:0;color:#64748b;font-size:22px;line-height:1;padding:0 4px;cursor:pointer}
