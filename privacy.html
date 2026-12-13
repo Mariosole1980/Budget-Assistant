@@ -3,411 +3,187 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Πολιτική Απορρήτου – Budget Assistant</title>
-  <meta name="description" content="Πολιτική απορρήτου του Budget Assistant. 100% σεβασμός στην ιδιωτικότητα, Local-First αποθήκευση στη συσκευή σας και μηδενική πώληση δεδομένων.">
-
-  <!-- Open Graph / Social Meta -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://www.budgetassistant.org/privacy.html">
-  <meta property="og:title" content="Πολιτική Απορρήτου — Budget Assistant">
-  <meta property="og:description" content="100% Σεβασμός στην Ιδιωτικότητα. Local-First αποθήκευση στη συσκευή σας και μηδενική πώληση δεδομένων.">
-  <meta property="og:image" content="https://budget-assistant-pwa.pages.dev/logo-mark.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://budget-assistant-pwa.pages.dev/logo-mark.png">
-
+  <meta name="theme-color" content="#0f1218">
+  <title>Πολιτική απορρήτου — Budget Assistant</title>
+  <meta name="description" content="Ποια δεδομένα επεξεργάζεται το Budget Assistant, πού αποθηκεύονται, ποιοι πάροχοι συμμετέχουν και ποια δικαιώματα έχεις.">
   <link rel="canonical" href="https://www.budgetassistant.org/privacy.html">
-  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site/site.css?v=2">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --bg: #1e222b;
-      --bg2: #252a35;
-      --accent: #4ecdc4;
-      --text: #e8eaf0;
-      --text2: #9ba3b5;
-      --border: rgba(255,255,255,0.08);
-    }
-    body {
-      font-family: 'Outfit', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.7;
-      padding: 0 16px 60px;
-    }
-    header {
-      background: var(--bg2);
-      border-bottom: 1px solid var(--border);
-      padding: 16px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 20px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-    .back-btn:hover { background: rgba(255,255,255,0.15); }
-    header img { width: 32px; height: 32px; border-radius: 8px; }
-    header h1 { font-size: 16px; font-weight: 700; color: var(--text); }
-    .container { max-width: 760px; margin: 0 auto; padding-top: 32px; }
-    .hero {
-      text-align: center;
-      padding: 40px 24px;
-      background: linear-gradient(135deg, rgba(78,205,196,0.1), rgba(78,205,196,0.03));
-      border: 1px solid rgba(78,205,196,0.2);
-      border-radius: 16px;
-      margin-bottom: 32px;
-    }
-    .hero h2 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
-    .hero p { color: var(--text2); font-size: 15px; }
-    .badge {
-      display: inline-block;
-      background: rgba(78,205,196,0.15);
-      color: var(--accent);
-      border: 1px solid rgba(78,205,196,0.3);
-      border-radius: 20px;
-      padding: 4px 16px;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 16px;
-    }
-    section {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px;
-      margin-bottom: 16px;
-    }
-    h3 {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    h3::before { content: ''; display: block; width: 3px; height: 18px; background: var(--accent); border-radius: 2px; }
-    p { color: var(--text2); font-size: 14px; margin-bottom: 10px; }
-    p:last-child { margin-bottom: 0; }
-    ul { color: var(--text2); font-size: 14px; padding-left: 20px; margin-bottom: 10px; }
-    li { margin-bottom: 6px; }
-    strong { color: var(--text); }
-    .highlight {
-      background: rgba(78,205,196,0.08);
-      border-left: 3px solid var(--accent);
-      padding: 12px 16px;
-      border-radius: 0 8px 8px 0;
-      font-size: 14px;
-      color: var(--text2);
-      margin-top: 10px;
-    }
-    .contact-card {
-      text-align: center;
-      padding: 32px;
-    }
-    .updated { 
-      text-align: center;
-      color: var(--text2);
-      font-size: 12px;
-      margin-top: 32px;
-    }
-    .lang-toggle {
-      display: flex;
-      gap: 6px;
-      background: rgba(255,255,255,0.06);
-      padding: 3px;
-      border-radius: 20px;
-      border: 1px solid var(--border);
-    }
-    .lang-btn {
-      padding: 4px 12px;
-      border-radius: 16px;
-      font-size: 12px;
-      font-weight: 700;
-      border: none;
-      background: transparent;
-      color: var(--text2);
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .lang-btn.active {
-      background: var(--accent);
-      color: #12151c;
-    }
-    [data-lang="en"] { display: none; }
-    body.show-en [data-lang="el"] { display: none; }
-    body.show-en [data-lang="en"] { display: block; }
+    .doc{max-width:780px;margin:0 auto;padding:56px max(5vw,20px) 80px}
+    .doc h1{font-size:clamp(32px,4.5vw,46px);margin-bottom:8px}
+    .doc .upd{color:var(--mute);font-size:15px;margin-bottom:28px}
+    .doc .sum{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:36px}
+    .doc .sum li{margin:6px 0;color:var(--ink2)}
+    .doc h2{font-size:24px;margin:40px 0 12px;letter-spacing:-.3px}
+    .doc h3{font-size:18px;margin:22px 0 6px}
+    .doc p,.doc li{color:var(--ink2);font-size:16.5px}
+    .doc p{margin-bottom:12px}
+    .doc ul{padding-left:22px;margin-bottom:12px}
+    .doc b{color:var(--ink)}
+    .doc a{color:var(--sky);text-decoration:underline}
+    .tbl{overflow-x:auto;margin:10px 0 16px;border:1px solid var(--line);border-radius:14px}
+    .tbl table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
+    .tbl th,.tbl td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink2)}
+    .tbl th{color:var(--ink);background:var(--card2);font-weight:700}
+    .tbl tr:last-child td{border-bottom:0}
+    .switch{display:flex;gap:10px;margin-bottom:20px}
+    .switch a{font-size:14px;color:var(--mute)}
+    hr{border:0;border-top:1px solid var(--line);margin:56px 0}
   </style>
 </head>
 <body>
-  <header>
-    <a href="index.html" class="back-btn" onclick="if(window.history.length > 1){ window.history.back(); return false; }">
-      <span data-lang="el">← Πίσω στην Εφαρμογή</span>
-      <span data-lang="en">← Back to App</span>
-    </a>
-    <div style="display:flex; align-items:center; gap:14px;">
-      <div class="lang-toggle">
-        <button class="lang-btn active" id="btn-el" onclick="setLang('el')">🇬🇷 ΕΛ</button>
-        <button class="lang-btn" id="btn-en" onclick="setLang('en')">🇬🇧 EN</button>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px;">
-        <img src="logo-mark.png" alt="Logo" style="width:34px;height:34px;object-fit:contain;background:transparent;border:none;filter:drop-shadow(0 0 6px rgba(124, 106, 247, 0.45));">
-        <h1 style="font-size:15px;" data-lang="el">Πολιτική Απορρήτου</h1>
-        <h1 style="font-size:15px;" data-lang="en">Privacy Policy</h1>
-      </div>
-    </div>
-  </header>
+<nav><div class="wrap">
+  <a class="brand" href="/?landing=1"><img src="logo-mark.png" alt="">Budget Assistant</a>
+  <div class="links"><a href="/?landing=1">Αρχική</a><a href="/pricing">Τιμές</a><a href="/security">Ασφάλεια</a></div>
+  <a class="cta" href="/app">Άνοιγμα εφαρμογής</a>
+</div></nav>
 
-  <script>
-    function setLang(l) {
-      if (l === 'en') {
-        document.body.classList.add('show-en');
-        document.getElementById('btn-en').classList.add('active');
-        document.getElementById('btn-el').classList.remove('active');
-      } else {
-        document.body.classList.remove('show-en');
-        document.getElementById('btn-el').classList.add('active');
-        document.getElementById('btn-en').classList.remove('active');
-      }
-    }
-    // Auto-detect English browser / reviewer locale
-    if (navigator.language && !navigator.language.startsWith('el')) {
-      setLang('en');
-    }
-  </script>
+<main class="doc">
+  <div class="switch"><a href="#en">English version below</a></div>
+  <h1>Πολιτική απορρήτου</h1>
+  <p class="upd">Τελευταία ενημέρωση: 13 Δεκεμβρίου 2026</p>
 
-  <div class="container">
-
-    <!-- GREEK VERSION -->
-    <div data-lang="el">
-      <div class="hero">
-        <div class="badge">📋 Νομικό Έγγραφο</div>
-        <h2>Πολιτική Απορρήτου</h2>
-        <p>Τελευταία ενημέρωση: Αύγουστος 2026</p>
-      </div>
-
-    <section>
-      <h3>Εισαγωγή</h3>
-      <p>
-        Η εφαρμογή <strong>Budget Assistant</strong> («εφαρμογή», «εμείς») δεσμεύεται στην προστασία των προσωπικών σας δεδομένων.
-        Αυτή η Πολιτική Απορρήτου εξηγεί ποια δεδομένα συλλέγουμε, πώς τα χρησιμοποιούμε και ποια δικαιώματα έχετε.
-      </p>
-      <div class="highlight">
-        🔒 Το Budget Assistant <strong>δεν πουλά, δεν μοιράζεται και δεν αδειοδοτεί</strong> τα προσωπικά σας δεδομένα σε τρίτους για εμπορικούς σκοπούς.
-      </div>
-    </section>
-
-    <section>
-      <h3>Δεδομένα που Συλλέγουμε</h3>
-      <p>Η εφαρμογή αποθηκεύει μόνο τα δεδομένα που <strong>εσείς εισάγετε</strong> οικειοθελώς:</p>
-      <ul>
-        <li><strong>Οικονομικές κινήσεις:</strong> Ημερομηνία, ποσό, κατηγορία, σημείωση, τύπος (έσοδο/έξοδο)</li>
-        <li><strong>Λογαριασμοί:</strong> Ονόματα λογαριασμών (π.χ. "Μετρητά", "Τράπεζα"), υπόλοιπα</li>
-        <li><strong>Ρυθμίσεις:</strong> Γλώσσα, θέμα εμφάνισης, επιλογές εμφάνισης</li>
-        <li><strong>Λογαριασμός Χρήστη & Email (προαιρετικά):</strong> Αν δημιουργήσετε λογαριασμό συγχρονισμού Cloud, το email σας χρησιμοποιείται αποκλειστικά για την ταυτοποίηση και ασφάλεια της πρόσβασής σας.</li>
-      </ul>
-      <p>
-        <strong>Δεν συλλέγουμε:</strong> Αριθμούς τηλεφώνου, αριθμούς τραπεζικών λογαριασμών, κωδικούς πρόσβασης τραπεζών, ή οποιαδήποτε άλλη ευαίσθητη προσωπική πληροφορία.
-      </p>
-    </section>
-
-    <section>
-      <h3>Σχόλια & Αξιολογήσεις (Feedback & Review)</h3>
-      <p>
-        Όταν υποβάλλετε σχόλια ή αξιολόγηση μέσω της ενότητας <strong>Σχόλια & Αξιολόγηση (Feedback & Review)</strong>, συλλέγουμε οικειοθελώς τα εξής στοιχεία:
-      </p>
-      <ul>
-        <li><strong>Βαθμολογία:</strong> Ο αριθμός αστεριών/emoji (1 έως 5).</li>
-        <li><strong>Τύπος Σχολίου:</strong> Κατηγορία (Νέα Λειτουργία, Σφάλμα, Άλλο).</li>
-        <li><strong>Κείμενο Σχολίου:</strong> Το γραπτό σχόλιο που εισάγατε.</li>
-        <li><strong>Email Αποστολέα:</strong> Η διεύθυνση email σας (αν είστε συνδεδεμένος), ώστε να μπορούμε να σας απαντήσουμε εάν χρειαστεί.</li>
-      </ul>
-      <p>
-        Τα δεδομένα αυτά χρησιμοποιούνται αποκλειστικά για τη βελτίωση της εφαρμογής και την υποστήριξη χρηστών.
-      </p>
-    </section>
-
-    <section>
-      <h3>Πού Αποθηκεύονται τα Δεδομένα</h3>
-      <ul>
-        <li><strong>Τοπικά (offline):</strong> Τα δεδομένα αποθηκεύονται στη μνήμη του browser/συσκευής σας μέσω localStorage. Δεν αποστέλλονται πουθενά χωρίς τη ρητή σας συναίνεση.</li>
-        <li><strong>Cloud (προαιρετικά):</strong> Αν επιλέξετε να χρησιμοποιήσετε συγχρονισμό Cloud, τα δεδομένα αποστέλλονται στη δική σας ασφαλή βάση δεδομένων Cloud, την οποία εσείς ελέγχετε. Εμείς δεν έχουμε πρόσβαση σε αυτόν τον server.</li>
-      </ul>
-      <div class="highlight">
-        🏠 <strong>Η δικιά σας βάση δεδομένων Cloud = ο δικός σας έλεγχος.</strong> Εμείς δεν φιλοξενούμε, δεν βλέπουμε και δεν έχουμε πρόσβαση στα προσωπικά οικονομικά δεδομένα σας στο cloud.
-      </div>
-    </section>
-
-    <section>
-      <h3>Κλείδωμα με PIN & Βιομετρικά</h3>
-      <p>
-        Αν ενεργοποιήσετε το κλείδωμα με PIN, το PIN <strong>αποθηκεύεται αποκλειστικά τοπικά</strong> στη συσκευή σας (localStorage), κρυπτογραφημένο. Δεν αποστέλλεται ποτέ σε κανέναν server.
-      </p>
-      <p>
-        Αν χρησιμοποιήσετε βιομετρική ταυτοποίηση (Face ID / Αποτύπωμα), η εφαρμογή χρησιμοποιεί αποκλειστικά το επίσημο <strong>Web Authentication API (WebAuthn)</strong> του browser σας. Τα βιομετρικά δεδομένα παραμένουν στο ασφαλές chip της συσκευής σας και δεν γίνονται ποτέ προσβάσιμα από εμάς.
-      </p>
-    </section>
-
-    <section>
-      <h3>Τρίτες Υπηρεσίες (Third-Party Services)</h3>
-      <p>Η εφαρμογή χρησιμοποιεί τις παρακάτω εξωτερικές υπηρεσίες για τη λειτουργία της:</p>
-      <ul>
-        <li><strong>Google Fonts</strong> – Για τη φόρτωση γραμματοσειρών. Οι γραμματοσειρές μπορεί να αποθηκευτούν τοπικά (cache).</li>
-        <li><strong>jsDelivr CDN</strong> – Για τη φόρτωση βιβλιοθηκών (Chart.js, SheetJS, κ.λπ.). Δεν μεταφέρονται δεδομένα χρήστη.</li>
-        <li><strong>Font Awesome CDN</strong> – Για εικονίδια (icons). Δεν μεταφέρονται δεδομένα χρήστη.</li>
-        <li><strong>Email Delivery Services</strong> – Για την ασφαλή δρομολόγηση των ειδοποιήσεων feedback στην υποστήριξη.</li>
-        <li><strong>Cloud Infrastructure (προαιρετικά)</strong> – Μόνο αν εσείς επιλέξετε να χρησιμοποιήσετε cloud sync.</li>
-      </ul>
-    </section>
-
-    <section>
-      <h3>Cookies & Τεχνολογίες Παρακολούθησης</h3>
-      <p>
-        Η εφαρμογή <strong>δεν χρησιμοποιεί cookies</strong> ούτε οποιαδήποτε τεχνολογία παρακολούθησης (tracking pixels, analytics, κ.λπ.). Δεν χρησιμοποιούμε Google Analytics, Facebook Pixel, ή παρόμοιες υπηρεσίες.
-      </p>
-    </section>
-
-    <section>
-      <h3>Δικαιώματά σας (GDPR)</h3>
-      <p>Σύμφωνα με τον Γενικό Κανονισμό Προστασίας Δεδομένων (GDPR), έχετε τα εξής δικαιώματα:</p>
-      <ul>
-        <li><strong>Δικαίωμα πρόσβασης:</strong> Όλα τα δεδομένα σας είναι ορατά μέσα στην εφαρμογή.</li>
-        <li><strong>Δικαίωμα διαγραφής:</strong> Μπορείτε να διαγράψετε οποιαδήποτε κίνηση ή να διαγράψετε όλα τα δεδομένα καθαρίζοντας τα δεδομένα του browser σας (Clear Site Data).</li>
-        <li><strong>Δικαίωμα φορητότητας:</strong> Μπορείτε να εξάγετε όλα τα δεδομένα σας (σε Excel, CSV, PDF, JSON, ODS) μέσω της λειτουργίας "Εξαγωγή Αρχείου".</li>
-        <li><strong>Δικαίωμα αντίρρησης:</strong> Δεν επεξεργαζόμαστε δεδομένα σας χωρίς συναίνεση.</li>
-      </ul>
-    </section>
-
-    <section>
-      <h3>Ασφάλεια Δεδομένων</h3>
-      <p>
-        Λαμβάνουμε εύλογα μέτρα για την προστασία των δεδομένων σας:
-      </p>
-      <ul>
-        <li>Όλα τα δεδομένα αποθηκεύονται τοπικά στη συσκευή σας.</li>
-        <li>Η επικοινωνία με τις υπηρεσίες Cloud γίνεται αποκλειστικά μέσω κρυπτογραφημένων συνδέσεων (HTTPS / TLS).</li>
-        <li>Τα API keys αποθηκεύονται μόνο στο localStorage της συσκευής σας.</li>
-        <li>Υποστηρίζεται κλείδωμα εφαρμογής με PIN 4 ψηφίων και βιομετρική ταυτοποίηση.</li>
-      </ul>
-    </section>
-
-    <section>
-      <h3>Ηλικιακό Όριο</h3>
-      <p>
-        Η εφαρμογή απευθύνεται σε χρήστες <strong>ηλικίας 16 ετών και άνω</strong>. Δεν συλλέγουμε εν γνώσει μας δεδομένα από παιδιά κάτω των 16 ετών.
-      </p>
-    </section>
-
-    <section>
-      <h3>Αλλαγές στην Πολιτική</h3>
-      <p>
-        Μπορούμε να ενημερώσουμε αυτή την Πολιτική Απορρήτου κατά καιρούς. Η ημερομηνία "Τελευταίας ενημέρωσης" στην κορυφή της σελίδας θα αντικατοπτρίζει τις αλλαγές. Συνιστούμε να επισκέπτεστε αυτή τη σελίδα περιοδικά.
-      </p>
-    </section>
-
-    <section class="contact-card">
-      <h3 style="justify-content: center;">Επικοινωνία</h3>
-      <p>Αν έχετε ερωτήσεις σχετικά με αυτήν την Πολιτική Απορρήτου, μπορείτε να επικοινωνήσετε μαζί μας:</p>
-      <p style="margin-top: 16px;">
-        <strong style="color: var(--accent);">Budget Assistant Support</strong><br>
-        📧 <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>
-      </p>
-    </section>
-
-      <p class="updated">© 2026 Budget Assistant · Πολιτική Απορρήτου · Τελευταία ενημέρωση: Αύγουστος 2026</p>
-    </div>
-
-    <!-- ENGLISH VERSION (FOR GOOGLE REVIEWERS & INTERNATIONAL USERS) -->
-    <div data-lang="en">
-      <div class="hero">
-        <div class="badge">📋 Legal Document</div>
-        <h2>Privacy Policy</h2>
-        <p>Last updated: August 2026</p>
-      </div>
-
-      <section>
-        <h3>Introduction</h3>
-        <p>
-          The <strong>Budget Assistant</strong> application ("App", "we", "us") is dedicated to safeguarding your personal data and privacy.
-          This Privacy Policy outlines how your data is collected, processed, and protected, as well as your statutory rights under applicable privacy laws (including GDPR and CCPA).
-        </p>
-        <div class="highlight">
-          🔒 Budget Assistant <strong>does not sell, rent, monetize, or disclose</strong> your financial or personal information to any third parties or advertising brokers.
-        </div>
-      </section>
-
-      <section>
-        <h3>Data We Collect & Process</h3>
-        <p>The application only stores information that you <strong>explicitly and voluntarily enter</strong>:</p>
-        <ul>
-          <li><strong>Financial Records:</strong> Transaction date, amount, category, subcategory, payment method/account, notes, and transaction type (income, expense, transfer).</li>
-          <li><strong>Accounts & Balances:</strong> Custom wallet/bank account names and starting balances.</li>
-          <li><strong>App Preferences:</strong> Display currency, language, visual themes, budget thresholds.</li>
-          <li><strong>User Account (Optional):</strong> If you choose to enable cloud synchronization, your email address is used solely for secure authentication and multi-device cloud backup.</li>
-        </ul>
-        <p>
-          <strong>Data We Never Collect:</strong> Real bank credentials, credit card numbers, national identification numbers, phone numbers, or contacts.
-        </p>
-      </section>
-
-      <section>
-        <h3>Data Storage & Cloud Synchronization</h3>
-        <p>
-          By default, all your records are stored <strong>locally on your device</strong> using secure local browser/app storage.
-          When cloud sync is active, your records are transmitted and synchronized over an encrypted channel (HTTPS/TLS) to enterprise-grade cloud database infrastructure (Supabase / AWS EU servers).
-        </p>
-      </section>
-
-      <section>
-        <h3>User Rights & Account Deletion (GDPR)</h3>
-        <p>You maintain complete ownership and control over all your data at all times:</p>
-        <ul>
-          <li><strong>Right to Access & Export:</strong> You can view all records directly in the app or export your entire database anytime (Excel, CSV, PDF, JSON).</li>
-          <li><strong>Right to Rectification:</strong> You can edit any transaction, account, or category instantly.</li>
-          <li><strong>Right to Erasure (Account Deletion):</strong> You can permanently delete any transaction, or delete your entire account and all associated cloud data directly from the in-app Settings menu (Settings &rarr; Delete Account) or by requesting deletion via support.</li>
-        </ul>
-      </section>
-
-      <section>
-        <h3>Security Standards</h3>
-        <p>We implement robust technical and organizational measures to ensure data protection:</p>
-        <ul>
-          <li>End-to-end transport encryption via HTTPS / TLS 1.3.</li>
-          <li>Row-Level Security (RLS) policies ensuring users can only read and write their own data.</li>
-          <li>Optional in-app PIN protection and native biometric authentication (fingerprint / Face Unlock).</li>
-        </ul>
-      </section>
-
-      <section class="contact-card">
-        <h3 style="justify-content: center;">Contact & Data Protection</h3>
-        <p>If you have any questions or data requests regarding this Privacy Policy, please contact our support team:</p>
-        <p style="margin-top: 16px;">
-          <strong style="color: var(--accent);">Budget Assistant Support</strong><br>
-          📧 <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>
-        </p>
-      </section>
-
-      <p class="updated">© 2026 Budget Assistant · Privacy Policy · Last updated: August 2026</p>
-    </div>
-
+  <div class="sum">
+    <b>Με λίγα λόγια</b>
+    <ul>
+      <li>Οι κινήσεις και οι ρυθμίσεις σου αποθηκεύονται στη συσκευή σου και, όταν έχεις λογαριασμό, συγχρονίζονται στη βάση δεδομένων μας στην ΕΕ (Ιρλανδία).</li>
+      <li>Δεν ζητάμε κωδικούς e-banking, δεν δείχνουμε διαφημίσεις και δεν πουλάμε δεδομένα.</li>
+      <li>Η αυτόματη καταγραφή στέλνει στον server μας τις ειδοποιήσεις των εφαρμογών των τραπεζών, για να γραφτεί η κίνηση.</li>
+      <li>Οι λειτουργίες AI στέλνουν τη φωτογραφία της απόδειξης ή την ερώτησή σου στη Google (Gemini) για επεξεργασία.</li>
+      <li>Μπορείς να σβήσεις τον λογαριασμό σου και όλα τα δεδομένα του από την εφαρμογή.</li>
+    </ul>
   </div>
+
+  <h2>1. Ποιοι είμαστε</h2>
+  <p>Το Budget Assistant αναπτύσσεται από τη MKlogic, που είναι και υπεύθυνη επεξεργασίας των δεδομένων σου. Για οτιδήποτε αφορά τα δεδομένα σου γράψε στο <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>.</p>
+
+  <h2>2. Ποια δεδομένα επεξεργαζόμαστε</h2>
+  <h3>Λογαριασμός</h3>
+  <p>Email, όνομα και, αν συνδεθείς με Google, η φωτογραφία προφίλ που δίνει η Google. Χωρίς λογαριασμό (λειτουργία επισκέπτη) τα δεδομένα μένουν μόνο στη συσκευή σου.</p>
+  <h3>Όσα καταχωρείς</h3>
+  <p>Κινήσεις (ποσό, ημερομηνία, κατηγορία, σημείωση, λογαριασμός), λογαριασμοί και υπόλοιπα, κατηγορίες, προϋπολογισμοί, επαναλαμβανόμενες κινήσεις, στόχοι αποταμίευσης, σημειώσεις και ρυθμίσεις.</p>
+  <h3>Κοινό ταμείο (οικογένεια)</h3>
+  <p>Αν συνδεθείς με άλλα μέλη, εκείνα βλέπουν τις κοινές κινήσεις, το όνομα και το email σου. Τα προσωπικά σου έξοδα δεν τα βλέπουν.</p>
+  <h3>Αυτόματη καταγραφή από ειδοποιήσεις (Android, μόνο αν την ενεργοποιήσεις)</h3>
+  <p>Με την άδεια «Πρόσβαση σε ειδοποιήσεις» η εφαρμογή διαβάζει μόνο τις ειδοποιήσεις των εφαρμογών Eurobank, Εθνική Τράπεζα, Πειραιώς, Alpha Bank και Revolut. Το κείμενό τους στέλνεται στον server μας, ο οποίος κρατάει μόνο την κίνηση που προκύπτει (ποσό, κατάστημα, ημερομηνία, κατηγορία) και ένα αποτύπωμα για να μη γραφτεί δύο φορές. Το ίδιο το κείμενο της ειδοποίησης δεν αποθηκεύεται, και ειδοποιήσεις που δεν είναι πληρωμές (κωδικοί, υπόλοιπα, προσφορές) αγνοούνται. Για τη σύνδεση της συσκευής κρατάμε ένα αναγνωριστικό συσκευής. Τη σταματάς όποτε θέλεις από τις ρυθμίσεις της εφαρμογής ή του Android.</p>
+  <h3>Λειτουργίες AI</h3>
+  <p>Η φωτογραφία μιας απόδειξης που σαρώνεις και οι ερωτήσεις σου στον AI βοηθό, μαζί με τα στοιχεία που χρειάζεται για να απαντήσει (στατιστικά των εσόδων και εξόδων σου, ονόματα κατηγοριών και λογαριασμών), στέλνονται στη Google μέσω του Gemini API. Τις φωτογραφίες δεν τις αποθηκεύουμε. Τις συζητήσεις με τον βοηθό τις κρατάμε στον λογαριασμό σου ώσπου να τις σβήσεις ή να διαγράψεις τον λογαριασμό. Μετράμε επίσης πόσες φορές χρησιμοποιείς το AI κάθε μήνα, για τα όρια του πακέτου σου.</p>
+  <h3>Ειδοποιήσεις</h3>
+  <p>Για να σου έρχονται ειδοποιήσεις (π.χ. όταν ένα μέλος της οικογένειας προσθέτει κίνηση) κρατάμε ένα αναγνωριστικό ειδοποιήσεων της συσκευής: Firebase Cloud Messaging στο Android, Web Push στον browser και στο iPhone.</p>
+  <h3>Αγορές</h3>
+  <p>Στο Android οι πληρωμές γίνονται από το Google Play και στον browser μέσω Stripe, PayPal ή Google Pay. Λαμβάνουμε μόνο την επιβεβαίωση της αγοράς για να ενεργοποιήσουμε το PRO ή το AI Plus. Δεν βλέπουμε στοιχεία κάρτας.</p>
+  <h3>Σχόλια</h3>
+  <p>Αν μας στείλεις σχόλιο από την εφαρμογή: βαθμολογία, κείμενο, τύπος σχολίου και το email σου, για να σου απαντήσουμε.</p>
+  <h3>Τεχνικά στοιχεία</h3>
+  <p>Οι servers μας καταγράφουν για λίγο τεχνικά στοιχεία των αιτημάτων (π.χ. διεύθυνση IP, ώρα) για ασφάλεια και αντιμετώπιση καταχρήσεων. Η εφαρμογή ελέγχει την έκδοσή της για να κατεβάζει ενημερώσεις.</p>
+  <h3>Μόνο στη συσκευή σου</h3>
+  <p>Το PIN κλειδώματος μένει μόνο στη συσκευή. Η βιομετρική ταυτοποίηση γίνεται από το σύστημα της συσκευής και εμείς δεν λαμβάνουμε βιομετρικά δεδομένα.</p>
+
+  <h2>3. Γιατί τα επεξεργαζόμαστε (νομική βάση)</h2>
+  <ul>
+    <li><b>Για να λειτουργεί η υπηρεσία που ζήτησες</b> (σύμβαση): λογαριασμός, συγχρονισμός, κοινό ταμείο, αγορές.</li>
+    <li><b>Με τη συναίνεσή σου</b>: αυτόματη καταγραφή από ειδοποιήσεις, ειδοποιήσεις push, λειτουργίες AI. Την ανακαλείς απενεργοποιώντας τη λειτουργία.</li>
+    <li><b>Έννομο συμφέρον</b>: ασφάλεια, αποτροπή καταχρήσεων, διόρθωση σφαλμάτων.</li>
+    <li><b>Νομική υποχρέωση</b>: στοιχεία αγορών που πρέπει να τηρούνται.</li>
+  </ul>
+
+  <h2>4. Πού αποθηκεύονται και ποιος τα βλέπει</h2>
+  <p>Η βάση δεδομένων μας (Supabase) βρίσκεται στην ΕΕ, στην Ιρλανδία. Κάθε λογαριασμός έχει πρόσβαση μόνο στα δικά του δεδομένα και στα κοινά δεδομένα του κοινού ταμείου του. Ως διαχειριστές μπορούμε να δούμε δεδομένα μόνο όταν χρειάζεται για υποστήριξη που ζήτησες, για την ασφάλεια ή για διόρθωση σφάλματος.</p>
+  <p>Κάποιοι πάροχοι μπορεί να επεξεργάζονται δεδομένα και εκτός ΕΕ (π.χ. στις ΗΠΑ). Σε αυτή την περίπτωση η μεταφορά γίνεται με τις εγγυήσεις του GDPR, όπως οι τυποποιημένες συμβατικές ρήτρες της Ευρωπαϊκής Επιτροπής ή το πλαίσιο προστασίας δεδομένων ΕΕ–ΗΠΑ.</p>
+
+  <h2>5. Πάροχοι που χρησιμοποιούμε</h2>
+  <div class="tbl"><table>
+    <tr><th>Πάροχος</th><th>Για τι</th></tr>
+    <tr><td>Supabase</td><td>Βάση δεδομένων, σύνδεση λογαριασμού, συγχρονισμός</td></tr>
+    <tr><td>Cloudflare</td><td>Φιλοξενία του site και των servers της εφαρμογής</td></tr>
+    <tr><td>Google</td><td>Google Play (λήψη και αγορές), Σύνδεση με Google, Firebase Cloud Messaging, Gemini API (AI), Google Fonts</td></tr>
+    <tr><td>Apple, Google, Mozilla</td><td>Παράδοση ειδοποιήσεων Web Push, ανάλογα με τον browser σου</td></tr>
+    <tr><td>Stripe, PayPal</td><td>Πληρωμές από τον browser</td></tr>
+    <tr><td>Resend</td><td>Αποστολή των σχολίων σου σε εμάς με email</td></tr>
+    <tr><td>Capgo</td><td>Παράδοση ενημερώσεων της εφαρμογής</td></tr>
+    <tr><td>Frankfurter</td><td>Ισοτιμίες νομισμάτων (χωρίς προσωπικά δεδομένα)</td></tr>
+  </table></div>
+  <p>Δεν χρησιμοποιούμε υπηρεσίες διαφήμισης ή analytics (π.χ. Google Analytics, Facebook Pixel).</p>
+
+  <h2>6. Πόσο καιρό τα κρατάμε</h2>
+  <p>Όσο έχεις λογαριασμό. Οι κινήσεις που σβήνεις μένουν στον κάδο της εφαρμογής ώσπου να τον αδειάσεις. Όταν διαγράφεις τον λογαριασμό, διαγράφονται ο λογαριασμός και τα δεδομένα του από τη βάση. Τα αντίγραφα ασφαλείας του παρόχου ανανεώνονται κυκλικά και διαγράφονται με αυτόν τον κύκλο. Τα τεχνικά αρχεία καταγραφής κρατιούνται για σύντομο διάστημα.</p>
+
+  <h2>7. Τα δικαιώματά σου</h2>
+  <ul>
+    <li><b>Πρόσβαση και διόρθωση</b>: βλέπεις και διορθώνεις τα δεδομένα σου μέσα στην εφαρμογή.</li>
+    <li><b>Διαγραφή</b>: Περισσότερα → Διαγραφή Λογαριασμού, ή με email σε εμάς.</li>
+    <li><b>Φορητότητα</b>: εξαγωγή σε Excel ή PDF από την εφαρμογή, ή ζήτησέ τα με email και θα σου τα στείλουμε.</li>
+    <li><b>Ανάκληση συναίνεσης και εναντίωση</b>: απενεργοποιείς τη λειτουργία ή μας γράφεις.</li>
+    <li><b>Καταγγελία</b> στην Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (<a href="https://www.dpa.gr">www.dpa.gr</a>).</li>
+  </ul>
+
+  <h2>8. Cookies και τοπική αποθήκευση</h2>
+  <p>Δεν χρησιμοποιούμε cookies διαφήμισης ή παρακολούθησης. Η εφαρμογή αποθηκεύει στη συσκευή σου τη σύνδεσή σου, τις ρυθμίσεις και ένα αντίγραφο των δεδομένων σου, για να λειτουργεί γρήγορα και χωρίς ίντερνετ.</p>
+
+  <h2>9. Ασφάλεια</h2>
+  <p>Όλη η επικοινωνία γίνεται με κρυπτογραφημένη σύνδεση (HTTPS). Η βάση δεδομένων εφαρμόζει έλεγχο πρόσβασης ανά λογαριασμό. Στην εφαρμογή μπορείς να βάλεις κλείδωμα με PIN ή βιομετρικά.</p>
+
+  <h2>10. Ηλικία</h2>
+  <p>Η εφαρμογή απευθύνεται σε άτομα 16 ετών και άνω.</p>
+
+  <h2>11. Αλλαγές</h2>
+  <p>Αν αλλάξει κάτι σημαντικό, θα ενημερώσουμε αυτή τη σελίδα και την ημερομηνία στην κορυφή, και θα σε ενημερώσουμε μέσα στην εφαρμογή όπου χρειάζεται.</p>
+
+  <hr id="en">
+
+  <h1>Privacy policy</h1>
+  <p class="upd">Last updated: 13 December 2026</p>
+  <div class="sum">
+    <b>In short</b>
+    <ul>
+      <li>Your transactions and settings are stored on your device and, with an account, synced to our database in the EU (Ireland).</li>
+      <li>We never ask for e-banking passwords, show no ads and sell no data.</li>
+      <li>Automatic recording sends notifications from the banks’ apps to our server so the transaction can be recorded.</li>
+      <li>AI features send your receipt photo or your question to Google (Gemini) for processing.</li>
+      <li>You can delete your account and all its data from the app.</li>
+    </ul>
+  </div>
+  <h2>1. Who we are</h2>
+  <p>Budget Assistant is developed by MKlogic, the controller of your data. Contact: <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>.</p>
+  <h2>2. Data we process</h2>
+  <p><b>Account</b>: email, name and, with Google sign-in, the profile photo Google provides. In guest mode data stays on your device only.</p>
+  <p><b>What you enter</b>: transactions, accounts and balances, categories, budgets, recurring items, savings goals, notes and settings.</p>
+  <p><b>Shared budget</b>: family members you link with see shared transactions, your name and email; not your personal expenses.</p>
+  <p><b>Automatic recording (Android, only if you turn it on)</b>: with Notification access the app reads only notifications from the Eurobank, National Bank of Greece, Piraeus, Alpha Bank and Revolut apps. Their text is sent to our server, which keeps only the resulting transaction (amount, shop, date, category) and a fingerprint to avoid duplicates. The notification text itself is not stored; non-payment notifications (codes, balances, offers) are ignored. A device identifier links your phone to your account.</p>
+  <p><b>AI features</b>: receipt photos you scan and questions to the AI assistant, with the context it needs (statistics of your income and expenses, category and account names), are sent to Google via the Gemini API. We do not store the photos. Assistant conversations are kept in your account until you delete them or the account. We count monthly AI use for your plan’s limits.</p>
+  <p><b>Notifications</b>: a device notification identifier (Firebase Cloud Messaging on Android, Web Push in browsers and on iPhone).</p>
+  <p><b>Purchases</b>: handled by Google Play on Android and by Stripe, PayPal or Google Pay in the browser. We receive only the purchase confirmation; we never see card details.</p>
+  <p><b>Feedback</b>: rating, text, type and your email, so we can reply.</p>
+  <p><b>Technical data</b>: our servers briefly log request data (e.g. IP address, time) for security and abuse prevention. The app checks its version to download updates.</p>
+  <p><b>Device only</b>: your lock PIN stays on the device; biometric checks are done by the device and we receive no biometric data.</p>
+  <h2>3. Legal basis</h2>
+  <ul>
+    <li><b>Contract</b>: account, sync, shared budget, purchases.</li>
+    <li><b>Consent</b>: automatic recording, push notifications, AI features. Withdraw it by turning the feature off.</li>
+    <li><b>Legitimate interest</b>: security, abuse prevention, fixing errors.</li>
+    <li><b>Legal obligation</b>: purchase records.</li>
+  </ul>
+  <h2>4. Where data is stored and who sees it</h2>
+  <p>Our database (Supabase) is in the EU, in Ireland. Each account can access only its own data and its shared budget. As administrators we access data only when needed for support you requested, security or fixing an error. Some providers may process data outside the EU (e.g. the US) under GDPR safeguards such as the European Commission’s standard contractual clauses or the EU–US Data Privacy Framework.</p>
+  <h2>5. Providers</h2>
+  <p>Supabase (database, sign-in, sync); Cloudflare (hosting); Google (Play, Google sign-in, Firebase Cloud Messaging, Gemini API, Google Fonts); Apple, Google, Mozilla (Web Push delivery); Stripe, PayPal (browser payments); Resend (feedback email); Capgo (app updates); Frankfurter (exchange rates, no personal data). We use no advertising or analytics services.</p>
+  <h2>6. Retention</h2>
+  <p>As long as you have an account. Deleted transactions stay in the app’s trash until you empty it. Deleting your account deletes the account and its data from the database; the provider’s backups rotate and are deleted on that cycle. Technical logs are kept briefly.</p>
+  <h2>7. Your rights</h2>
+  <p>Access and correction in the app; deletion via More → Delete Account or by email; portability via Excel/PDF export or by email on request; withdrawal of consent and objection by turning a feature off or writing to us; and a complaint to the Hellenic Data Protection Authority (<a href="https://www.dpa.gr">www.dpa.gr</a>).</p>
+  <h2>8. Cookies and local storage</h2>
+  <p>No advertising or tracking cookies. The app stores your sign-in, settings and a copy of your data on your device so it works fast and offline.</p>
+  <h2>9. Security</h2>
+  <p>All communication uses encrypted connections (HTTPS). The database enforces per-account access control. You can lock the app with a PIN or biometrics.</p>
+  <h2>10. Age</h2>
+  <p>The app is intended for people aged 16 and over.</p>
+  <h2>11. Changes</h2>
+  <p>If something important changes we will update this page and its date, and tell you in the app where needed.</p>
+</main>
+<footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/security">Ασφάλεια</a><a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a></div></footer>
 </body>
 </html>

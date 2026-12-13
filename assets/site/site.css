@@ -25,7 +25,7 @@ h1{font-size:clamp(38px,5vw,60px);line-height:1.04;font-weight:800;letter-spacin
 .btn.web{background:var(--card2);border:1px solid var(--line);color:var(--ink)}
 .small{font-size:14.5px;color:var(--mute);margin-top:16px}
 .small b{color:var(--green);font-weight:600}
-.phones{position:relative;height:620px}
+.phones{position:relative;height:700px}
 .phone{position:absolute;width:290px;border-radius:44px;background:#07090c;padding:11px;box-shadow:0 30px 70px -20px rgba(0,0,0,.7),0 0 0 1.5px #303746 inset}
 .phone img{border-radius:34px;width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;object-position:top}
 .phone::before{content:"";position:absolute;top:22px;left:50%;width:84px;height:24px;margin-left:-42px;background:#07090c;border-radius:14px;z-index:2}
@@ -117,7 +117,7 @@ nav .lang button.on{background:#0f1218;color:var(--ink)}
   nav .cta{margin-left:auto}
   .hero{padding-top:40px}
   .hero .wrap,.two{grid-template-columns:minmax(0,1fr);gap:40px}
-  .phones{height:430px}
+  .phones{height:485px}
   .phone{width:196px;border-radius:32px;padding:8px}
   .phone img{border-radius:26px}
   .phone::before{top:15px;width:58px;height:17px;margin-left:-29px}
@@ -134,7 +134,7 @@ nav .links a,nav .cta,.brand{white-space:nowrap}
 @media (max-width:1180px) and (min-width:901px){
   .phone{width:236px;border-radius:38px;padding:9px}
   .phone img{border-radius:30px}
-  .phones{height:520px}
+  .phones{height:575px}
   .phones .p1{right:118px}
   .phones .p2{top:58px}
 }
