@@ -48,6 +48,8 @@ global.state = {
 
 global.TRANSLATIONS = require('../js/translations.js');
 global.localStorage = { getItem: () => null, setItem: () => {} };
+// In December the year-end review formats amounts with the app's global formatter.
+global.formatCurrency = global.formatCurrency || ((v) => Number(v || 0).toFixed(2));
 global.getActiveTransactions = () => [];
 global.getDisplayCurrency = () => 'EUR';
 global.getCurrencySymbol = () => '€';

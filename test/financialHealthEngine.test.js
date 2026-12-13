@@ -84,6 +84,12 @@ test('FinancialHealthEngine.calculateForecasting computes run-rate projections',
 
   const forecast = FinancialHealthEngine.calculateForecasting(transactions, false);
   assert.strictEqual(typeof forecast, 'object');
+  if (now.getMonth() === 11) {
+    // December: year-end review instead of a run-rate projection.
+    assert.strictEqual(forecast.isYearEnd, true);
+    assert.ok(forecast.actualSavings >= 1000);
+    return;
+  }
   assert.ok(forecast.currentYearSavings >= 1000);
   assert.ok(forecast.projectedSavings >= forecast.currentYearSavings);
   assert.ok(forecast.bestCaseSavings >= forecast.projectedSavings);
