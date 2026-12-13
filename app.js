@@ -3250,3 +3250,16 @@ if (typeof window.getMemberBadgeHTML !== 'function') {
 // PERSISTENT QUICK-ADD NOTIFICATION & VOICE AI ASSISTANT («🎙️ Οικονομικός Βοηθός»)
 // Extracted to js/voiceAssistantService.js (Phase 13A Architectural Extraction)
 // =============================================================================
+
+
+// Website row in More: open the homepage (signed-in users are otherwise sent to /app).
+function openWebsiteHome() {
+  var url = 'https://www.budgetassistant.org/?landing=1';
+  var C = window.Capacitor;
+  if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Browser) {
+    C.Plugins.Browser.open({ url: url });
+  } else {
+    window.location.href = '/?landing=1';
+  }
+}
+window.openWebsiteHome = openWebsiteHome;
