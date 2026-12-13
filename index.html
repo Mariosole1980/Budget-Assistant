@@ -824,8 +824,6 @@
         window.location.search.includes('code=') ||
         window.location.search.includes('error=');
 
-      const activeTab = localStorage.getItem('active_tab');
-
       if ((!hasCachedUser && !isGuestMode) || isRedirect) {
         const style = document.createElement('style');
         style.id = 'early-auth-style';
@@ -836,30 +834,10 @@
         document.head.appendChild(style);
       }
 
-      if (activeTab && ['trans', 'stats', 'accounts', 'more'].includes(activeTab) && activeTab !== 'trans') {
-        const style = document.createElement('style');
-        style.id = 'early-tab-style';
-        style.innerHTML = `
-          .tab-screen { display: none !important; }
-          #${activeTab}-screen { display: block !important; }
-          
-          /* Nav active state overrides to prevent bottom bar flash */
-          .nav-item.active {
-            color: var(--text-secondary) !important;
-            background-color: transparent !important;
-          }
-          .nav-item.active svg {
-            fill: var(--text-secondary) !important;
-          }
-          .nav-item[data-tab="${activeTab}"] {
-            color: var(--accent) !important;
-          }
-          .nav-item[data-tab="${activeTab}"] svg {
-            fill: var(--accent) !important;
-          }
-        `;
-        document.head.appendChild(style);
-      }
+      // No early tab switch: the app always opens on Transactions (the saved
+      // tab is not restored), and on desktop the web-mode #trans-screen.active
+      // rule beats a .tab-screen hide, so showing the saved tab here put two
+      // screens on top of each other until start-up finished.
     })();
   </script>
 
