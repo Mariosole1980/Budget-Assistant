@@ -44,8 +44,13 @@
           );
         } catch (_) {}
 
-        if (isIosStandalone || isPwaStandalone || hasSession || hasAuthParams) {
+        if (isIosStandalone || isPwaStandalone || hasAuthParams) {
           window.location.replace('/app' + window.location.search + window.location.hash);
+        } else if (hasSession) {
+          // Signed in, in a browser tab: the app shows a bar with a link back here.
+          try { sessionStorage.setItem('ba_from_site', String(Date.now())); } catch (_) {}
+          var q = window.location.search ? window.location.search + '&from_site=1' : '?from_site=1';
+          window.location.replace('/app' + q + window.location.hash);
         }
       } catch (e) {}
     })();

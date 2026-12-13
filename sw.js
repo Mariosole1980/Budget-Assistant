@@ -109,6 +109,7 @@ const ASSETS = [
   'js/premiumEntitlementService.js',
   'js/proTrialService.js',
   'js/webPushService.js',
+  'js/siteLink.js',
   'js/welcomeIntro.js',
   'js/statsPeriodService.js',
   'js/calculatorKeypadService.js',
