@@ -65,3 +65,40 @@ test('digest query reads own and family rows since the start of the window', asy
   assert.ok(tx.ops.some(o => o[0] === 'or' && o[1] === 'family_id.eq.fam1,user_id.eq.me'));
   assert.ok(tx.ops.some(o => o[0] === 'neq' && o[1] === 'status' && o[2] === 'deleted'));
 });
+
+test('server relabels an edit from an older app as «✏️ Διόρθωση»', async () => {
+  const { labelPartnerPush } = await import('../functions/api/push-notify.js');
+  const db = { supabaseUrl: 'https://sb.test', serviceRoleKey: 'srv' };
+  const rowAt = (created, updated) => { global.fetch = async () => ({ ok: true, json: async () => [{ created_at: created, updated_at: updated }] }); };
+  const data = { type: 'partner_transaction', transaction_id: 'tx1' };
+
+  rowAt('2026-12-10T16:12:48Z', '2026-12-10T16:20:01Z'); // edited 7 minutes later
+  let r = await labelPartnerPush(db, { title: '👥 Νέο έξοδο από Βασιλική', data });
+  assert.equal(r.title, '✏️ Διόρθωση εξόδου από Βασιλική');
+  assert.equal(r.type, 'partner_transaction_edited');
+
+  r = await labelPartnerPush(db, { title: '👥 Νέο έσοδο από Βασιλική', data });
+  assert.equal(r.title, '✏️ Διόρθωση εσόδου από Βασιλική');
+
+  r = await labelPartnerPush(db, { title: '👥 New expense from Vasiliki', data });
+  assert.equal(r.title, '✏️ Vasiliki edited an expense');
+
+  rowAt('2026-12-10T16:12:48Z', '2026-12-10T16:12:48Z'); // just created (or synced from offline)
+  r = await labelPartnerPush(db, { title: '👥 Νέο έξοδο από Βασιλική', data });
+  assert.equal(r.title, '👥 Νέο έξοδο από Βασιλική');
+  assert.equal(r.type, null);
+});
+
+test('server leaves other pushes and failed lookups unchanged', async () => {
+  const { labelPartnerPush } = await import('../functions/api/push-notify.js');
+  const db = { supabaseUrl: 'https://sb.test', serviceRoleKey: 'srv' };
+  let calls = 0;
+  global.fetch = async () => { calls++; return { ok: false, json: async () => ({}) }; };
+  let r = await labelPartnerPush(db, { title: '✏️ Διόρθωση εξόδου από Β', data: { type: 'partner_transaction_edited', transaction_id: 't' } });
+  assert.equal(r.title, '✏️ Διόρθωση εξόδου από Β');
+  r = await labelPartnerPush(db, { title: 'Settle-Up', data: { type: 'settle_up' } });
+  assert.equal(r.title, 'Settle-Up');
+  assert.equal(calls, 0);
+  r = await labelPartnerPush(db, { title: '👥 Νέο έξοδο από Β', data: { type: 'partner_transaction', transaction_id: 't' } });
+  assert.equal(r.title, '👥 Νέο έξοδο από Β');
+});
