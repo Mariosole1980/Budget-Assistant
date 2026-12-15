@@ -100,6 +100,26 @@ window.OnlineAIProvider = (function () {
     }
   }
 
+  // The server tries several Gemini models within ~55 s; give it a little more,
+  // then stop waiting so the chat never hangs with no answer.
+  const ADVISOR_TIMEOUT_MS = 65000;
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // Retry once on a dropped connection or a temporary server error
+  // (not on 4xx such as the monthly limit).
+  function isRetryable(response) {
+    return !response || response.status >= 500;
+  }
+
   async function processAdvisorQuery(queryText, stats, history = []) {
     window.AIDebugLog = window.AIDebugLog || [];
     const log = (msg) => {
@@ -119,20 +139,18 @@ window.OnlineAIProvider = (function () {
         headers['Authorization'] = authHeader;
       }
       const payload = { mode: 'advisor', queryText, stats, history };
-      let response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(payload)
-      });
+      const send = (h) => fetchWithTimeout(targetUrl, { method: 'POST', headers: h, body: JSON.stringify(payload) }, ADVISOR_TIMEOUT_MS);
+      let response = null;
+      try { response = await send(headers); } catch (e) { log(`Advisor attempt 1 failed: ${e.message || e}`); }
+      if (isRetryable(response)) {
+        log('Retrying advisor call once...');
+        response = await send(headers);
+      }
 
       // Defensive fallback: if 401 returned due to invalid/expired token, retry once as guest
       if (response.status === 401 && headers['Authorization']) {
         log('Got 401 with Authorization header in Advisor, retrying once as guest...');
-        response = await fetch(targetUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
+        response = await send({ 'Content-Type': 'application/json' });
       }
 
       log(`Advisor Response status: ${response.status}`);

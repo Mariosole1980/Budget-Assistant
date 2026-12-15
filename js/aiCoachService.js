@@ -1245,7 +1245,10 @@ function submitCoachQuery(queryText) {
   (async () => {
     // 1. Check if we should use Online AI (Gemini)
     const norm = normalizeGreekString(actualQuery);
-    const isLocalReport = norm.includes('προϋπολογισμ') || norm.includes('οριο') || norm.includes('ορια') || norm.includes('που ξοδευω τα περισσοτερα') || norm.includes('που ξοδευω τα') || norm.includes('που πανε τα λεφτα') || norm.includes('μεγαλυτερα εξοδα') || norm.includes('top spending');
+    // Only these short report requests are answered by the free local engine.
+    // It used to match parts of words, so any message with «κατηγορία»
+    // («ορια»), «ιστορία», «όριο» or «πού ξοδεύω τα …» skipped the AI.
+    const isLocalReport = isCoachLocalReportQuery(norm);
 
     // Premium gate: only ONLINE advisor calls count toward the fair-use limit.
     // If the user is at their limit, skip the online call and fall through to
@@ -1440,8 +1443,27 @@ function submitCoachQuery(queryText) {
         const temp = document.querySelector('.typing-temp');
         if (temp) temp.remove();
 
+        if (!data || (!data.error && !data.responseHtml)) {
+          // No answer (connection dropped, timed out, or an unreadable reply):
+          // say so instead of quietly answering from the local engine.
+          appendChatMessage('advisor', coachUnavailableMessage());
+          if (suggestions) suggestions.style.display = 'block';
+          return;
+        }
+
         if (data && data.error) {
           console.warn('[AIEngine] Online Advisor returned error:', data.error);
+          if (data.error === 'AI_LIMIT_REACHED') {
+            const limit = data.limit;
+            const msg = state.lang === 'el'
+              ? `Έφτασες τις ${limit || ''} ερωτήσεις AI αυτού του μήνα. Ξεκινούν ξανά την 1η του επόμενου μήνα, ή μπορείς να πάρεις περισσότερες με αναβάθμιση.`
+              : `You have used your ${limit || ''} AI questions this month. They reset on the 1st, or you can get more by upgrading.`;
+            appendChatMessage('advisor', msg);
+            const sheet = typeof showLimitSheet === 'function' ? showLimitSheet : window.showLimitSheet;
+            if (typeof sheet === 'function') sheet('ai', { limit });
+            if (suggestions) suggestions.style.display = 'block';
+            return;
+          }
           if (data.error.includes('GEMINI_API_KEY')) {
             const msg = state.lang === 'el'
               ? `⚠️ **Ο Οικονομικός Σύμβουλος AI δεν έχει ρυθμιστεί ακόμα.**<br><br>Παρακαλώ επικοινωνήστε με τον διαχειριστή για την ενεργοποίηση της online υπηρεσίας.`
@@ -1450,13 +1472,11 @@ function submitCoachQuery(queryText) {
             if (suggestions) suggestions.style.display = 'block';
             return;
           } else {
-            // Tell the user the AI failed instead of silently falling back
-            const lang = state.lang || 'el';
-            const msg = lang === 'el'
-              ? `⚠️ **Ο Online AI Σύμβουλος αντιμετώπισε πρόβλημα:**<br><br> ${data.error}<br><br><em>(Προσωρινή χρήση τοπικού συστήματος...)</em>`
-              : `⚠️ **Online AI Advisor encountered an issue:**<br><br> ${data.error}<br><br><em>(Falling back to local system...)</em>`;
-            appendChatMessage('advisor', msg);
-            // DO NOT return here, so it falls through to offline fallback but with the warning visible!
+            // The local engine cannot answer free-form questions, so a fallback
+            // answer looked like the AI misunderstood. Say it plainly instead.
+            appendChatMessage('advisor', coachUnavailableMessage());
+            if (suggestions) suggestions.style.display = 'block';
+            return;
           }
         }
 
@@ -1563,6 +1583,23 @@ function submitCoachQuery(queryText) {
 
     if (suggestions) suggestions.style.display = 'block';
   })();
+}
+
+// Exact short report requests answered locally (free, instant).
+const COACH_LOCAL_REPORT_PHRASES = [
+  'που ξοδευω τα περισσοτερα', 'που ξοδευω τα περισσοτερα λεφτα', 'που ξοδευω τα περισσοτερα χρηματα',
+  'που πανε τα λεφτα', 'που πανε τα λεφτα μου', 'μεγαλυτερα εξοδα', 'τα μεγαλυτερα εξοδα', 'τα μεγαλυτερα εξοδα μου',
+  'top spending', 'πως παει ο προυπολογισμος μου', 'πως παει ο προυπολογισμος', 'προυπολογισμος', 'ορια', 'τα ορια μου'
+];
+function isCoachLocalReportQuery(norm) {
+  const q = String(norm || '').replace(/\s+/g, ' ').trim();
+  return COACH_LOCAL_REPORT_PHRASES.includes(q);
+}
+
+function coachUnavailableMessage() {
+  return state.lang === 'el'
+    ? '⚠️ Το AI δεν απάντησε αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο.'
+    : '⚠️ The AI did not answer just now. Please try again in a moment.';
 }
 
 function getCoachAveragePacing() {
@@ -2777,6 +2814,7 @@ var submitCoachTransaction = async function (amount, type, category, subcategory
     submitCoachInput: submitCoachInput,
     handleAdvisorChatKeydown: handleAdvisorChatKeydown,
     submitCoachQuery: submitCoachQuery,
+    isCoachLocalReportQuery: isCoachLocalReportQuery,
     getCoachAveragePacing: getCoachAveragePacing,
     runCoachOverspendingAnalysis: runCoachOverspendingAnalysis,
     runCoachSavingsAdvice: runCoachSavingsAdvice,

@@ -106,6 +106,8 @@ export async function onRequestPost(context) {
   // relies on the client-side gate.
   // Free: 5/month. Premium: 100/month.
   // --------------------------------------------------------------------------
+  // Counted only after a successful scan, so a failed one does not use up the allowance.
+  let recordUsage = null;
   if (authenticatedUserId) {
     const supabase = getSupabasePublicConfig(env);
     if (supabase) {
@@ -145,9 +147,7 @@ export async function onRequestPost(context) {
         });
       }
 
-      // Increment usage BEFORE calling Gemini so concurrent requests cannot
-      // exceed the limit. If the increment fails, still allow the call (best-effort).
-      await rpcCall('increment_scan_usage');
+      recordUsage = () => rpcCall('increment_scan_usage');
     }
   }
 
@@ -231,6 +231,7 @@ Strict Rules:
     }
 
     const receiptData = JSON.parse(parsedText);
+    if (recordUsage) await recordUsage();
     return new Response(JSON.stringify({ success: true, data: receiptData }), {
       status: 200,
       headers: corsHeaders
