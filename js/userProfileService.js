@@ -310,6 +310,8 @@ function openProfileSheet() {
 }
 
 function closeProfileSheet() {
+  // Save a typed name even if the field never lost focus (Back, swipe, X).
+  saveProfileName();
   const modal = document.getElementById('profile-settings-modal');
   if (modal) {
     modal.classList.remove('active');
@@ -529,7 +531,28 @@ function handleCustomAvatarUpload(e) {
   reader.readAsDataURL(file);
 }
 
+// Also save shortly after typing stops, so the name is kept however the sheet
+// is closed. (Before: only on blur, and Back/swipe closed it without one, so
+// a typed name was never written and family pushes showed the email prefix.)
+let _profileNameSaveTimer = null;
+let _profileNameSaving = null;
+function scheduleProfileNameSave() {
+  if (_profileNameSaveTimer) clearTimeout(_profileNameSaveTimer);
+  _profileNameSaveTimer = setTimeout(() => { _profileNameSaveTimer = null; saveProfileName(); }, 800);
+}
+
 async function saveProfileName() {
+  if (_profileNameSaveTimer) { clearTimeout(_profileNameSaveTimer); _profileNameSaveTimer = null; }
+  const input = document.getElementById('profile-name-input');
+  const wanted = input ? input.value.trim() : '';
+  // One write at a time; a second call for the same name waits for the first.
+  if (_profileNameSaving && _profileNameSaving.name === wanted) return _profileNameSaving.promise;
+  const promise = _saveProfileNameNow();
+  _profileNameSaving = { name: wanted, promise };
+  try { return await promise; } finally { if (_profileNameSaving && _profileNameSaving.promise === promise) _profileNameSaving = null; }
+}
+
+async function _saveProfileNameNow() {
   if (!state.currentUser || !state.supabaseClient) return;
 
   const nameInput = document.getElementById('profile-name-input');
@@ -742,6 +765,7 @@ window.selectPresetAvatar = selectPresetAvatar;
 window.triggerAvatarUpload = triggerAvatarUpload;
 window.handleCustomAvatarUpload = handleCustomAvatarUpload;
 window.saveProfileName = saveProfileName;
+window.scheduleProfileNameSave = scheduleProfileNameSave;
 window.handleProfileNameKeydown = handleProfileNameKeydown;
 window.openPartnerFromProfile = openPartnerFromProfile;
 window.triggerProfileSync = triggerProfileSync;
@@ -835,6 +859,7 @@ window.triggerProfileSyncFromModal = triggerProfileSyncFromModal;
   window.deleteCustomAvatar = deleteCustomAvatar;
   window.handleCustomAvatarUpload = handleCustomAvatarUpload;
   window.saveProfileName = saveProfileName;
+  window.scheduleProfileNameSave = scheduleProfileNameSave;
   window.handleProfileNameKeydown = handleProfileNameKeydown;
   window.openPartnerFromProfile = openPartnerFromProfile;
   window.triggerProfileSync = triggerProfileSync;
@@ -865,6 +890,7 @@ window.triggerProfileSyncFromModal = triggerProfileSyncFromModal;
     deleteCustomAvatar: deleteCustomAvatar,
     handleCustomAvatarUpload: handleCustomAvatarUpload,
     saveProfileName: saveProfileName,
+    scheduleProfileNameSave: scheduleProfileNameSave,
     handleProfileNameKeydown: handleProfileNameKeydown,
     openPartnerFromProfile: openPartnerFromProfile,
     triggerProfileSync: triggerProfileSync,

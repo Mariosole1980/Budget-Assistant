@@ -78,6 +78,7 @@ global.document = {
 };
 
 global.updateUI = () => {};
+global.isAdminUser = () => false;
 global.showSyncToast = () => {};
 global.ensureOverlayInBody = () => {};
 global.calculateInitialBalances = () => {};
@@ -145,4 +146,43 @@ test('UserProfileService: openProfileSheet and closeProfileSheet toggle overlay 
 
   UserProfileService.closeProfileSheet();
   assert.strictEqual(modal.classList.contains('active'), false);
+});
+
+test('UserProfileService: a typed name is saved when the sheet closes without a blur', async () => {
+  const updates = [];
+  const prevClient = state.supabaseClient;
+  const prevPT = global.promiseTimeout;
+  global.promiseTimeout = (p) => p;
+  state.userProfile = { id: 'user-123', display_name: 'tsaroucha.vasiliki' };
+  state.supabaseClient = {
+    from: () => ({
+      update: (body) => ({
+        eq: () => ({ select: () => ({ single: () => ({ then: (fn) => { updates.push(body); return Promise.resolve(fn({ data: { id: 'user-123', ...body }, error: null })); } }) }) })
+      })
+    })
+  };
+  document.getElementById('profile-name-input').value = 'Βασιλική';
+  UserProfileService.closeProfileSheet();
+  await UserProfileService.saveProfileName(); // same name: joins the save already running
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepStrictEqual(updates, [{ display_name: 'Βασιλική' }]);
+  assert.strictEqual(state.userProfile.display_name, 'Βασιλική');
+  state.supabaseClient = prevClient;
+  global.promiseTimeout = prevPT;
+});
+
+test('UserProfileService: the name is saved a moment after typing stops', async () => {
+  const updates = [];
+  const prevPT = global.promiseTimeout;
+  global.promiseTimeout = (p) => p;
+  state.userProfile = { id: 'user-123', display_name: 'old' };
+  state.supabaseClient = {
+    from: () => ({ update: (body) => ({ eq: () => ({ select: () => ({ single: () => ({ then: (fn) => { updates.push(body); return Promise.resolve(fn({ data: { id: 'user-123', ...body }, error: null })); } }) }) }) }) })
+  };
+  document.getElementById('profile-name-input').value = 'Νέο όνομα';
+  UserProfileService.scheduleProfileNameSave();
+  assert.strictEqual(updates.length, 0, 'not on every key press');
+  await new Promise(r => setTimeout(r, 900));
+  assert.deepStrictEqual(updates, [{ display_name: 'Νέο όνομα' }]);
+  global.promiseTimeout = prevPT;
 });

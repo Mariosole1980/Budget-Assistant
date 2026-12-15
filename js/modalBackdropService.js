@@ -196,6 +196,12 @@
       window._settingsSubscreenHistory = [];
     }
 
+    // The profile name is saved on blur; closing the sheet with Back or a swipe
+    // can skip the blur, so save it here as well.
+    if (id === 'profile-settings-modal' && typeof window !== 'undefined' && typeof window.saveProfileName === 'function') {
+      try { window.saveProfileName(); } catch (_) {}
+    }
+
     // ── INSTANT VISUAL CLOSE ──
     // Remove 'active' class FIRST so the modal visually disappears immediately,
     // before any heavy work (blur, updateUI, cleanup) can block the main thread.
