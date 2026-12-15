@@ -226,7 +226,12 @@ async function discoverLiveGeminiModels(env) {
     return null;
 }
 
-async function generateWithGeminiFallback({ env, modelNames = [], reqBody, timeoutMs = 10000 }) {
+// timeoutMs: per model. 2.5-flash thinks before answering and often needs
+// 10-20 s with a user's full stats, so 10 s cut good answers off and fell
+// through to the next model. deadlineMs caps the whole fallback chain so the
+// app gets an answer (or a clear error) in under a minute.
+async function generateWithGeminiFallback({ env, modelNames = [], reqBody, timeoutMs = 25000, deadlineMs = 55000 }) {
+    const startedAt = Date.now();
     if (!env?.GEMINI_API_KEY) {
         return { ok: false, status: 500, errorText: 'GEMINI_API_KEY missing from environment' };
     }
@@ -246,9 +251,11 @@ async function generateWithGeminiFallback({ env, modelNames = [], reqBody, timeo
 
     async function attemptCandidates(list) {
         for (const rawModelName of list) {
+            const remaining = deadlineMs - (Date.now() - startedAt);
+            if (remaining < 3000) { lastErrText = lastErrText || 'Gemini deadline exceeded'; break; }
             const modelName = rawModelName.startsWith('models/') ? rawModelName : `models/${rawModelName}`;
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+            const timeoutId = setTimeout(() => controller.abort(), Math.min(timeoutMs, remaining));
             try {
                 const url = `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${env.GEMINI_API_KEY}`;
                 response = await fetch(url, {
@@ -275,7 +282,7 @@ async function generateWithGeminiFallback({ env, modelNames = [], reqBody, timeo
 
     // SELF-HEALING AUTOMATIC RECOVERY:
     // If all hardcoded/default candidates failed, query Google ModelService live to find active models!
-    if (!success) {
+    if (!success && deadlineMs - (Date.now() - startedAt) > 5000) {
         cachedDiscoveredModels = null;
         const liveDiscovered = await discoverLiveGeminiModels(env);
         if (liveDiscovered && liveDiscovered.length > 0) {

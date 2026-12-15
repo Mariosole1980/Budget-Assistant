@@ -119,6 +119,9 @@ export async function onRequestPost(context) {
   // Free: 10/month. Premium: 50/month. Guest mode (no user_id) is not tracked
   // server-side and relies on the client-side gate.
   // --------------------------------------------------------------------------
+  // Set when this call counts toward the monthly allowance; run only after
+  // Gemini answered, so a failed or timed-out call does not use up a question.
+  let recordUsage = null;
   if (mode === 'advisor' && authenticatedUserId) {
     const supabase = getSupabasePublicConfig(env);
     if (!supabase) {
@@ -161,9 +164,7 @@ export async function onRequestPost(context) {
       });
     }
 
-    // Increment usage BEFORE calling Gemini so concurrent requests cannot
-    // exceed the limit. If the increment fails, still allow the call (best-effort).
-    await rpcCall('increment_ai_usage');
+    recordUsage = () => rpcCall('increment_ai_usage').catch(() => null);
   }
 
   let prompt = '';
@@ -332,6 +333,7 @@ ${statsStr}
     const result = await generateWithGeminiFallback({ env, modelNames: modelsToTry, reqBody });
 
     if (result.ok) {
+      if (recordUsage) await recordUsage();
       return new Response(result.text, { headers: corsHeaders });
     } else if (result.status === 500 && result.errorText === 'GEMINI_API_KEY missing from environment') {
       return new Response(JSON.stringify({ error: "GEMINI_API_KEY missing from environment" }), {
