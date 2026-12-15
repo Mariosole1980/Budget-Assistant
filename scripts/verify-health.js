@@ -76,6 +76,7 @@ const CRITICAL_JS = [
     'sw.js',
     'xlsx.full.min.js',
     // js/ modules referenced by index.html (plus transactionMerge)
+    'js/errorReporter.js',
     'js/supabase.js',
     'js/chart.js',
     'js/chartjs-plugin-datalabels.js',
@@ -153,6 +154,9 @@ const CRITICAL_JS_ESM = [
     'functions/api/migrate-insert-updated-at.js',
     'functions/api/restore-transactions.js',
     'functions/api/scan-receipt.js',
+    'functions/api/client-error.js',
+    'functions/api/device-health.js',
+    'functions/api/admin-health.js',
 ];
 
 // Generated only during release-native; absent in a clean checkout.

@@ -382,8 +382,54 @@
       // Signed in but registration failed (e.g. server not updated yet):
       // show captured notifications for review as before.
       if (!ok && getSignedInUser()) checkPendingBankNotifications();
+      // Give a just-started listener a moment to connect before reporting.
+      if (ok) setTimeout(sendHealthReport, 8000);
       return ok;
     });
+  }
+
+  /**
+   * Tells the server, at most every 6 hours, whether this phone's listener is
+   * allowed and running, so the owner can see in the Admin Dashboard which
+   * phones stopped recording. Fire-and-forget; never throws.
+   */
+  var HEALTH_KEY = 'bank_notif_health_sent_at';
+  var HEALTH_EVERY_MS = 6 * 60 * 60 * 1000;
+  function sendHealthReport(force) {
+    try {
+      if (!isNativeAndroid() || !isBankNotificationEnabled()) return Promise.resolve(false);
+      var plugin = getPlugin();
+      if (!plugin || typeof plugin.getIngestStatus !== 'function') return Promise.resolve(false);
+      var last = 0;
+      try { last = Number(localStorage.getItem(HEALTH_KEY)) || 0; } catch (e) {}
+      if (!force && Date.now() - last < HEALTH_EVERY_MS) return Promise.resolve(false);
+      var access = typeof plugin.isNotificationAccessGranted === 'function'
+        ? Promise.resolve(plugin.isNotificationAccessGranted()).catch(function () { return null; })
+        : Promise.resolve(null);
+      return Promise.all([Promise.resolve(plugin.getIngestStatus()).catch(function () { return null; }), access, getAccessToken()])
+        .then(function (r) {
+          var st = r[0], acc = r[1], token = r[2];
+          if (!st || !st.deviceId || !token) return false;
+          var build = '';
+          try { /* global CURRENT_BUILD */ if (typeof CURRENT_BUILD !== 'undefined') build = String(CURRENT_BUILD); } catch (e) {}
+          return fetch(apiUrl('/api/device-health'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({
+              deviceId: st.deviceId,
+              accessGranted: acc ? !!acc.granted : null,
+              listenerConnected: typeof st.listenerConnected === 'boolean' ? st.listenerConnected : null,
+              queued: typeof st.queued === 'number' ? st.queued : null,
+              appVersion: build
+            })
+          }).then(function (res) {
+            if (res && res.ok) { try { localStorage.setItem(HEALTH_KEY, String(Date.now())); } catch (e) {} }
+            return !!(res && res.ok);
+          });
+        }).catch(function () { return false; });
+    } catch (e) {
+      return Promise.resolve(false);
+    }
   }
 
   /** Sign-out / account switch: stop recording into the previous account. */
@@ -909,6 +955,7 @@
   }
 
   return {
+    sendHealthReport: sendHealthReport,
     init: initBankNotificationService,
     checkPending: checkPendingBankNotifications,
     handleRawNotification: handleRawBankNotification,
