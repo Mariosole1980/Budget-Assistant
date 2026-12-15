@@ -6348,7 +6348,7 @@
                   data-i18n-placeholder="profile_name_placeholder" value="" autocomplete="off" autocorrect="off"
                   autocapitalize="words" spellcheck="false"
                   onfocus="if (this.setSelectionRange) { const len = this.value.length; this.setSelectionRange(len, len); }"
-                  onblur="saveProfileName()" onkeydown="handleProfileNameKeydown(event)"
+                  onblur="saveProfileName()" oninput="scheduleProfileNameSave()" onkeydown="handleProfileNameKeydown(event)"
                   style="font-size: 18px; font-weight: 800; font-family: 'Outfit', sans-serif; color: var(--text-primary); text-align: center; -webkit-touch-callout: none;">
                 <button type="button" class="profile-name-edit-icon"
                   onclick="document.getElementById('profile-name-input').focus()"
