@@ -61,8 +61,9 @@ test('I18nService.getActiveBuildLabel constructs correct build string', () => {
 
 test('I18nService.formatGreekDateTime formats timestamps appropriately', () => {
   global.state = { lang: 'el' };
-  const formatted = I18nService.formatGreekDateTime('2026-09-07 14:30:00');
-  assert.strictEqual(formatted, '7/9/26 (Δευ) 14:30');
+  const thisYear = new Date().getFullYear();
+  assert.strictEqual(I18nService.formatGreekDateTime(thisYear + '-09-07 14:30:00').replace(/^\S+ /, ''), '7/9 · 14:30');
+  assert.strictEqual(I18nService.formatGreekDateTime('2020-09-07 14:30:00'), 'Δευ 7/9/20 · 14:30');
   assert.strictEqual(I18nService.formatGreekDateTime(''), '');
 });
 

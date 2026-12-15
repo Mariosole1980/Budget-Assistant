@@ -68,6 +68,7 @@
   }
   if (isIOS) {
     document.body.classList.add('is-ios');
+    fixIosHomeScreenGap();
 
     // Global focusout listener to reset layout viewport panning when any input blurs on iOS
     document.addEventListener('focusout', (e) => {
@@ -650,3 +651,38 @@
     autoRecoverTemplatesFromHistory: autoRecoverTemplatesFromHistory
   };
 });
+
+// iPhone, app opened from the Home Screen: newer iOS versions give the page a
+// viewport shorter than the screen, so the bottom bar (position: fixed;
+// bottom: 0) floats above an empty band. Measure the band and let the CSS move
+// the bar (and the page height) down into it. Runs only on iOS in Home Screen
+// mode and only in portrait; elsewhere --ios-gap stays 0px, so nothing changes
+// (Android never runs this).
+function measureIosHomeScreenGap() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+  const standalone = window.navigator && window.navigator.standalone === true;
+  if (!standalone || !window.screen) return 0;
+  const portrait = window.innerHeight > window.innerWidth;
+  if (!portrait) return 0;
+  const gap = Math.round(window.screen.height - window.innerHeight);
+  // A real band is small; anything larger is the keyboard or a rotation in progress.
+  return gap > 0 && gap <= 120 ? gap : 0;
+}
+
+function fixIosHomeScreenGap() {
+  const apply = () => {
+    const gap = measureIosHomeScreenGap();
+    document.documentElement.style.setProperty('--ios-gap', gap + 'px');
+    document.body.classList.toggle('ios-gap-fix', gap > 0);
+  };
+  apply();
+  window.addEventListener('resize', () => setTimeout(apply, 120));
+  window.addEventListener('orientationchange', () => setTimeout(apply, 300));
+  window.addEventListener('pageshow', apply);
+}
+if (typeof window !== 'undefined') {
+  window.measureIosHomeScreenGap = measureIosHomeScreenGap;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports.measureIosHomeScreenGap = measureIosHomeScreenGap;
+}
