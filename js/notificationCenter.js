@@ -677,7 +677,7 @@ async function initPushNotifications() {
         const body = notification.body || '';
         const data = notification.data || {};
 
-        if (data.type === 'partner_transaction') {
+        if (data.type === 'partner_transaction' || data.type === 'partner_transaction_edited') {
           if (typeof catchUpTransactions === 'function') catchUpTransactions('push');
           else if (typeof syncCloudTransactions === 'function') syncCloudTransactions(true);
         }
@@ -690,7 +690,7 @@ async function initPushNotifications() {
       // Handle user tapping on a Push Notification
       PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
         const data = (action.notification && action.notification.data) || {};
-        if (data.type === 'partner_transaction' && typeof openScreen === 'function') {
+        if ((data.type === 'partner_transaction' || data.type === 'partner_transaction_edited') && typeof openScreen === 'function') {
           openScreen('transactions');
         }
       });
@@ -738,7 +738,7 @@ async function syncFcmTokenToProfile(token) {
   }
 }
 
-async function sendPartnerPushNotification(transaction, partnerUserId) {
+async function sendPartnerPushNotification(transaction, partnerUserId, options = {}) {
   if (!partnerUserId || !state.supabaseClient || !transaction) return;
   try {
     const sessionRes = state.supabaseClient.auth.session ? { data: { session: state.supabaseClient.auth.session() } } : await state.supabaseClient.auth.getSession();
@@ -751,7 +751,11 @@ async function sendPartnerPushNotification(transaction, partnerUserId) {
     const amountStr = `${Number(transaction.amount || 0).toFixed(2)} ${currency}`;
     const category = transaction.category || '';
 
-    const title = state.lang === 'el' ? `👥 Νέο ${typeLabel} από ${senderName}` : `👥 New ${typeLabel} from ${senderName}`;
+    const edited = !!(options && options.edited);
+    const typeGen = transaction.type === 'income' ? 'εσόδου' : 'εξόδου';
+    const title = edited
+      ? (state.lang === 'el' ? `✏️ Διόρθωση ${typeGen} από ${senderName}` : `✏️ ${senderName} edited an ${typeLabel}`)
+      : (state.lang === 'el' ? `👥 Νέο ${typeLabel} από ${senderName}` : `👥 New ${typeLabel} from ${senderName}`);
     const body = `${category ? category + ' — ' : ''}${amountStr}${transaction.notes ? ' (' + transaction.notes + ')' : ''}`;
 
     const pushUrl = (typeof getBackendApiUrl === 'function') ? getBackendApiUrl('/api/push-notify')
@@ -767,7 +771,7 @@ async function sendPartnerPushNotification(transaction, partnerUserId) {
         title: title,
         body: body,
         data: {
-          type: 'partner_transaction',
+          type: edited ? 'partner_transaction_edited' : 'partner_transaction',
           transaction_id: transaction.id,
           amount: String(transaction.amount)
         }

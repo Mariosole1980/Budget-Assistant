@@ -179,6 +179,90 @@ function checkRecurringPaymentAlerts() {
 }
 window.checkRecurringPaymentAlerts = checkRecurringPaymentAlerts;
 
+// The weekly digest reads the last 14 days straight from the database (own +
+// family rows), not the phone's copy: on 13/12 the phone's copy at that moment
+// held only the user's own rows and the digest said "Έξοδα 0,00 (-100%)".
+// Falls back to the local copy when offline or signed out.
+async function fetchDigestTransactions(sinceDate) {
+  try {
+    const client = state && state.supabaseClient;
+    const me = state && state.currentUser;
+    if (!client || !me || !me.id) return null;
+    const prof = await client.from('profiles').select('family_id').eq('id', me.id).limit(1);
+    if (prof.error) return null;
+    const familyId = prof.data && prof.data[0] ? prof.data[0].family_id : null;
+    let q = client.from('transactions').select('*').gte('date', sinceDate).neq('status', 'deleted');
+    q = familyId ? q.or(`family_id.eq.${familyId},user_id.eq.${me.id}`) : q.eq('user_id', me.id);
+    const res = await q.limit(5000);
+    if (res.error || !Array.isArray(res.data)) return null;
+    return res.data;
+  } catch (_) {
+    return null;
+  }
+}
+
+function sendWeeklyDigest(txs, { now, sevenDaysAgo, fourteenDaysAgo, weekKey, isEl }) {
+  try {
+    let thisWeekExp = 0;
+    let thisWeekInc = 0;
+    let prevWeekExp = 0;
+
+    (txs || []).forEach(t => {
+      if (!t.date || isTransferTransaction(t)) return;
+      const datePart = String(t.date || '').split('T')[0].split(' ')[0];
+      const parts = datePart.split('-');
+      if (parts.length !== 3) return;
+      const ty = parseInt(parts[0], 10);
+      const tm = parseInt(parts[1], 10) - 1;
+      const td = parseInt(parts[2], 10);
+      const tDate = new Date(ty, tm, td, 12, 0, 0);
+      
+      const amt = CurrencyService.toBase(t);
+      if (tDate >= sevenDaysAgo && tDate <= now) {
+        if (t.type === 'expense') thisWeekExp += amt;
+        if (t.type === 'income') thisWeekInc += amt;
+      } else if (tDate >= fourteenDaysAgo && tDate < sevenDaysAgo) {
+        if (t.type === 'expense') prevWeekExp += amt;
+      }
+    });
+
+    if (thisWeekExp > 0 || thisWeekInc > 0) {
+      let trendStr = '';
+      if (prevWeekExp > 0) {
+        const diffPct = Math.round(((thisWeekExp - prevWeekExp) / prevWeekExp) * 100);
+        trendStr = diffPct > 0 ? ` (+${diffPct}%)` : ` (${diffPct}%)`;
+      }
+
+      const title = isEl ? '📊 Εβδομαδιαία Οικονομική Σύνοψη' : '📊 Weekly Financial Digest';
+      const body = isEl
+        ? `Αυτή την εβδομάδα: Έξοδα ${formatCurrency(thisWeekExp)}${trendStr}, Έσοδα ${formatCurrency(thisWeekInc)}. Καλή νέα εβδομάδα!`
+        : `This week: Expenses ${formatCurrency(thisWeekExp)}${trendStr}, Income ${formatCurrency(thisWeekInc)}. Have a great week!`;
+
+      addInAppNotification(title, body, { type: 'open_analytics' });
+      localStorage.setItem(weekKey, 'true');
+
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+        window.Capacitor.Plugins.LocalNotifications.schedule({
+          notifications: [{
+            id: 8500,
+            title: title,
+            body: body,
+            smallIcon: 'ic_launcher_round',
+        iconColor: '#0F1219',
+            schedule: { at: new Date(Date.now() + 1000) },
+            extra: { type: 'weekly_digest' }
+          }]
+        }).catch(e => console.warn('Failed native weekly digest:', e));
+      }
+    }
+
+    if (localStorage.getItem(weekKey) === 'pending') localStorage.removeItem(weekKey);
+  } catch (err) {
+    console.warn('sendWeeklyDigest error:', err);
+    if (localStorage.getItem(weekKey) === 'pending') localStorage.removeItem(weekKey);
+  }
+}
+
 function checkWeeklyAndMonthlyDigests(manualCheck = false) {
   try {
     const weeklyEnabled = localStorage.getItem('settings_weekly_digest_enabled') !== 'false';
@@ -204,59 +288,15 @@ function checkWeeklyAndMonthlyDigests(manualCheck = false) {
       if (!localStorage.getItem(weekKey) || manualCheck) {
         const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-
-        let thisWeekExp = 0;
-        let thisWeekInc = 0;
-        let prevWeekExp = 0;
-
-        (state.transactions || []).forEach(t => {
-          if (!t.date || isTransferTransaction(t)) return;
-          const datePart = String(t.date || '').split('T')[0].split(' ')[0];
-          const parts = datePart.split('-');
-          if (parts.length !== 3) return;
-          const ty = parseInt(parts[0], 10);
-          const tm = parseInt(parts[1], 10) - 1;
-          const td = parseInt(parts[2], 10);
-          const tDate = new Date(ty, tm, td, 12, 0, 0);
-          
-          const amt = CurrencyService.toBase(t);
-          if (tDate >= sevenDaysAgo && tDate <= now) {
-            if (t.type === 'expense') thisWeekExp += amt;
-            if (t.type === 'income') thisWeekInc += amt;
-          } else if (tDate >= fourteenDaysAgo && tDate < sevenDaysAgo) {
-            if (t.type === 'expense') prevWeekExp += amt;
-          }
+        const pad = (n) => String(n).padStart(2, '0');
+        const sinceDate = `${fourteenDaysAgo.getFullYear()}-${pad(fourteenDaysAgo.getMonth() + 1)}-${pad(fourteenDaysAgo.getDate())}`;
+        // Guard against a second run while the database read is in flight.
+        localStorage.setItem(weekKey, 'pending');
+        fetchDigestTransactions(sinceDate).then((serverTxs) => {
+          sendWeeklyDigest(Array.isArray(serverTxs) ? serverTxs : (state.transactions || []), { now, sevenDaysAgo, fourteenDaysAgo, weekKey, isEl });
+        }).catch(() => {
+          sendWeeklyDigest(state.transactions || [], { now, sevenDaysAgo, fourteenDaysAgo, weekKey, isEl });
         });
-
-        if (thisWeekExp > 0 || thisWeekInc > 0) {
-          let trendStr = '';
-          if (prevWeekExp > 0) {
-            const diffPct = Math.round(((thisWeekExp - prevWeekExp) / prevWeekExp) * 100);
-            trendStr = diffPct > 0 ? ` (+${diffPct}%)` : ` (${diffPct}%)`;
-          }
-
-          const title = isEl ? '📊 Εβδομαδιαία Οικονομική Σύνοψη' : '📊 Weekly Financial Digest';
-          const body = isEl
-            ? `Αυτή την εβδομάδα: Έξοδα ${formatCurrency(thisWeekExp)}${trendStr}, Έσοδα ${formatCurrency(thisWeekInc)}. Καλή νέα εβδομάδα!`
-            : `This week: Expenses ${formatCurrency(thisWeekExp)}${trendStr}, Income ${formatCurrency(thisWeekInc)}. Have a great week!`;
-
-          addInAppNotification(title, body, { type: 'open_analytics' });
-          localStorage.setItem(weekKey, 'true');
-
-          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
-            window.Capacitor.Plugins.LocalNotifications.schedule({
-              notifications: [{
-                id: 8500,
-                title: title,
-                body: body,
-                smallIcon: 'ic_launcher_round',
-            iconColor: '#0F1219',
-                schedule: { at: new Date(Date.now() + 1000) },
-                extra: { type: 'weekly_digest' }
-              }]
-            }).catch(e => console.warn('Failed native weekly digest:', e));
-          }
-        }
       }
     }
 
@@ -657,6 +697,8 @@ window.clearNotificationHistory = function () {
     renderNotificationCardHtml: renderNotificationCardHtml,
     checkRecurringPaymentAlerts: checkRecurringPaymentAlerts,
     checkWeeklyAndMonthlyDigests: checkWeeklyAndMonthlyDigests,
+    sendWeeklyDigest: sendWeeklyDigest,
+    fetchDigestTransactions: fetchDigestTransactions,
     checkPartnerActivityAlerts: checkPartnerActivityAlerts,
     sendTestNotification: sendTestNotification,
     toggleDailyReminder: windowObj.toggleDailyReminder,

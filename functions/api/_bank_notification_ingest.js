@@ -267,8 +267,9 @@ export async function ingestBankNotification(db, userId, notification) {
   // The same payment often arrives twice: the bank app posts a generic alert
   // ("Eurobank Συναλλαγή", no merchant) and a card alert with the merchant, or the
   // same card is used by two family members' phones. Keep one row.
-  const near = await findNearDuplicate(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date });
-  if (near && isSameRecording(near.note, row.note, near.user_id === userId)) {
+  const now = Date.now();
+  const near = await findNearDuplicate(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date }, now);
+  if (near && (isSameRecording(near.note, row.note, near.user_id === userId) || isSameMomentOwnRow(near, userId, now))) {
     if (isGenericNote(near.note) && !isGenericNote(row.note) && near.user_id === userId) {
       await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
         method: 'PATCH',
@@ -279,6 +280,10 @@ export async function ingestBankNotification(db, userId, notification) {
     }
     return { recorded: false, reason: 'DUPLICATE_SIMILAR', fingerprint, transactionId: near.id };
   }
+
+  // Entered by hand a little earlier (e.g. from the bank's e-mail): keep that row.
+  const manual = await findManualDuplicate(db, headers, { userId, amount: row.amount, type: row.type, date: row.date }, now);
+  if (manual) return { recorded: false, reason: 'DUPLICATE_MANUAL', fingerprint, transactionId: manual.id };
 
   const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
     method: 'POST',
@@ -336,6 +341,39 @@ function normalizeNote(note) {
 export function isSameRecording(existingNote, newNote, sameUser) {
   if (isGenericNote(existingNote) || isGenericNote(newNote)) return true;
   return !sameUser && normalizeNote(existingNote) === normalizeNote(newNote);
+}
+
+// Two alerts for the same amount on the same phone within this window are one
+// payment told twice (e.g. the card alert and the bank's account alert, with
+// different merchant texts). Two real purchases of the same amount this close
+// together are rare; the 20-minute rules above still apply beyond it.
+export const SAME_MOMENT_WINDOW_MS = 5 * 60 * 1000;
+
+export function isSameMomentOwnRow(existing, userId, now = Date.now()) {
+  if (!existing || existing.user_id !== userId) return false;
+  const at = Date.parse(existing.created_at);
+  return !isNaN(at) && now - at <= SAME_MOMENT_WINDOW_MS;
+}
+
+// A row the user typed in for the same amount, type and day this recently is
+// the same payment (they often enter it from the e-mail before the bank's
+// notification arrives).
+export const MANUAL_DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+export async function findManualDuplicate(db, headers, { userId, amount, type, date }, now = Date.now()) {
+  try {
+    const since = new Date(now - MANUAL_DUPLICATE_WINDOW_MS).toISOString();
+    const url = `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}` +
+      `&bank_transaction_id=is.null&status=eq.active` +
+      `&amount=eq.${encodeURIComponent(amount)}&type=eq.${encodeURIComponent(type)}&date=eq.${encodeURIComponent(date)}` +
+      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,created_at&order=created_at.desc&limit=1`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 /** Most recent auto-recorded row of the household that could be the same payment. */

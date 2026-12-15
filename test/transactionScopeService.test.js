@@ -61,6 +61,15 @@ test('TransactionScopeService.isTransferTransaction accurately identifies transf
   assert.strictEqual(TransactionScopeService.isTransferTransaction(null), false);
 });
 
+test('the transport category «Μεταφορές» is spending, not a transfer', () => {
+  const isT = TransactionScopeService.isTransferTransaction;
+  assert.strictEqual(isT({ type: 'expense', category: '🚗 Μεταφορές' }), false);
+  assert.strictEqual(isT({ type: 'expense', category: '🚗 ΜΕΤΑΦΟΡΕΣ' }), false);
+  assert.strictEqual(isT({ type: 'expense', category: 'Μέσα Μαζικής Μεταφοράς' }), false);
+  assert.strictEqual(isT({ type: 'expense', category: 'Μεταφορά' }), true);
+  assert.strictEqual(isT({ type: 'expense', category: '🔁 Μεταφορά σε αποταμίευση' }), true);
+});
+
 test('TransactionScopeService.getActiveTransactions scopes and deduplicates correctly', () => {
   global.state.activeAccountMode = 'family';
   global.state.transactions = [
