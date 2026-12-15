@@ -51,9 +51,33 @@ ALTER TABLE public.family_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pending_invitations ENABLE ROW LEVEL SECURITY;
 
 -- 7. Define RLS Policies for Profiles
+-- SECURITY (2026-12-15): profiles is NOT readable by everyone any more. The old
+-- open SELECT policy (USING (true)) leaked every user's email/premium/family
+-- data; re-running this file used to re-create it. Read access is defined in
+-- profiles-rls-lockdown-migration.sql ("Allow read own or family profiles").
 DROP POLICY IF EXISTS "Allow read-only profile access by email or id" ON public.profiles;
-CREATE POLICY "Allow read-only profile access by email or id" ON public.profiles
-    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Profiles visible to everyone" ON public.profiles;
+CREATE OR REPLACE FUNCTION public.get_my_family_id()
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $fn$
+DECLARE
+    my_family_id UUID;
+BEGIN
+    SELECT family_id INTO my_family_id FROM public.profiles WHERE id = auth.uid();
+    RETURN my_family_id;
+END;
+$fn$;
+
+DROP POLICY IF EXISTS "Allow read own or family profiles" ON public.profiles;
+CREATE POLICY "Allow read own or family profiles" ON public.profiles
+    FOR SELECT TO authenticated USING (
+        id = auth.uid()
+        OR (family_id IS NOT NULL AND family_id = public.get_my_family_id())
+    );
 
 DROP POLICY IF EXISTS "Allow users to update own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow user or family admin update" ON public.profiles;

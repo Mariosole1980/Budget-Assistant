@@ -123,11 +123,13 @@ CREATE POLICY "Allow user and partner access to categories" ON public.categories
 -- ==========================================
 -- 8. DEFINE RLS POLICIES FOR PROFILES
 -- ==========================================
+-- SECURITY (2026-12-15): profiles is NOT readable by everyone any more. The old
+-- open SELECT policy (USING (true)) leaked every user's email/premium/family
+-- data; re-running this file used to re-create it. Read access is defined in
+-- profiles-rls-lockdown-migration.sql ("Allow read own or family profiles").
+-- (No read policy is created here: this file predates profiles.family_id.)
 DROP POLICY IF EXISTS "Allow read-only profile access by email or id" ON public.profiles;
-CREATE POLICY "Allow read-only profile access by email or id" ON public.profiles
-    FOR SELECT
-    TO authenticated
-    USING (true);
+DROP POLICY IF EXISTS "Profiles visible to everyone" ON public.profiles;
 
 DROP POLICY IF EXISTS "Allow users to update own profile" ON public.profiles;
 CREATE POLICY "Allow users to update own profile" ON public.profiles
