@@ -126,6 +126,7 @@ function updateAmountCurrencySymbol() {
   span.innerHTML = escapeHtml(getTransactionCurrencySymbol()) +
     ' <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-muted, #9aa0b4);"></i>';
   span.style.display = 'inline-flex';
+  installAmountAutoWidth(input);
   updateDualAmountDisplay();
 
   // The "actual amount" correction field is always in the base currency.
@@ -134,6 +135,45 @@ function updateAmountCurrencySymbol() {
     const baseCurrency = localStorage.getItem('app_currency') || 'EUR';
     actualSymbol.textContent = CurrencyService.getSymbol(baseCurrency);
   }
+}
+
+// The amount field is as wide as its text, so the currency symbol can sit
+// right next to the number ("0,00 €") instead of apart at the left edge.
+// Every writer sets input.value directly (keypad, edit, receipt scan, voice),
+// so the value setter of this one element is wrapped to re-fit after each write.
+let _amountMeasureCtx = null;
+function fitAmountInputWidth(input) {
+  if (!input || typeof window === 'undefined' || typeof document === 'undefined') return;
+  const modal = document.getElementById('transaction-modal');
+  if (!modal || !modal.classList.contains('tx-v2')) { input.style.width = ''; return; }
+  try {
+    if (!_amountMeasureCtx) _amountMeasureCtx = document.createElement('canvas').getContext('2d');
+    const cs = window.getComputedStyle(input);
+    const text = input.value || input.placeholder || '0,00';
+    _amountMeasureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const spacing = parseFloat(cs.letterSpacing) || 0;
+    const w = _amountMeasureCtx.measureText(text).width + spacing * text.length + 6;
+    input.style.width = Math.ceil(w) + 'px';
+  } catch (_) {
+    input.style.width = '';
+  }
+}
+
+function installAmountAutoWidth(input) {
+  if (!input || input._autoWidthInstalled) return;
+  input._autoWidthInstalled = true;
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  if (desc && desc.set && desc.get) {
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(v) { desc.set.call(this, v); fitAmountInputWidth(this); }
+    });
+  }
+  input.addEventListener('input', () => fitAmountInputWidth(input));
+  // Fonts load late on a cold start; re-fit once they are ready.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitAmountInputWidth(input)).catch(() => {});
+  fitAmountInputWidth(input);
 }
 
 // Returns the symbol for the currently selected transaction currency (multi-currency aware).

@@ -325,7 +325,10 @@
     const shortYear = String(y).slice(-2);
     const shortDay = getWeekdayName(dayOfWeek);
 
-    return `${d}/${m}/${shortYear} (${shortDay}) ${hrs}:${mins}`;
+    // Short enough to fit the half-width date card in larger type:
+    // "Τρί 15/12 · 23:04"; the year is shown only when it is not this year.
+    const sameYear = y === new Date().getFullYear();
+    return `${shortDay} ${d}/${m}${sameYear ? '' : '/' + shortYear} · ${hrs}:${mins}`;
   }
 
   return {

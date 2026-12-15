@@ -8952,6 +8952,17 @@ body.keyboard-active #transaction-modal .modal-action-buttons {
     box-sizing: border-box !important;
   }
 
+  /* iPhone Home Screen app with a short viewport (see fixIosHomeScreenGap in
+     appInitService.js): the page and the bottom bar reach down into the empty
+     band. body.ios-gap-fix is only set on iOS, so Android is unaffected. */
+  html:has(body.ios-gap-fix),
+  body.ios-gap-fix {
+    height: calc(100dvh + var(--ios-gap, 0px)) !important;
+  }
+  body.ios-gap-fix .bottom-nav {
+    bottom: calc(-1 * var(--ios-gap, 0px)) !important;
+  }
+
   .bottom-nav::after {
     display: none !important;
   }
@@ -14591,15 +14602,20 @@ body {
   font-family: 'Commissioner', 'Outfit', 'Inter', sans-serif !important;
   font-size: 42px !important; font-weight: 700 !important; letter-spacing: -1.5px !important;
   text-align: center !important; color: var(--txv2-type) !important;
-  width: 100% !important; padding: 0 56px !important; box-sizing: border-box !important; caret-color: transparent;
+  width: 100%; max-width: calc(100% - 56px) !important; padding: 0 !important; box-sizing: border-box !important; caret-color: transparent;
+  flex: 0 0 auto !important; order: 0;
 }
 #transaction-modal.tx-v2 .txv2-amount-input::placeholder { color: rgba(var(--txv2-type-rgb), 0.45) !important; }
+/* Currency symbol right after the amount ("0,00 €"), same colour; tap to change. */
 #transaction-modal.tx-v2 .txv2-currency {
-  position: absolute !important; left: 0; top: 50%; transform: translateY(-50%);
-  font-size: 13px !important; font-weight: 600 !important;
-  padding: 6px 10px !important; border-radius: 11px !important;
-  background: var(--txv2-surface) !important; color: var(--text-secondary) !important; z-index: 2;
+  position: relative !important; order: 1; left: auto; top: auto; transform: none;
+  font-family: 'Commissioner', 'Outfit', 'Inter', sans-serif !important;
+  font-size: 26px !important; font-weight: 600 !important; line-height: 1 !important;
+  padding: 2px 2px 3px !important; border-radius: 0 !important; margin-top: 6px;
+  background: transparent !important; color: rgba(var(--txv2-type-rgb), 0.75) !important; z-index: 2;
+  border-bottom: 1.5px dashed rgba(var(--txv2-type-rgb), 0.45) !important;
 }
+#transaction-modal.tx-v2 .txv2-currency i { display: none !important; }
 #transaction-modal.tx-v2.keypad-active .txv2-amount-inner::after {
   content: ''; position: absolute; left: 50%; bottom: -2px; width: 46px; height: 3px; border-radius: 3px;
   transform: translateX(-50%); background: var(--accent, #38bdf8);
@@ -14628,7 +14644,7 @@ body {
 #transaction-modal.tx-v2 .txv2-field-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 #transaction-modal.tx-v2 .txv2-field .form-row-label {
   width: auto !important; min-width: 0 !important; padding: 0 !important;
-  font-size: 10.5px !important; font-weight: 500 !important; color: var(--text-secondary) !important;
+  font-size: 11.5px !important; font-weight: 500 !important; color: var(--text-secondary) !important;
   line-height: 1.2 !important;
 }
 #transaction-modal.tx-v2 .txv2-field .form-row-value-container {
@@ -14637,7 +14653,7 @@ body {
 #transaction-modal.tx-v2 .txv2-field .form-row-input,
 #transaction-modal.tx-v2 .txv2-field .form-row-display-text,
 #transaction-modal.tx-v2 .txv2-field .custom-select-trigger-content {
-  font-size: 14px !important; font-weight: 500 !important; color: var(--text-main) !important; padding: 0 !important;
+  font-size: 15px !important; font-weight: 500 !important; color: var(--text-main) !important; padding: 0 !important;
 }
 #transaction-modal.tx-v2 .txv2-field .custom-select-trigger {
   border: none !important; background: transparent !important; padding: 0 !important; min-height: 0 !important; width: 100%;
@@ -14655,15 +14671,15 @@ body {
 #transaction-modal.tx-v2 .txv2-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; flex-shrink: 0; }
 #transaction-modal.tx-v2 .txv2-field-compact { min-height: 50px; padding: 8px 12px !important; }
 #transaction-modal.tx-v2 .txv2-field-compact .form-row-display-text,
-#transaction-modal.tx-v2 .txv2-field-compact .custom-select-trigger-content { font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#transaction-modal.tx-v2 .txv2-inline-icon { color: var(--accent, #38bdf8); font-size: 12px; margin-right: 6px; }
+#transaction-modal.tx-v2 .txv2-field-compact .custom-select-trigger-content { font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#transaction-modal.tx-v2 .txv2-inline-icon { color: var(--accent, #38bdf8); font-size: 13px; margin-right: 6px; }
 
 /* Repeat field */
 #transaction-modal.tx-v2 .txv2-field-repeat { background: rgba(var(--accent-rgb, 56, 189, 248), 0.07) !important; border-color: rgba(var(--accent-rgb, 56, 189, 248), 0.3) !important; }
 #transaction-modal.tx-v2 #btn-rep-inst,
 #transaction-modal.tx-v2 .txv2-repeat-value {
   background: none !important; border: none !important; padding: 0 !important; margin: 0 !important;
-  font-size: 14px !important; font-weight: 500 !important; color: var(--text-main) !important;
+  font-size: 15px !important; font-weight: 500 !important; color: var(--text-main) !important;
   display: block !important; text-align: left !important; cursor: pointer;
   font-family: inherit !important; box-shadow: none !important; min-height: 0 !important; height: auto !important;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
@@ -14683,7 +14699,7 @@ body {
 /* Keypad docked in the form */
 #transaction-modal.tx-v2 .calc-keypad-container { background: transparent !important; border-top: none !important; }
 #transaction-modal.tx-v2 .calc-keypad-container.active {
-  height: 240px !important; max-height: 240px !important;
+  height: 262px !important; max-height: 262px !important;
   border-top: none !important; padding-bottom: 0 !important;
 }
 #transaction-modal.tx-v2 .calc-keypad-header {
@@ -14695,22 +14711,22 @@ body {
   gap: 6px !important; padding: 2px 16px 6px !important;
 }
 #transaction-modal.tx-v2 .calc-key-btn {
-  min-height: 46px !important; height: 46px !important; border-radius: 14px !important;
+  min-height: 52px !important; height: 52px !important; border-radius: 14px !important;
   background: var(--txv2-surface) !important; border: none !important;
   color: var(--text-main) !important;
-  font-family: 'Commissioner', 'Outfit', sans-serif !important; font-size: 19px !important; font-weight: 600 !important;
+  font-family: 'Commissioner', 'Outfit', sans-serif !important; font-size: 22px !important; font-weight: 600 !important;
   box-shadow: none !important;
 }
 #transaction-modal.tx-v2 .calc-key-btn.op-key,
 #transaction-modal.tx-v2 .calc-key-btn.minus-key { color: var(--accent, #38bdf8) !important; }
-#transaction-modal.tx-v2 .calc-key-btn.backspace-key { color: var(--text-secondary) !important; font-size: 17px !important; }
+#transaction-modal.tx-v2 .calc-key-btn.backspace-key { color: var(--text-secondary) !important; font-size: 19px !important; }
 #transaction-modal.tx-v2 .calc-key-btn.done-key,
 #transaction-modal.tx-v2 .calc-key-btn.done-key:not([data-mode="equals"]) {
   background: rgba(var(--txv2-type-rgb), 0.16) !important; color: var(--txv2-type) !important;
-  font-family: 'Inter', sans-serif !important; font-size: 14px !important;
+  font-family: 'Inter', sans-serif !important; font-size: 15px !important;
 }
 #transaction-modal.tx-v2 .calc-key-btn.done-key[data-mode="equals"] {
-  background: rgba(var(--accent-rgb, 56, 189, 248), 0.18) !important; color: var(--accent, #38bdf8) !important; font-size: 20px !important;
+  background: rgba(var(--accent-rgb, 56, 189, 248), 0.18) !important; color: var(--accent, #38bdf8) !important; font-size: 22px !important;
 }
 
 /* Save */
