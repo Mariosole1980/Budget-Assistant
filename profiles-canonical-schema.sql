@@ -56,10 +56,34 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 -- 4. RLS policies (names match the existing ones in family-budget-migration.sql,
 --    so re-running this migration is safe and does not create duplicates).
 
--- 4a. Read: any authenticated user may read profiles by email or id.
+-- 4a. Read: own profile, or profiles in my family.
+-- SECURITY (2026-12-15): profiles is NOT readable by everyone any more. The old
+-- open SELECT policy (USING (true)) leaked every user's email/premium/family
+-- data; re-running this file used to re-create it. Read access is defined in
+-- profiles-rls-lockdown-migration.sql ("Allow read own or family profiles").
 DROP POLICY IF EXISTS "Allow read-only profile access by email or id" ON public.profiles;
-CREATE POLICY "Allow read-only profile access by email or id" ON public.profiles
-    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Profiles visible to everyone" ON public.profiles;
+CREATE OR REPLACE FUNCTION public.get_my_family_id()
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $fn$
+DECLARE
+    my_family_id UUID;
+BEGIN
+    SELECT family_id INTO my_family_id FROM public.profiles WHERE id = auth.uid();
+    RETURN my_family_id;
+END;
+$fn$;
+
+DROP POLICY IF EXISTS "Allow read own or family profiles" ON public.profiles;
+CREATE POLICY "Allow read own or family profiles" ON public.profiles
+    FOR SELECT TO authenticated USING (
+        id = auth.uid()
+        OR (family_id IS NOT NULL AND family_id = public.get_my_family_id())
+    );
 
 -- 4b. Update: a user may update their own profile, or a family admin may update
 --     members of the same family.
