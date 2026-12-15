@@ -157,10 +157,122 @@ async function refreshAdminDashboard() {
       return;
     }
     renderAdminUsage(json.data, container);
+    loadAdminHealth(token, container);
   } catch (err) {
     console.error('Admin dashboard fetch error:', err);
     container.innerHTML = adminErrorBox(lang === 'el' ? 'Σφάλμα σύνδεσης με τον διακομιστή.' : 'Server connection error.');
   }
+}
+
+// ---------------------------------------------------------------------------
+// App health (Phase 1 monitoring): errors from phones, auto-record per phone,
+// likely duplicates and odd data, from /api/admin-health.
+// ---------------------------------------------------------------------------
+async function loadAdminHealth(token, container) {
+  const lang = state.lang || 'el';
+  const box = document.createElement('div');
+  box.id = 'admin-health-section';
+  box.style.cssText = 'display:flex; flex-direction:column; gap:12px; margin-top:12px;';
+  box.innerHTML = `<div style="font-size:12.5px; color:var(--text-muted); text-align:center; padding:8px 0;">${lang === 'el' ? 'Φόρτωση υγείας εφαρμογής…' : 'Loading app health…'}</div>`;
+  container.appendChild(box);
+  try {
+    const res = await fetch(getBackendApiUrl('/api/admin-health'), { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json || !json.ok || !json.data) {
+      box.innerHTML = adminErrorBox(json && json.error === 'ADMIN_RPC_MISSING'
+        ? (lang === 'el' ? 'Η αναφορά υγείας δεν έχει εγκατασταθεί (health-monitoring-migration.sql).' : 'Health report not installed (health-monitoring-migration.sql).')
+        : (lang === 'el' ? 'Δεν φορτώθηκε η υγεία εφαρμογής.' : 'Could not load app health.'));
+      return;
+    }
+    box.innerHTML = renderAdminHealth(json.data, lang);
+  } catch (_) {
+    box.innerHTML = adminErrorBox(lang === 'el' ? 'Δεν φορτώθηκε η υγεία εφαρμογής.' : 'Could not load app health.');
+  }
+}
+
+function adminAgo(iso, lang) {
+  if (!iso) return lang === 'el' ? 'ποτέ' : 'never';
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!isFinite(ms)) return '—';
+  const h = Math.floor(ms / 3600000);
+  if (h < 1) return lang === 'el' ? 'πριν λίγο' : 'just now';
+  if (h < 48) return lang === 'el' ? `πριν ${h} ώρ.` : `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return lang === 'el' ? `πριν ${d} μέρες` : `${d}d ago`;
+}
+
+function adminCard(title, inner, tone) {
+  const border = tone === 'bad' ? 'rgba(239,68,68,0.45)' : tone === 'warn' ? 'rgba(245,158,11,0.45)' : 'var(--border)';
+  return `<div style="background:var(--bg-card, #161622); border:1px solid ${border}; border-radius:16px; padding:14px 16px;">
+    <div style="font-size:13.5px; color:var(--text-primary); font-weight:700; margin-bottom:8px;">${title}</div>${inner}</div>`;
+}
+
+// A phone needs attention when Android stopped the listener, access is gone,
+// notifications are stuck in its queue, or it has not reported for 3 days.
+function adminDeviceStatus(d) {
+  const stale = !d.health_checked_at || (Date.now() - new Date(d.health_checked_at).getTime()) > 3 * 86400000;
+  if (d.access_granted === false) return 'no_access';
+  if (d.listener_connected === false) return 'stopped';
+  if ((d.queued || 0) > 0) return 'queued';
+  if (stale) return 'silent';
+  return 'ok';
+}
+
+function renderAdminHealth(data, lang) {
+  const el = lang === 'el';
+  const row = (left, right, sub) => `<div style="display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--overlay-060, rgba(255,255,255,0.05));">
+      <div style="min-width:0; flex:1;"><div style="font-size:12.5px; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis;">${left}</div>${sub ? `<div style="font-size:11.5px; color:var(--text-muted);">${sub}</div>` : ''}</div>
+      <div style="flex-shrink:0; font-size:12px; color:var(--text-secondary); text-align:right;">${right}</div></div>`;
+
+  // Errors
+  const errors = Array.isArray(data.errors) ? data.errors : [];
+  const errInner = errors.length === 0
+    ? `<div style="font-size:12.5px; color:#4ade80;">✓ ${el ? 'Κανένα σφάλμα τις τελευταίες 7 μέρες' : 'No errors in the last 7 days'}</div>`
+    : errors.slice(0, 8).map(e => row(escapeHtml(e.message || ''), `×${e.count || 0} · 👤${e.users || 0}`,
+        escapeHtml([e.source || '', e.platform || '', e.app_version ? 'v' + e.app_version : '', adminAgo(e.last_seen, lang)].filter(Boolean).join(' · ')))).join('');
+  const errTone = (data.errors_24h || 0) > 20 ? 'bad' : errors.length ? 'warn' : '';
+  const errCard = adminCard(`🐞 ${el ? 'Σφάλματα εφαρμογής' : 'App errors'} · ${el ? '24ώρο' : '24h'}: ${data.errors_24h || 0}`, errInner, errTone);
+
+  // Auto-record phones
+  const devices = Array.isArray(data.devices) ? data.devices : [];
+  const label = {
+    ok: el ? '✓ Ενεργή' : '✓ Active',
+    stopped: el ? '⚠ Σταμάτησε' : '⚠ Stopped',
+    no_access: el ? '⚠ Χωρίς άδεια' : '⚠ No access',
+    queued: el ? '⚠ Σε αναμονή' : '⚠ Queued',
+    silent: el ? '⚠ Δεν απαντά' : '⚠ Silent'
+  };
+  const bad = devices.filter(d => adminDeviceStatus(d) !== 'ok').length;
+  const devInner = devices.length === 0
+    ? `<div style="font-size:12.5px; color:var(--text-muted);">${el ? 'Κανένα κινητό με αυτόματη καταγραφή.' : 'No phones with auto-record.'}</div>`
+    : devices.map(d => {
+        const st = adminDeviceStatus(d);
+        const color = st === 'ok' ? '#4ade80' : '#fbbf24';
+        return row(`${escapeHtml(d.name || '—')} <span style="color:var(--text-muted); font-size:11px;">…${escapeHtml(d.device || '')}</span>`,
+          `<span style="color:${color}; font-weight:700;">${label[st]}</span>`,
+          `${el ? 'Τελ. καταγραφή' : 'Last recorded'}: ${adminAgo(d.last_recorded, lang)} · ${el ? 'Τελ. αναφορά' : 'Last report'}: ${adminAgo(d.health_checked_at, lang)}${d.app_version ? ' · v' + escapeHtml(d.app_version) : ''}${(d.queued || 0) > 0 ? ' · ' + d.queued + (el ? ' σε ουρά' : ' queued') : ''}`);
+      }).join('');
+  const devCard = adminCard(`🏦 ${el ? 'Αυτόματη καταγραφή' : 'Auto-record'} · ${devices.length - bad}/${devices.length} ${el ? 'ενεργά' : 'active'}`, devInner, bad ? 'warn' : '');
+
+  // Likely duplicates
+  const dupes = Array.isArray(data.duplicates) ? data.duplicates : [];
+  const kind = (auto) => auto ? (el ? 'αυτόμ.' : 'auto') : (el ? 'χειρ.' : 'manual');
+  const dupInner = dupes.length === 0
+    ? `<div style="font-size:12.5px; color:#4ade80;">✓ ${el ? 'Καμία πιθανή διπλή κίνηση (14 μέρες)' : 'No likely duplicates (14 days)'}</div>`
+    : dupes.slice(0, 10).map(x => row(`${escapeHtml(x.a_note || '—')} / ${escapeHtml(x.b_note || '—')}`,
+        `${Number(x.amount || 0).toFixed(2)} €`,
+        `${escapeHtml(String(x.date || ''))} · ${kind(x.a_auto)} + ${kind(x.b_auto)} · ${x.minutes_apart || 0} ${el ? 'λεπτά διαφορά' : 'min apart'}`)).join('');
+  const dupCard = adminCard(`👯 ${el ? 'Πιθανές διπλές κινήσεις' : 'Likely duplicates'}: ${dupes.length}`, dupInner, dupes.length ? 'warn' : '');
+
+  // Odd data
+  const odd = data.odd || {};
+  const oddTotal = (odd.non_positive_amounts || 0) + (odd.far_future_dates || 0) + (odd.missing_category || 0);
+  const oddInner = row(el ? 'Ποσό μηδέν ή αρνητικό' : 'Zero or negative amount', odd.non_positive_amounts || 0)
+    + row(el ? 'Ημερομηνία πάνω από 6 χρόνια μπροστά' : 'Date over 6 years ahead', odd.far_future_dates || 0)
+    + row(el ? 'Χωρίς κατηγορία' : 'No category', odd.missing_category || 0);
+  const oddCard = adminCard(`🧪 ${el ? 'Έλεγχος δεδομένων' : 'Data check'}`, oddInner, oddTotal ? 'warn' : '');
+
+  return errCard + devCard + dupCard + oddCard;
 }
 
 function adminErrorBox(msg) {
@@ -290,6 +402,7 @@ window.isAdminUser = isAdminUser;
     window.adminBar = adminBar;
     window.adminMeterCard = adminMeterCard;
     window.renderAdminUsage = renderAdminUsage;
+    window.renderAdminHealth = renderAdminHealth;
   }
 
   return {
@@ -300,6 +413,8 @@ window.isAdminUser = isAdminUser;
     adminErrorBox: adminErrorBox,
     adminBar: adminBar,
     adminMeterCard: adminMeterCard,
-    renderAdminUsage: renderAdminUsage
+    renderAdminUsage: renderAdminUsage,
+    renderAdminHealth: renderAdminHealth,
+    adminDeviceStatus: adminDeviceStatus
   };
 }));

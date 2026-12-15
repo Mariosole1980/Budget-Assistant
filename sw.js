@@ -19,6 +19,7 @@ const ASSETS = [
   'js/webfonts/fa-regular-400.ttf',
   'js/webfonts/fa-brands-400.woff2',
   'js/webfonts/fa-brands-400.ttf',
+  'js/errorReporter.js',
   'js/supabase.js',
   'js/chart.js',
   'js/chartjs-plugin-datalabels.js',

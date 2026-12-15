@@ -304,6 +304,8 @@
        would request it, get a 404 HTML page, and log a strict-MIME-type error. -->
 
   <!-- Supabase client JS CDN -->
+  <!-- Error reports first, so start-up errors are caught too -->
+  <script src="js/errorReporter.js"></script>
   <script src="js/supabase.js"></script>
   <!-- Chart.js CDN for Statistics -->
   <script src="js/chart.js" defer></script>
