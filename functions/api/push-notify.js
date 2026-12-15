@@ -76,7 +76,8 @@ export async function onRequestPost(context) {
     const senderId = senderUser.id;
 
     const payload = await request.json();
-    const { recipient_user_id, title, body, data } = payload || {};
+    const { recipient_user_id, body, data } = payload || {};
+    let title = payload ? payload.title : undefined;
 
     if (!recipient_user_id || !title || !body) {
       return new Response(JSON.stringify({ error: 'Missing recipient_user_id, title or body' }), {
@@ -97,7 +98,12 @@ export async function onRequestPost(context) {
       const status = target.reason === 'NOT_SAME_FAMILY' || target.reason === 'INVALID_RECIPIENT' ? 403 : 200;
       return new Response(JSON.stringify({ success: false, message: target.reason }), { status, headers: corsHeaders });
     }
-    const payloadData = { ...(data || {}), sender_id: senderId };
+    // Older app versions send "👥 Νέο …" on every save, edits included. Decide
+    // here from the row itself so every recipient sees "✏️ Διόρθωση …" for an
+    // edit, whatever version the sender's app is on.
+    const label = await labelPartnerPush(db, { title, data });
+    title = label.title;
+    const payloadData = { ...(data || {}), ...(label.type ? { type: label.type } : {}), sender_id: senderId };
     const outcome = { android: 'NO_TOKEN', web: 0 };
 
     // Android app (Firebase Cloud Messaging)
@@ -129,5 +135,39 @@ export async function onRequestPost(context) {
       status: 500,
       headers: corsHeaders
     });
+  }
+}
+
+// A saved row whose last change came more than this long after it was created
+// is an edit. Rows made offline and synced later keep equal stamps, so they
+// still count as new.
+export const EDIT_GAP_MS = 60 * 1000;
+
+/**
+ * Turns "👥 Νέο έξοδο από X" into "✏️ Διόρθωση εξόδου από X" when the row was
+ * edited (and the English equivalent). Anything else is passed through.
+ */
+export async function labelPartnerPush(db, { title, data }) {
+  const keep = { title, type: null };
+  if (!data || data.type !== 'partner_transaction' || !data.transaction_id) return keep;
+  const el = /^👥 Νέο (έξοδο|έσοδο) από (.+)$/.exec(String(title || ''));
+  const en = /^👥 New (expense|income) from (.+)$/.exec(String(title || ''));
+  if (!el && !en) return keep;
+  try {
+    const res = await fetch(
+      `${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(data.transaction_id)}&select=created_at,updated_at&limit=1`,
+      { headers: { apikey: db.serviceRoleKey, Authorization: `Bearer ${db.serviceRoleKey}` } }
+    );
+    if (!res.ok) return keep;
+    const rows = await res.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return keep;
+    const created = Date.parse(row.created_at);
+    const updated = Date.parse(row.updated_at);
+    if (isNaN(created) || isNaN(updated) || updated - created <= EDIT_GAP_MS) return keep;
+    if (el) return { title: `✏️ Διόρθωση ${el[1] === 'έσοδο' ? 'εσόδου' : 'εξόδου'} από ${el[2]}`, type: 'partner_transaction_edited' };
+    return { title: `✏️ ${en[2]} edited an ${en[1]}`, type: 'partner_transaction_edited' };
+  } catch (_) {
+    return keep;
   }
 }
