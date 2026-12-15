@@ -39,6 +39,9 @@ async function saveTransaction(transaction) {
   // newly saved expense meets/exceeds the configured limit (settings_expense_alert_limit).
   if (typeof checkHighExpenseAlert === 'function') checkHighExpenseAlert(transaction); else if (typeof window !== 'undefined' && typeof window.checkHighExpenseAlert === 'function') window.checkHighExpenseAlert(transaction);
 
+  // New or an edit of a saved one: the family push says "Νέο …" or "Διόρθωση …".
+  const isEdit = !!transaction.id && (state.transactions || []).some(t => t && t.id === transaction.id);
+
   // 1. Generate local UUID if it's a new transaction
   if (!transaction.id) {
     transaction.id = (typeof generateUUID === 'function' ? generateUUID() : ((typeof window !== 'undefined' && typeof window.generateUUID === 'function') ? window.generateUUID() : ('id_' + Date.now())));
@@ -134,12 +137,12 @@ async function saveTransaction(transaction) {
           const otherMembers = (state.familyProfiles || []).filter(p => p && p.id && p.id !== myId);
           if (otherMembers.length > 0) {
             otherMembers.forEach(m => {
-              sendPartnerPushNotification(transaction, m.id);
+              sendPartnerPushNotification(transaction, m.id, { edited: isEdit });
             });
           } else if (state.partnerProfile) {
             const partnerUid = state.partnerProfile.id || state.partnerProfile.user_id;
             if (partnerUid && partnerUid !== myId) {
-              sendPartnerPushNotification(transaction, partnerUid);
+              sendPartnerPushNotification(transaction, partnerUid, { edited: isEdit });
             }
           }
         }

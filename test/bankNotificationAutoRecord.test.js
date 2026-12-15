@@ -93,6 +93,7 @@ function fakeSupabase(world) {
           return res(200, (world.transactions || []).filter(t => String(t.bank_transaction_id).startsWith('notif:') && t.status === 'active'));
         }
         if (btx.startsWith('in.')) return res(200, []);
+        if (btx === 'is.null') return res(200, (world.transactions || []).filter(t => !t.bank_transaction_id && t.status === 'active'));
         return res(200, []);
       }
       case 'POST /rest/v1/transactions': {
@@ -480,4 +481,46 @@ test('near-duplicate lookup asks for same amount, type, day, household and a 20-
   assert.match(seen, /amount=eq\.15&type=eq\.expense&date=eq\.2026-11-22/);
   assert.ok(seen.includes('created_at=gte.' + new Date(now - NEAR_DUPLICATE_WINDOW_MS).toISOString()));
   assert.match(seen, /status=eq\.active/);
+});
+
+test('same amount on the same phone within 5 minutes is one payment, even with a different merchant text', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const first = { id: 'tx-first', user_id: USER, note: 'AB SFR GKYZI GR', amount: 15.5, type: 'expense', status: 'active', bank_transaction_id: 'notif:first', created_at: new Date(Date.now() - 60 * 1000).toISOString() };
+  const log = fakeSupabase({ transactions: [first] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_SIMILAR');
+  assert.equal(log.inserts.length, 0);
+});
+
+test('same merchant and amount on the same phone 15 minutes later is still a second purchase', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const first = { id: 'tx-first', user_id: USER, note: 'SKLAVENITIS', amount: 15.5, type: 'expense', status: 'active', bank_transaction_id: 'notif:first', created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString() };
+  const log = fakeSupabase({ transactions: [first] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(r.recorded, true);
+  assert.equal(log.inserts.length, 1);
+});
+
+test('a payment the user typed in a little earlier is not recorded again from the notification', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const manual = { id: 'tx-manual', user_id: USER, note: 'ΕΝΟΙΚΙΟ', amount: 15.5, type: 'expense', status: 'active', bank_transaction_id: null };
+  const log = fakeSupabase({ transactions: [manual] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification());
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_MANUAL');
+  assert.equal(r.transactionId, 'tx-manual');
+  assert.equal(log.inserts.length, 0);
+});
+
+test('manual-duplicate lookup: own rows typed by hand, same amount, type and day, last 2 hours', async () => {
+  const { findManualDuplicate, MANUAL_DUPLICATE_WINDOW_MS } = await import('../functions/api/_bank_notification_ingest.js');
+  let seen = '';
+  global.fetch = async (url) => { seen = decodeURIComponent(url); return res(200, []); };
+  const now = Date.parse('2026-12-03T15:07:00Z');
+  await findManualDuplicate(DB, {}, { userId: USER, amount: 110, type: 'expense', date: '2026-12-03' }, now);
+  assert.match(seen, /user_id=eq\.11111111/);
+  assert.match(seen, /bank_transaction_id=is\.null&status=eq\.active/);
+  assert.match(seen, /amount=eq\.110&type=eq\.expense&date=eq\.2026-12-03/);
+  assert.ok(seen.includes('created_at=gte.' + new Date(now - MANUAL_DUPLICATE_WINDOW_MS).toISOString()));
 });

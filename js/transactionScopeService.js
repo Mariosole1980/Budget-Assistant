@@ -135,8 +135,10 @@
   function isTransferTransaction(t) {
     if (!t) return false;
     if (t.type === 'transfer') return true;
-    const cat = t.category ? String(t.category).toLowerCase() : '';
-    return cat.includes('μεταφ') || cat.includes('transfer');
+    // «Μεταφορά» (money moved between accounts) — not «Μεταφορές», the
+    // transport expense category (fuel, taxi, ΟΑΣΑ), which is real spending.
+    const cat = t.category ? String(t.category).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+    return /(^|[^α-ωa-z])μεταφορα([^α-ωa-z]|$)/.test(cat) || cat.includes('transfer');
   }
 
   function calculateInitialBalances() {

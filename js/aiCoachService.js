@@ -42,8 +42,8 @@
     if (typeof windowObj.isTransferTransaction === 'function') return windowObj.isTransferTransaction(t);
     if (!t) return false;
     if (t.type === 'transfer') return true;
-    const cat = t.category ? String(t.category).toLowerCase() : '';
-    return cat.includes('μεταφ') || cat.includes('transfer');
+    const cat = t.category ? String(t.category).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+    return /(^|[^α-ωa-z])μεταφορα([^α-ωa-z]|$)/.test(cat) || cat.includes('transfer');
   }
 
 function openAdvisorChat(initialQuery = null) {
