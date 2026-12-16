@@ -1,5 +1,7 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
 import { AI_PLUS_PRODUCT_ID, PRO_YEARLY_PRODUCT_ID, isSubscriptionProduct, activateSubscription, refreshSubscription, setProPlan, testPurchaseAllowed, TEST_PURCHASE_ERROR } from './_play_subscriptions.js';
+import { notifyOwner, customerLabel } from './_owner_alert.js';
+import { PRODUCT_LABELS, acknowledgeProduct } from './_play_products.js';
 
 // One-time PRO products and the plan each one records on the buyer's profile.
 //   premium_lifetime  Founders, 14,99 € (the first 50; the original PRO product)
@@ -164,6 +166,40 @@ async function verifyPlayPurchase(accessToken, packageName, productId, purchaseT
     return data;
 }
 
+async function currentProfile(db, userId) {
+    try {
+        const res = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=premium_active,pro_plan&limit=1`, {
+            headers: { apikey: db.serviceRoleKey, Authorization: `Bearer ${db.serviceRoleKey}` }
+        });
+        const rows = res.ok ? await res.json() : [];
+        return rows && rows[0] ? rows[0] : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function foundersCount(db) {
+    try {
+        const res = await fetch(`${db.supabaseUrl}/rest/v1/rpc/founders_status`, {
+            method: 'POST',
+            headers: { apikey: db.serviceRoleKey, Authorization: `Bearer ${db.serviceRoleKey}`, 'Content-Type': 'application/json' },
+            body: '{}'
+        });
+        const f = res.ok ? await res.json() : null;
+        return f && typeof f.taken === 'number' ? f : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+// Runs after the response is sent when the platform allows it.
+function later(context, promise) {
+    try {
+        if (context && typeof context.waitUntil === 'function') { context.waitUntil(promise); return; }
+    } catch (_) { /* fall through */ }
+    promise.catch(() => {});
+}
+
 // ---------------------------------------------------------------------------
 // Endpoint handlers
 // ---------------------------------------------------------------------------
@@ -293,12 +329,44 @@ export async function onRequestPost(context) {
         });
     }
 
+    const db = { supabaseUrl, serviceRoleKey };
+    const label = PRODUCT_LABELS[productId || refreshProduct] || (productId || refreshProduct);
+    // Every purchase that does not end in PRO is reported to the owner at once.
+    const problem = (reason) => {
+        if (isRefresh) return;
+        later(context, (async () => {
+            const who = await customerLabel(db, userId, userEmail);
+            await notifyOwner(env, db, {
+                kind: 'problem',
+                userId,
+                title: '⚠️ Πληρωμή χωρίς ενεργοποίηση',
+                body: `${label} · ${who}: ${String(reason).slice(0, 180)}`,
+                fields: { Πελάτης: who, Πακέτο: label, Λόγος: String(reason).slice(0, 500), Ώρα: new Date().toISOString() }
+            });
+        })());
+    };
+    const sale = (extra) => {
+        later(context, (async () => {
+            const who = await customerLabel(db, userId, userEmail);
+            const f = productId === 'premium_lifetime' ? await foundersCount(db) : null;
+            const left = f ? `Μένουν ${Math.max(0, f.total - f.taken)} από ${f.total} θέσεις Founders` : '';
+            await notifyOwner(env, db, {
+                kind: 'sale',
+                userId,
+                title: productId === 'premium_lifetime' ? '🎉 Νέος Founder: 14,99 €' : `🎉 Νέα αγορά: ${label}`,
+                body: [who, left].filter(Boolean).join(' · '),
+                fields: Object.assign({ Πελάτης: who, Πακέτο: label, Founders: left, Ενεργοποίηση: '✓ Έγινε', Ώρα: new Date().toISOString() }, extra || {})
+            });
+        })());
+    };
+
     // Parse the service account JSON.
     let serviceAccount;
     try {
         serviceAccount = JSON.parse(serviceAccountJson);
     } catch (err) {
         console.error('Play-billing: invalid GOOGLE_SERVICE_ACCOUNT_JSON:', err.message);
+        problem('GOOGLE_SERVICE_ACCOUNT_JSON δεν διαβάζεται');
         return new Response(JSON.stringify({ error: 'Server configuration error: invalid service account JSON.' }), {
             status: 500,
             headers: corsHeaders
@@ -317,6 +385,7 @@ export async function onRequestPost(context) {
         accessToken = await getGoogleAccessToken(serviceAccount);
     } catch (err) {
         console.error('Play-billing: Google auth error:', err.message);
+        problem('Google auth: ' + err.message);
         return new Response(JSON.stringify({ error: 'Failed to authenticate with Google Play.' }), {
             status: 502,
             headers: corsHeaders
@@ -334,9 +403,14 @@ export async function onRequestPost(context) {
                 ? await refreshSubscription({ db, accessToken, packageName, userId, productId: refreshProduct, allowTest })
                 : await activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId, allowTest });
             const status = result.ok ? 200 : (result.status || 402);
+            if (!isRefresh) {
+                if (result.ok) sale();
+                else problem(result.error || ('HTTP ' + status));
+            }
             return new Response(JSON.stringify(result), { status, headers: corsHeaders });
         } catch (err) {
             console.error('Play-billing: subscription error:', err.message);
+            problem(err.message);
             return new Response(JSON.stringify({ ok: false, error: `Failed to verify subscription: ${err.message}` }), {
                 status: 502,
                 headers: corsHeaders
@@ -349,6 +423,7 @@ export async function onRequestPost(context) {
         purchase = await verifyPlayPurchase(accessToken, packageName, productId, purchaseToken);
     } catch (err) {
         console.error('Play-billing: verification error:', err.message);
+        problem(err.message);
         return new Response(JSON.stringify({ error: `Failed to verify purchase: ${err.message}` }), {
             status: 502,
             headers: corsHeaders
@@ -356,6 +431,7 @@ export async function onRequestPost(context) {
     }
 
     if (!purchase) {
+        problem('Το token της αγοράς δεν είναι έγκυρο');
         return new Response(JSON.stringify({ error: 'Purchase token is invalid or not active.' }), {
             status: 403,
             headers: corsHeaders
@@ -365,16 +441,25 @@ export async function onRequestPost(context) {
     // purchaseType 0 = a license tester's free test purchase.
     if (purchase.purchaseType === 0 && !allowTest) {
         console.warn(`Play-billing: test purchase refused for user ${userId} (product ${productId})`);
+        problem('Δοκιμαστική αγορά (license tester), δεν ενεργοποιείται');
         return new Response(JSON.stringify({ ok: false, error: TEST_PURCHASE_ERROR }), {
             status: 403,
             headers: corsHeaders
         });
     }
 
-    // Purchase verified — grant the Premium Lifetime entitlement (household-wide).
-    const grantRes = await grantHouseholdPremium(supabaseUrl, serviceRoleKey, userId);
+    // Purchase verified. The app may send the same token again (a retry or the
+    // check at app start): then PRO is already there and nothing is re-granted,
+    // so the purchase date and the Founders order stay as they were.
+    const plan = ONE_TIME_PRO_PRODUCTS[productId];
+    const before = await currentProfile(db, userId);
+    const alreadyGranted = !!(before && before.premium_active === true && before.pro_plan === plan);
+
+    // Grant the PRO entitlement (household-wide).
+    const grantRes = alreadyGranted ? { ok: true } : await grantHouseholdPremium(supabaseUrl, serviceRoleKey, userId);
     if (!grantRes.ok) {
         console.error('Play-billing: failed to grant premium:', grantRes.status, grantRes.error);
+        problem('Αποτυχία εγγραφής PRO στη βάση: ' + (grantRes.error || grantRes.status));
         return new Response(JSON.stringify({ error: 'Failed to grant premium entitlement.' }), {
             status: 500,
             headers: corsHeaders
@@ -382,11 +467,20 @@ export async function onRequestPost(context) {
     }
 
     // Record which one-time plan was bought (Founders counts toward the 50).
-    const plan = ONE_TIME_PRO_PRODUCTS[productId];
-    await setProPlan({ supabaseUrl, serviceRoleKey }, userId, plan).catch(() => false);
+    if (!alreadyGranted) await setProPlan(db, userId, plan).catch(() => false);
 
-    console.log(`Play-billing: granted PRO (${plan}) to user ${userId} (product ${productId}, household unlocked)`);
-    return new Response(JSON.stringify({ ok: true, premium_active: true, pro_plan: plan }), {
+    // Google refunds purchases left unacknowledged for 3 days.
+    if (purchase.acknowledgementState !== 1) {
+        const acked = await acknowledgeProduct(accessToken, packageName, productId, purchaseToken).catch(() => false);
+        if (!acked) console.warn(`Play-billing: acknowledge failed for user ${userId} (product ${productId})`);
+    }
+
+    if (!alreadyGranted) {
+        sale({ Παραγγελία: purchase.orderId || '' });
+        console.log(`Play-billing: granted PRO (${plan}) to user ${userId} (product ${productId}, household unlocked)`);
+    }
+    const founders = plan === 'founders' ? await foundersCount(db) : null;
+    return new Response(JSON.stringify({ ok: true, premium_active: true, pro_plan: plan, already: alreadyGranted, founders }), {
         status: 200,
         headers: corsHeaders
     });

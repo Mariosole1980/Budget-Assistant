@@ -175,6 +175,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReliableNotificationPlugin.class);
         registerPlugin(QuickAddNotificationPlugin.class);
         registerPlugin(BankNotificationPlugin.class);
+        registerPlugin(PlayPurchasesPlugin.class);
 
         try {
             androidx.core.splashscreen.SplashScreen.installSplashScreen(this);

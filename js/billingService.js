@@ -123,6 +123,10 @@ function updatePremiumUI() {
     window.Capacitor.isNativePlatform();
 
   if (banner) banner.style.display = active ? 'block' : 'none';
+  // PRO look in the header, and the welcome screen once after a purchase.
+  if (typeof window.maybeShowProWelcome === 'function') {
+    try { window.maybeShowProWelcome(); } catch (e) { console.warn('[Billing] PRO welcome failed:', e); }
+  }
   if (typeof window.renderPlanUpgrade === 'function') {
     try { window.renderPlanUpgrade(); } catch (e) { console.warn('[Billing] plan render failed:', e); }
   }
@@ -615,10 +619,12 @@ async function purchasePremiumViaPlayBilling(Billing, plan = getSelectedProPlan(
   const PRODUCT_TYPE = 'INAPP'; // one-time purchase
 
   try {
+    playFlowStartedAt = Date.now();
     const result = await Billing.launchBillingFlow({
       product: PRODUCT_ID,
       type: PRODUCT_TYPE
     });
+    playFlowStartedAt = 0;
 
     if (!result || result.value === 'web') {
       return false; // Fallback to Stripe
@@ -629,51 +635,8 @@ async function purchasePremiumViaPlayBilling(Billing, plan = getSelectedProPlan(
       console.warn('Play Billing purchase resolved without a purchaseToken:', result);
       return false; // Fallback to Stripe
     }
-
-    // Acknowledge the purchase (required within 3 days for one-time products).
-    try {
-      await Billing.sendAck({ purchaseToken });
-    } catch (ackErr) {
-      console.warn('Play Billing sendAck failed (will retry later):', ackErr.message);
-    }
-
-    // Verify server-side and grant entitlement.
-    const ver = await verifyPlayBillingPurchase(purchaseToken, PRODUCT_ID);
-    if (ver.ok) {
-      await loadUserProfiles(state.currentUser);
-      updatePremiumUI();
-      showSyncToast(state.lang === 'el' ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
-      loadFoundersStatus(true);
-      return true;
-    } else {
-      // The user HAS already been charged at this point — never imply it failed
-      // silently. Show the real server reason so the issue is diagnosable, and
-      // tell them the entitlement is not lost (restore/reconciliation can fix it).
-      const reason = ver.error || (state.lang === 'el' ? 'άγνωστο σφάλμα' : 'unknown error');
-      console.warn('Play Billing verification failed after purchase:', reason);
-
-      // PERSIST the purchase token so it can be re-verified later (Restore /
-      // next login) WITHOUT charging the user again. The token is removed only
-      // once the server confirms the entitlement.
-      try {
-        if (state.currentUser && purchaseToken) {
-          localStorage.setItem(
-            'pending_play_purchase_' + state.currentUser.id,
-            JSON.stringify({ purchaseToken, productId: PRODUCT_ID, at: new Date().toISOString(), attempts: 0 })
-          );
-        }
-      } catch (storeErr) {
-        console.warn('Could not store pending Play purchase token:', storeErr);
-      }
-
-      showSyncToast(
-        state.lang === 'el'
-          ? `⚠️ Η αγορά ολοκληρώθηκε, αλλά η ενεργοποίηση απέτυχε: ${reason}`
-          : `⚠️ Purchase completed, but activation failed: ${reason}`,
-        7000
-      );
-      return true;
-    }
+    await finishPlayPurchase(Billing, purchaseToken, PRODUCT_ID);
+    return true;
   } catch (err) {
     const rawMsg = (err && (err.message || err.errorMessage)) || String(err);
     const errMsg = rawMsg.toLowerCase();
@@ -706,6 +669,117 @@ async function purchasePremiumViaPlayBilling(Billing, plan = getSelectedProPlan(
   }
 }
 
+// The key that keeps a paid purchase on this phone until the server confirms PRO.
+function pendingPlayKey() {
+  return state.currentUser ? 'pending_play_purchase_' + state.currentUser.id : null;
+}
+
+function billingWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+// Verify with a few retries: a short network or server hiccup must not leave a
+// paying customer without PRO.
+async function verifyPlayWithRetry(purchaseToken, productId) {
+  let ver = { ok: false, error: 'unknown' };
+  const delays = [0, 2000, 5000];
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i]) await billingWait(delays[i]);
+    ver = await verifyPlayBillingPurchase(purchaseToken, productId);
+    if (ver.ok) return ver;
+    // A refusal from the server (test purchase, bad token) will not change.
+    if (ver.status && ver.status >= 400 && ver.status < 500 && ver.status !== 408 && ver.status !== 429) return ver;
+  }
+  return ver;
+}
+
+// After the Play sheet returns a purchase (or the app finds one at start):
+// keep the token on the phone, have the server grant PRO and acknowledge it,
+// then welcome the user. The token is forgotten only after the server confirms.
+async function finishPlayPurchase(Billing, purchaseToken, productId, opts) {
+  const quiet = !!(opts && opts.quiet);
+  const key = pendingPlayKey();
+  try {
+    if (key) localStorage.setItem(key, JSON.stringify({ purchaseToken, productId, at: new Date().toISOString(), attempts: 0 }));
+  } catch (e) { }
+
+  const ver = await verifyPlayWithRetry(purchaseToken, productId);
+  if (ver.ok) {
+    try { if (key) localStorage.removeItem(key); } catch (e) { }
+    // The server acknowledged it already; this is a second safety net.
+    if (Billing && typeof Billing.sendAck === 'function') {
+      try { await Billing.sendAck({ purchaseToken }); } catch (e) { }
+    }
+    await loadUserProfiles(state.currentUser);
+    updatePremiumUI();
+    if (typeof loadFoundersStatus === 'function') loadFoundersStatus(true);
+    if (!ver.already && typeof window.showProWelcome === 'function') {
+      window.showProWelcome({ productId, fresh: true });
+    } else if (!quiet) {
+      showSyncToast(state.lang === 'el' ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
+    }
+    return true;
+  }
+
+  console.warn('Play Billing verification failed after purchase:', ver.error);
+  try {
+    if (key) {
+      const stored = JSON.parse(localStorage.getItem(key) || 'null') || { purchaseToken, productId, at: new Date().toISOString() };
+      stored.attempts = (stored.attempts || 0) + 1;
+      stored.lastError = ver.error || 'unknown';
+      localStorage.setItem(key, JSON.stringify(stored));
+    }
+  } catch (e) { }
+  if (!quiet) {
+    // The customer has paid: say so plainly. The owner was alerted by the
+    // server, and the app retries by itself (in a minute and at every start).
+    showSyncToast(
+      state.lang === 'el'
+        ? 'Η πληρωμή σου έγινε. Η ενεργοποίηση του PRO καθυστερεί λίγο και θα ολοκληρωθεί αυτόματα. Δεν θα χρεωθείς ξανά.'
+        : 'Your payment went through. PRO activation is taking a little longer and will finish by itself. You will not be charged again.',
+      8000
+    );
+    setTimeout(function () { recoverPendingPlayPurchase().catch(function () { }); }, 60000);
+  }
+  return false;
+}
+
+// At app start (Android): ask Google Play for purchases this phone's Play
+// account holds. One that is paid but not acknowledged never reached our
+// server (payment finished later, or the app was closed during payment), so
+// it is sent now. Needs the PlayPurchases native plugin (new app versions).
+let playStoreCheckDone = false;
+let playFlowStartedAt = 0;
+async function recoverPlayStorePurchases(force) {
+  if ((playStoreCheckDone && !force) || !state.currentUser || !state.supabaseClient || state.guestMode) return false;
+  if (!isNativeApp()) return false;
+  const Plugin = window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins.PlayPurchases : null;
+  if (!Plugin || typeof Plugin.queryPurchases !== 'function') return false;
+  playStoreCheckDone = true;
+  const oneTime = ['premium_lifetime', 'pro_lifetime'];
+  let found = false;
+  for (const type of ['INAPP', 'SUBS']) {
+    let res = null;
+    try { res = await Plugin.queryPurchases({ type }); } catch (e) { console.warn('[Billing] queryPurchases ' + type + ':', e); continue; }
+    const list = (res && res.purchases) || [];
+    for (const p of list) {
+      if (!p || !p.purchased || p.acknowledged || !p.purchaseToken) continue;
+      const productId = (p.products || [])[0];
+      if (!productId) continue;
+      found = true;
+      if (oneTime.includes(productId)) {
+        await finishPlayPurchase(getBillingPlugin(), p.purchaseToken, productId, { quiet: true });
+      } else {
+        const r = await postPlayBilling({ purchaseToken: p.purchaseToken, productId }).catch(function () { return null; });
+        if (r && r.ok) {
+          await loadUserProfiles(state.currentUser);
+          updatePremiumUI();
+          if (productId === 'pro_yearly' && typeof window.showProWelcome === 'function') window.showProWelcome({ productId, fresh: true });
+        }
+      }
+    }
+  }
+  return found;
+}
+
 // Verify a Google Play purchase token server-side (/api/play-billing) and grant
 // the Premium entitlement. Returns { ok, error } — ok=true only when the server
 // confirmed premium_active. The error is the server-provided reason (so the UI
@@ -730,9 +804,9 @@ async function verifyPlayBillingPurchase(purchaseToken, productId) {
     if (!res.ok) {
       const reason = (data && data.error) || `HTTP ${res.status}`;
       console.warn('Play Billing verification failed:', res.status, data);
-      return { ok: false, error: reason };
+      return { ok: false, error: reason, status: res.status };
     }
-    return { ok: !!(data.ok && data.premium_active), error: (data && data.error) || null };
+    return { ok: !!(data.ok && data.premium_active), error: (data && data.error) || null, already: !!data.already, founders: data.founders || null };
   } catch (err) {
     console.warn('Play Billing verification error:', err.message);
     return { ok: false, error: (err && err.message) || 'network_error' };
@@ -752,22 +826,19 @@ async function recoverPendingPlayPurchase() {
   } catch (e) { stored = null; }
   if (!stored || !stored.purchaseToken) return false;
 
-  // Already entitled → nothing pending to recover; clean up the stale token.
-  if (isPremium()) {
-    try { localStorage.removeItem(key); } catch (e) { }
-    return true;
-  }
-
+  // Sent even when PRO is already on: the server then only acknowledges the
+  // purchase with Google (an unacknowledged one is refunded after 3 days).
   // Cap auto-retries to avoid hammering the endpoint on every login; the user
   // can still trigger a manual retry via "Restore purchase".
-  if ((stored.attempts || 0) >= 10) return false;
+  if ((stored.attempts || 0) >= 30) return false;
 
-  const ver = await verifyPlayBillingPurchase(stored.purchaseToken, stored.productId || 'premium_lifetime');
+  const productId = stored.productId || 'premium_lifetime';
+  const ver = await verifyPlayBillingPurchase(stored.purchaseToken, productId);
   if (ver.ok) {
     try { localStorage.removeItem(key); } catch (e) { }
     await loadUserProfiles(state.currentUser);
     updatePremiumUI();
-    showSyncToast(state.lang === 'el' ? '✓ Το Premium ενεργοποιήθηκε!' : '✓ Premium activated!', 3000);
+    if (!ver.already && typeof window.showProWelcome === 'function') window.showProWelcome({ productId, fresh: true });
     return true;
   }
   // Keep the token for a later retry.
@@ -972,7 +1043,9 @@ async function purchaseProYearly(Billing, plan) {
   const productId = (plan && plan.productId) || 'pro_yearly';
   let purchaseToken = null;
   try {
+    playFlowStartedAt = Date.now();
     const result = await Billing.launchBillingFlow({ product: productId, type: 'SUBS' });
+    playFlowStartedAt = 0;
     purchaseToken = result && result.purchaseToken;
   } catch (err) {
     const msg = ((err && (err.message || err.errorMessage)) || String(err)).toLowerCase();
@@ -987,21 +1060,24 @@ async function purchaseProYearly(Billing, plan) {
     return true;
   }
   if (!purchaseToken) return true;
-  try { await Billing.sendAck({ purchaseToken }); } catch (e) { /* the server acknowledges too */ }
 
   let ver = null;
   try { ver = await postPlayBilling({ purchaseToken, productId }); } catch (e) { ver = { ok: false, error: e.message }; }
   if (ver && ver.ok) {
     try { localStorage.setItem(PRO_YEARLY_REFRESH_KEY, String(Date.now())); } catch (e) { }
+    try { await Billing.sendAck({ purchaseToken }); } catch (e) { /* the server acknowledged it */ }
     await loadUserProfiles(state.currentUser);
     updatePremiumUI();
-    showSyncToast(isEl ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
+    if (typeof window.showProWelcome === 'function') window.showProWelcome({ productId, fresh: true });
+    else showSyncToast(isEl ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
   } else {
     try {
       localStorage.setItem('pending_pro_yearly_' + state.currentUser.id, JSON.stringify({ purchaseToken, at: new Date().toISOString() }));
     } catch (e) { }
-    const reason = (ver && ver.error) || (isEl ? 'άγνωστο σφάλμα' : 'unknown error');
-    showSyncToast(isEl ? `⚠️ Η συνδρομή ολοκληρώθηκε, αλλά η ενεργοποίηση απέτυχε: ${reason}` : `⚠️ Subscribed, but activation failed: ${reason}`, 7000);
+    console.warn('PRO yearly activation failed:', ver && ver.error);
+    showSyncToast(isEl
+      ? 'Η πληρωμή σου έγινε. Η ενεργοποίηση του PRO καθυστερεί λίγο και θα ολοκληρωθεί αυτόματα. Δεν θα χρεωθείς ξανά.'
+      : 'Your payment went through. PRO activation is taking a little longer and will finish by itself. You will not be charged again.', 8000);
   }
   return true;
 }
@@ -1084,6 +1160,14 @@ function manageAiPlusSubscription() {
     window.refreshAiPlusIfNeeded = refreshAiPlusIfNeeded;
     window.manageAiPlusSubscription = manageAiPlusSubscription;
     window.refreshProYearlyIfNeeded = refreshProYearlyIfNeeded;
+    window.recoverPlayStorePurchases = recoverPlayStorePurchases;
+    // Back from the Play sheet without an answer (the payment finished later,
+    // or the phone restarted the app screen): look at Google Play again.
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible' || !playFlowStartedAt) return;
+      if (Date.now() - playFlowStartedAt > 30 * 60000) { playFlowStartedAt = 0; return; }
+      setTimeout(function () { recoverPlayStorePurchases(true).catch(function () { }); }, 4000);
+    });
     window.manageProSubscription = manageProSubscription;
     window.setSelectedProPlan = setSelectedProPlan;
     window.getSelectedProPlan = getSelectedProPlan;
