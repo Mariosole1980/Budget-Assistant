@@ -1,5 +1,5 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
-import { AI_PLUS_PRODUCT_ID, PRO_YEARLY_PRODUCT_ID, isSubscriptionProduct, activateSubscription, refreshSubscription, setProPlan } from './_play_subscriptions.js';
+import { AI_PLUS_PRODUCT_ID, PRO_YEARLY_PRODUCT_ID, isSubscriptionProduct, activateSubscription, refreshSubscription, setProPlan, testPurchaseAllowed, TEST_PURCHASE_ERROR } from './_play_subscriptions.js';
 
 // One-time PRO products and the plan each one records on the buyer's profile.
 //   premium_lifetime  Founders, 14,99 € (the first 50; the original PRO product)
@@ -233,6 +233,7 @@ export async function onRequestPost(context) {
     const token = authHeader.substring(7);
 
     let userId;
+    let userEmail = '';
     try {
         const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
             method: 'GET',
@@ -249,6 +250,7 @@ export async function onRequestPost(context) {
         }
         const userData = await userRes.json();
         userId = userData.id;
+        userEmail = userData.email || '';
         if (!userId) {
             return new Response(JSON.stringify({ error: 'Unauthorized: User ID not found.' }), {
                 status: 401,
@@ -321,14 +323,16 @@ export async function onRequestPost(context) {
         });
     }
 
+    const allowTest = testPurchaseAllowed(userEmail);
+
     // Subscriptions (AI Plus monthly, PRO yearly): set ai_plus_until / pro_until
     // to the paid period's end. They never set premium_active.
     if (isRefresh || isSubscriptionProduct(productId)) {
         const db = { supabaseUrl, serviceRoleKey };
         try {
             const result = isRefresh
-                ? await refreshSubscription({ db, accessToken, packageName, userId, productId: refreshProduct })
-                : await activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId });
+                ? await refreshSubscription({ db, accessToken, packageName, userId, productId: refreshProduct, allowTest })
+                : await activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId, allowTest });
             const status = result.ok ? 200 : (result.status || 402);
             return new Response(JSON.stringify(result), { status, headers: corsHeaders });
         } catch (err) {
@@ -353,6 +357,15 @@ export async function onRequestPost(context) {
 
     if (!purchase) {
         return new Response(JSON.stringify({ error: 'Purchase token is invalid or not active.' }), {
+            status: 403,
+            headers: corsHeaders
+        });
+    }
+
+    // purchaseType 0 = a license tester's free test purchase.
+    if (purchase.purchaseType === 0 && !allowTest) {
+        console.warn(`Play-billing: test purchase refused for user ${userId} (product ${productId})`);
+        return new Response(JSON.stringify({ ok: false, error: TEST_PURCHASE_ERROR }), {
             status: 403,
             headers: corsHeaders
         });

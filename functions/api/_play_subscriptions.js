@@ -68,7 +68,9 @@ export function interpretSubscription(data, now = Date.now()) {
     productId,
     expiryTime: expiry !== null ? new Date(expiry).toISOString() : null,
     acknowledged: (data && data.acknowledgementState) === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
-    entitled
+    entitled,
+    // License testers buy for free; see testPurchaseAllowed().
+    test: !!(data && data.testPurchase)
   };
 }
 
@@ -152,13 +154,25 @@ export async function setProPlan(db, userId, plan) {
  * subscription of productId and not belong to another account. Grants until
  * expiry. Returns { ok, <column>, state, error? }.
  */
-export async function activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId }) {
+// Play Console license testers get every purchase for free. Only the owner's
+// own accounts may turn such a purchase into PRO / AI Plus (to test the flow);
+// anyone else on the list must not get paid features or a Founders place free.
+export const TEST_PURCHASE_OWNERS = ['marios.ko@hotmail.com'];
+
+export function testPurchaseAllowed(email) {
+  return TEST_PURCHASE_OWNERS.includes(String(email || '').trim().toLowerCase());
+}
+
+export const TEST_PURCHASE_ERROR = 'TEST_PURCHASE: test purchases from license testers do not unlock paid features.';
+
+export async function activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId, allowTest = false }) {
   const cfg = SUBSCRIPTION_PRODUCTS[productId];
   if (!cfg) return { ok: false, status: 400, error: 'Unknown subscription.' };
   const owner = await tokenOwner(db, purchaseToken);
   if (owner && owner !== userId) return { ok: false, status: 409, error: 'This subscription belongs to another account.' };
   const info = await fetchSubscription(accessToken, packageName, purchaseToken);
   if (info.productId && info.productId !== productId) return { ok: false, status: 400, error: `Not a ${cfg.label} subscription.` };
+  if (info.test && !allowTest) return { ok: false, status: 403, error: TEST_PURCHASE_ERROR };
   await saveToken(db, userId, purchaseToken, Object.assign({}, info, { productId }));
   if (!info.acknowledged && info.entitled) {
     await acknowledgeSubscription(accessToken, packageName, productId, purchaseToken).catch(() => false);
@@ -170,14 +184,14 @@ export async function activateSubscription({ db, accessToken, packageName, userI
 }
 
 /** Re-check the user's stored subscription of productId (renewal, cancellation, refund). */
-export async function refreshSubscription({ db, accessToken, packageName, userId, productId }) {
+export async function refreshSubscription({ db, accessToken, packageName, userId, productId, allowTest = false }) {
   const cfg = SUBSCRIPTION_PRODUCTS[productId];
   if (!cfg) return { ok: false, status: 400, error: 'Unknown subscription.' };
   const row = await latestToken(db, userId, productId);
   if (!row) return { ok: true, [cfg.column]: null, state: 'NONE' };
   const info = await fetchSubscription(accessToken, packageName, row.purchase_token);
   await saveToken(db, userId, row.purchase_token, Object.assign({}, info, { productId }));
-  const until = info.entitled ? info.expiryTime : null;
+  const until = info.entitled && (!info.test || allowTest) ? info.expiryTime : null;
   await setUntil(db, userId, cfg.column, until);
   return { ok: true, [cfg.column]: until, state: info.state };
 }
