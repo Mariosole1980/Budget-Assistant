@@ -46,12 +46,12 @@ export async function onRequestPost(context) {
   if (!sa || !packageName) return reply(500, { error: 'Play service account not configured' });
 
   let accessToken;
-  try { accessToken = await getServiceAccountAccessToken(sa, SCOPE); } catch (e) { return reply(502, { step: 'google_auth', error: e.message }); }
+  try { accessToken = await getServiceAccountAccessToken(sa, SCOPE); } catch (e) { return reply(200, { ok: false, step: 'google_auth', error: e.message }); }
   const g = { Authorization: `Bearer ${accessToken}` };
 
   const oRes = await fetch(`${PLAY_API_BASE}/applications/${encodeURIComponent(packageName)}/orders/${encodeURIComponent(orderId)}`, { headers: g });
   const oText = await oRes.text();
-  if (!oRes.ok) return reply(502, { step: 'orders.get', status: oRes.status, error: oText.slice(0, 500) });
+  if (!oRes.ok) return reply(200, { ok: false, step: 'orders.get', status: oRes.status, serviceAccount: sa.client_email, error: oText.slice(0, 500) });
   let order = {};
   try { order = JSON.parse(oText); } catch (_) { /* keep empty */ }
   const token = order.purchaseToken;
@@ -61,7 +61,7 @@ export async function onRequestPost(context) {
 
   const pRes = await fetch(`${PLAY_API_BASE}/applications/${encodeURIComponent(packageName)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}`, { headers: g });
   const pText = await pRes.text();
-  if (!pRes.ok) return reply(502, { step: 'purchases.products.get', status: pRes.status, error: pText.slice(0, 500), orderState: order.state, productId });
+  if (!pRes.ok) return reply(200, { ok: false, serviceAccount: sa.client_email, step: 'purchases.products.get', status: pRes.status, error: pText.slice(0, 500), orderState: order.state, productId });
   const p = JSON.parse(pText);
 
   let acknowledged = p.acknowledgementState === 1;
