@@ -104,3 +104,30 @@ test('refreshAiPlus follows renewal and clears after expiry; no token = nothing'
   assert.deepEqual(r, { ok: true, ai_plus_until: null, state: 'NONE' });
   assert.deepEqual(log.profiles, []);
 });
+
+// License testers buy for free: only the owner's accounts may turn that into paid features.
+test('test purchases unlock nothing unless the account is the owner\'s', async () => {
+  const { activateAiPlus, refreshAiPlus, testPurchaseAllowed, interpretSubscription } = await import('../functions/api/_play_subscriptions.js');
+  assert.equal(testPurchaseAllowed('marios.ko@hotmail.com'), true);
+  assert.equal(testPurchaseAllowed(' Marios.Ko@Hotmail.com '), true);
+  assert.equal(testPurchaseAllowed('someone@gmail.com'), false);
+  assert.equal(testPurchaseAllowed(''), false);
+  assert.equal(interpretSubscription(sub('SUBSCRIPTION_STATE_ACTIVE', 10, { testPurchase: {} })).test, true);
+  assert.equal(interpretSubscription(sub('SUBSCRIPTION_STATE_ACTIVE', 10)).test, false);
+
+  const world = { play: { tok: sub('SUBSCRIPTION_STATE_ACTIVE', 10, { testPurchase: {} }) }, tokens: [] };
+  let log = fakeWorld(world);
+  const refused = await activateAiPlus({ db: DB, accessToken: 'x', packageName: 'p', userId: USER, purchaseToken: 'tok' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.status, 403);
+  assert.match(refused.error, /TEST_PURCHASE/);
+  assert.deepEqual(log.profiles, [], 'nothing granted');
+
+  log = fakeWorld(world);
+  const owner = await activateAiPlus({ db: DB, accessToken: 'x', packageName: 'p', userId: USER, purchaseToken: 'tok', allowTest: true });
+  assert.equal(owner.ok, true);
+
+  log = fakeWorld(world);
+  await refreshAiPlus({ db: DB, accessToken: 'x', packageName: 'p', userId: USER });
+  assert.deepEqual(log.profiles, [null], 'a stored test token stops giving access to non-owners');
+});
