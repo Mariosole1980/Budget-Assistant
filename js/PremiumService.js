@@ -38,6 +38,11 @@
      *            AI 20 + 20 / month
      *   Legacy   PRO bought before LEGACY_CUTOFF keeps what it had: AI 50 + 100
      *   AI Plus  monthly subscription (profiles.ai_plus_until): AI 100 + 100
+     * PRO pricing v2 (2026-12): PRO is bought as
+     *   Founders  14,99 € one time, for the first 50 (product premium_lifetime)
+     *   Yearly    12,99 € a year (subscription pro_yearly → profiles.pro_until)
+     *   For ever  34,99 € one time (product pro_lifetime)
+     * All three give the same PRO, for the whole household.
      * functions/api/_plan_limits.js mirrors the AI numbers server-side.
      */
     var LIMITS = Object.freeze({
@@ -55,8 +60,15 @@
         aiReceiptsPlus: 100
     });
 
-    var PRICE_EUR = 14.99;
+    var PRICE_EUR = 14.99; // Founders (and the original one-time PRO)
     var AI_PLUS_PRICE_EUR = 1.99;
+    var FOUNDERS_TOTAL = 50;
+    /** The PRO plans on sale, in the order the screen shows them. */
+    var PRO_PLANS = Object.freeze({
+        founders: Object.freeze({ key: 'founders', productId: 'premium_lifetime', type: 'INAPP', price: 14.99 }),
+        yearly: Object.freeze({ key: 'yearly', productId: 'pro_yearly', type: 'SUBS', price: 12.99 }),
+        lifetime: Object.freeze({ key: 'lifetime', productId: 'pro_lifetime', type: 'INAPP', price: 34.99 })
+    });
     // PRO bought before this moment keeps the old (larger) AI allowance.
     var LEGACY_CUTOFF = '2026-11-22T00:00:00Z';
 
@@ -66,6 +78,13 @@
     function hasAiPlus(profile, now) {
         if (!profile || !profile.ai_plus_until) return false;
         var until = new Date(profile.ai_plus_until).getTime();
+        return !isNaN(until) && until > (now ? new Date(now).getTime() : Date.now());
+    }
+
+    /** A paid PRO yearly period is running (profiles.pro_until in the future). */
+    function hasProYearly(profile, now) {
+        if (!profile || !profile.pro_until) return false;
+        var until = new Date(profile.pro_until).getTime();
         return !isNaN(until) && until > (now ? new Date(now).getTime() : Date.now());
     }
 
@@ -110,7 +129,7 @@
         if (!userProfile || typeof userProfile !== 'object') {
             return false;
         }
-        return userProfile.premium_active === true;
+        return userProfile.premium_active === true || hasProYearly(userProfile);
     }
 
     /**
@@ -315,6 +334,9 @@
         LIMITS: LIMITS,
         PRICE_EUR: PRICE_EUR,
         AI_PLUS_PRICE_EUR: AI_PLUS_PRICE_EUR,
+        FOUNDERS_TOTAL: FOUNDERS_TOTAL,
+        PRO_PLANS: PRO_PLANS,
+        hasProYearly: hasProYearly,
         LEGACY_CUTOFF: LEGACY_CUTOFF,
         PRO_FEATURES: PRO_FEATURES,
         hasAiPlus: hasAiPlus,

@@ -17,6 +17,7 @@
 
 import parserModule from '../../js/bankNotificationParser.js';
 import { isTrialActive } from './_pro_trial.js';
+import { householdProFilter } from './_plan_limits.js';
 import { inferCategoryFromDescription, NOTIFICATION_TX_PREFIX, linkNotificationTransactions } from './_bank_service.js';
 
 const BankNotificationParser = parserModule && parserModule.classifyForAutoRecord
@@ -400,11 +401,12 @@ export async function findNearDuplicate(db, headers, { userId, familyId, amount,
 export async function isHouseholdPro(db, headers, me, now = Date.now()) {
   if (me && me.premium_active === true) return true;
   if (me && isTrialActive(me, now)) return true;
+  if (me && me.pro_until && Date.parse(me.pro_until) > now) return true;
   if (!me || !me.family_id) return false;
   try {
     const base = `${db.supabaseUrl}/rest/v1/profiles?family_id=eq.${encodeURIComponent(me.family_id)}&limit=1&select=id`;
-    const trial = encodeURIComponent(`(premium_active.eq.true,pro_trial_until.gt.${new Date(now).toISOString()})`);
-    let res = await fetch(`${base}&or=${trial}`, { headers });
+    let res = await fetch(`${base}&or=${householdProFilter(now, true)}`, { headers });
+    if (!res.ok) res = await fetch(`${base}&or=${householdProFilter(now, false)}`, { headers });
     if (!res.ok) res = await fetch(`${base}&premium_active=eq.true`, { headers });
     if (!res.ok) return false;
     const rows = await res.json();

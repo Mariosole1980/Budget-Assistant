@@ -23,6 +23,73 @@
   'use strict';
 
 // ============================================================
+// PRO PLAN CHOICE (Founders / yearly / for ever)
+// ============================================================
+// The plan picked on the PRO screen (planUpgradeView). Purchases read it.
+let selectedProPlanKey = null;
+let foundersStatus = null; // { total, taken, left, open } from /api/founders
+
+function proPlans() {
+  return (window.PremiumService && window.PremiumService.PRO_PLANS) || {
+    founders: { key: 'founders', productId: 'premium_lifetime', type: 'INAPP', price: 14.99 },
+    yearly: { key: 'yearly', productId: 'pro_yearly', type: 'SUBS', price: 12.99 },
+    lifetime: { key: 'lifetime', productId: 'pro_lifetime', type: 'INAPP', price: 34.99 }
+  };
+}
+
+function isNativePlatform() {
+  return typeof window.Capacitor !== 'undefined' && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+}
+
+/** Plans that can be bought here: the yearly subscription only in the Android app. */
+function availableProPlanKeys() {
+  const keys = [];
+  if (foundersStatus && foundersStatus.open) keys.push('founders');
+  if (isNativePlatform()) keys.push('yearly');
+  keys.push('lifetime');
+  return keys;
+}
+
+function getSelectedProPlan() {
+  const plans = proPlans();
+  const keys = availableProPlanKeys();
+  const key = keys.indexOf(selectedProPlanKey) >= 0 ? selectedProPlanKey : keys[0];
+  return plans[key];
+}
+
+function setSelectedProPlan(key) {
+  if (proPlans()[key]) selectedProPlanKey = key;
+  updatePremiumUI();
+}
+
+function getFoundersStatus() { return foundersStatus; }
+
+/** Loads the real Founders counter (cached 5 minutes), then redraws. */
+async function loadFoundersStatus(force) {
+  try {
+    const cached = JSON.parse(localStorage.getItem('founders_status') || 'null');
+    if (!force && cached && Date.now() - cached.at < 5 * 60000) {
+      foundersStatus = cached.data;
+      return foundersStatus;
+    }
+    if (!foundersStatus && cached) foundersStatus = cached.data;
+  } catch (e) { }
+  try {
+    const res = await fetch(getBackendApiUrl('/api/founders'));
+    const data = res.ok ? await res.json() : null;
+    if (data && typeof data.open === 'boolean') {
+      const changed = JSON.stringify(data) !== JSON.stringify(foundersStatus);
+      foundersStatus = data;
+      try { localStorage.setItem('founders_status', JSON.stringify({ at: Date.now(), data })); } catch (e) { }
+      if (changed) updatePremiumUI();
+    }
+  } catch (e) { }
+  return foundersStatus;
+}
+
+function euroLabel(n) { return Number(n).toFixed(2).replace('.', ',') + ' €'; }
+
+// ============================================================
 // PREMIUM MODAL & PURCHASE FLOW
 // ============================================================
 // Opens the Premium modal. If a featureKey is provided, it highlights the
@@ -30,6 +97,7 @@
 function openPremiumModal(featureKey) {
   updatePremiumUI();
   openModal('premium-modal');
+  loadFoundersStatus(false);
 }
 
 // Updates the Premium modal + Settings Hub badge to reflect current status.
@@ -78,20 +146,26 @@ function updatePremiumUI() {
     }
   }
   const el = state.lang === 'el';
-  const priceLabel = (typeof PremiumService !== 'undefined' && PremiumService.PRICE_EUR ? PremiumService.PRICE_EUR : 14.99).toFixed(2).replace('.', ',') + ' €';
   if (badge) {
     badge.textContent = active ? (el ? 'Ενεργό' : 'Active')
       : trial.active ? (el ? 'Δοκιμή' : 'Trial')
         : (el ? 'Αναβάθμισε' : 'Upgrade');
-    badge.style.background = active ? 'rgba(34,197,94,0.2)' : 'rgba(255,193,7,0.2)';
-    badge.style.color = active ? '#22c55e' : '#ffc107';
+    badge.style.background = active ? 'rgba(74,222,128,0.15)' : 'rgba(56,189,248,0.15)';
+    badge.style.color = active ? '#4ade80' : '#38bdf8';
   }
   if (subtitle) {
+    const p = state.userProfile || {};
+    const yearlyUntil = !p.premium_active && p.pro_until ? new Date(p.pro_until) : null;
     subtitle.textContent = active
-      ? (el ? '✓ Ενεργό για πάντα, για όλο το σπίτι' : '✓ Active forever, for the whole household')
-      : (el ? priceLabel + ' εφάπαξ · όλο το σπίτι · χωρίς συνδρομή' : priceLabel + ' one-time · whole household · no subscription');
+      ? (yearlyUntil && !isNaN(yearlyUntil.getTime())
+        ? (el ? '✓ Ενεργό έως ' + yearlyUntil.toLocaleDateString('el-GR') + ', για όλο το σπίτι' : '✓ Active until ' + yearlyUntil.toLocaleDateString('en-GB') + ', for the whole household')
+        : (el ? '✓ Ενεργό για πάντα, για όλο το σπίτι' : '✓ Active forever, for the whole household'))
+      : (el ? 'Για όλο το σπίτι · ετήσιο ή εφάπαξ' : 'For the whole household · yearly or one-time');
     subtitle.style.color = active ? '#4ade80' : '';
   }
+  // Web checkout buttons show the price of the chosen plan.
+  const chosen = getSelectedProPlan();
+  document.querySelectorAll('#premium-pay-section .pm-pay-price').forEach(function (n) { n.textContent = euroLabel(chosen.price); });
   if (typeof window !== 'undefined' && window.ProTrialService) {
     try { window.ProTrialService.renderMoreCard(); } catch (e) { }
   }
@@ -168,10 +242,11 @@ async function startPremiumPurchase(method = 'card') {
     // method argument (card/paypal/gpay) is irrelevant in the app — those web
     // payment options are hidden there (see updatePremiumUI). The Play purchase
     // sheet itself offers Card (Google Wallet), Google Pay and PayPal.
+    const plan = getSelectedProPlan();
     if (isNative) {
       const Billing = getBillingPlugin();
       if (Billing) {
-        const handled = await purchasePremiumViaPlayBilling(Billing);
+        const handled = await purchasePremiumViaPlayBilling(Billing, plan);
         if (handled) return;
       }
       showSyncToast(
@@ -195,8 +270,16 @@ async function startPremiumPurchase(method = 'card') {
       return;
     }
 
+    if (plan.type === 'SUBS') {
+      showSyncToast(
+        state.lang === 'el' ? 'ℹ️ Το ετήσιο PRO αγοράζεται από την εφαρμογή Android.' : 'ℹ️ PRO yearly is bought in the Android app.',
+        4500
+      );
+      return;
+    }
+
     // Card, Google Pay or PayPal web purchase flow
-    await startWebPremiumPurchase(method);
+    await startWebPremiumPurchase(method, plan);
   } catch (err) {
     console.error('Premium purchase error:', err);
     showSyncToast(state.lang === 'el' ? '⚠️ Σφάλμα κατά την αγορά.' : '⚠️ Purchase error.', 3500);
@@ -209,7 +292,7 @@ async function startPremiumPurchase(method = 'card') {
 }
 
 // Web / PWA Stripe Checkout flow
-async function startWebPremiumPurchase(method = 'card') {
+async function startWebPremiumPurchase(method = 'card', plan = getSelectedProPlan()) {
   let accessToken = '';
   if (state.supabaseClient) {
     try {
@@ -232,9 +315,13 @@ async function startWebPremiumPurchase(method = 'card') {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + accessToken
     },
-    body: JSON.stringify({ userId: state.currentUser.id, method: method })
+    body: JSON.stringify({ userId: state.currentUser.id, method: method, plan: plan.key })
   });
   const data = await res.json().catch(() => ({}));
+  if (data && data.error === 'FOUNDERS_FULL') {
+    foundersFullNotice();
+    return;
+  }
 
   if (res.ok && data.url) {
     // If in Capacitor Native, open in system browser
@@ -287,6 +374,11 @@ async function startGooglePayPurchase() {
   }
 
   try {
+    const gpayPlan = getSelectedProPlan();
+    if (gpayPlan.type === 'SUBS') {
+      showSyncToast(state.lang === 'el' ? 'ℹ️ Το ετήσιο PRO αγοράζεται από την εφαρμογή Android.' : 'ℹ️ PRO yearly is bought in the Android app.', 4500);
+      return;
+    }
     // Google Pay sheet works on the web (Chrome/Android). On native Capacitor
     // the Play Billing / Card options are the right path.
     const isNative = typeof window.Capacitor !== 'undefined' &&
@@ -377,7 +469,7 @@ async function startGooglePayPurchase() {
       merchantInfo: { merchantName: 'MKlogic' },
       transactionInfo: {
         totalPriceStatus: 'FINAL',
-        totalPrice: (window.PremiumService ? window.PremiumService.PRICE_EUR : 14.99).toFixed(2),
+        totalPrice: gpayPlan.price.toFixed(2),
         currencyCode: 'EUR',
         countryCode: 'GR'
       }
@@ -403,9 +495,13 @@ async function startGooglePayPurchase() {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + accessToken
       },
-      body: JSON.stringify({ userId: state.currentUser.id, token: gpayTokenId })
+      body: JSON.stringify({ userId: state.currentUser.id, token: gpayTokenId, plan: gpayPlan.key })
     });
     const data = await res.json().catch(() => ({}));
+    if (data && data.error === 'FOUNDERS_FULL') {
+      foundersFullNotice();
+      return;
+    }
 
     if (res.ok && data.success) {
       showSyncToast(
@@ -513,9 +609,10 @@ function getBillingPlugin() {
 // Native Android purchase via Google Play Billing. Launches the Play purchase
 // sheet for the Premium Lifetime one-time product, then verifies the returned
 // purchase token server-side and grants the entitlement.
-async function purchasePremiumViaPlayBilling(Billing) {
-  const PRODUCT_ID = 'premium_lifetime';
-  const PRODUCT_TYPE = 'INAPP'; // one-time purchase (Premium Lifetime)
+async function purchasePremiumViaPlayBilling(Billing, plan = getSelectedProPlan()) {
+  if (plan.type === 'SUBS') return purchaseProYearly(Billing, plan);
+  const PRODUCT_ID = plan.productId; // premium_lifetime (Founders) or pro_lifetime (for ever)
+  const PRODUCT_TYPE = 'INAPP'; // one-time purchase
 
   try {
     const result = await Billing.launchBillingFlow({
@@ -545,7 +642,8 @@ async function purchasePremiumViaPlayBilling(Billing) {
     if (ver.ok) {
       await loadUserProfiles(state.currentUser);
       updatePremiumUI();
-      showSyncToast(state.lang === 'el' ? '✓ Το Premium ενεργοποιήθηκε!' : '✓ Premium activated!', 3000);
+      showSyncToast(state.lang === 'el' ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
+      loadFoundersStatus(true);
       return true;
     } else {
       // The user HAS already been charged at this point — never imply it failed
@@ -587,14 +685,13 @@ async function purchasePremiumViaPlayBilling(Billing) {
     }
 
     if (errMsg.includes('error retrieving product details')) {
-      // queryProductDetailsAsync returned no product for 'premium_lifetime'.
-      // This is a Play Console configuration issue, not a code failure.
-      console.warn('Play Billing: product premium_lifetime not found:', rawMsg);
+      // queryProductDetailsAsync returned no product: a Play Console setup issue.
+      console.warn('Play Billing: product ' + PRODUCT_ID + ' not found:', rawMsg);
       showSyncToast(
         state.lang === 'el'
-          ? `⚠️ Το προϊόν «premium_lifetime» δεν βρέθηκε στο Google Play (Error retrieving product details). Βεβαιωθείτε ότι: 1) υπάρχει ως in-app product στο Play Console (Monetize → In-app products), 2) είναι ΕΝΕΡΓΟ (όχι draft/απενεργοποιημένο), 3) είναι τύπου «In-app product» (όχι συνδρομή), και 4) αυτή η έκδοση/λογαριασμός δοκιμής έχει πρόσβαση σε αυτό.`
-          : `⚠️ Product "premium_lifetime" was not found in Google Play (Error retrieving product details). Make sure: 1) it exists as an in-app product in Play Console (Monetize → In-app products), 2) it is ACTIVE (not draft/deactivated), 3) it is a one-time "In-app product" (not a subscription), and 4) this test build/account has access to it.`,
-        8000
+          ? '⚠️ Αυτό το πακέτο δεν είναι ακόμα διαθέσιμο στο Google Play. Δοκίμασε ξανά αργότερα.'
+          : '⚠️ This plan is not available in Google Play yet. Please try again later.',
+        6000
       );
       return true;
     }
@@ -864,6 +961,112 @@ async function refreshAiPlusIfNeeded() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// PRO yearly — Google Play subscription (product pro_yearly). The server sets
+// profiles.pro_until to the paid period's end; it covers the whole household.
+// ---------------------------------------------------------------------------
+const PRO_YEARLY_REFRESH_KEY = 'pro_yearly_refreshed_at';
+
+async function purchaseProYearly(Billing, plan) {
+  const isEl = state.lang === 'el';
+  const productId = (plan && plan.productId) || 'pro_yearly';
+  let purchaseToken = null;
+  try {
+    const result = await Billing.launchBillingFlow({ product: productId, type: 'SUBS' });
+    purchaseToken = result && result.purchaseToken;
+  } catch (err) {
+    const msg = ((err && (err.message || err.errorMessage)) || String(err)).toLowerCase();
+    if (msg.includes('cancel')) {
+      showSyncToast(isEl ? 'Η αγορά ακυρώθηκε.' : 'Purchase cancelled.', 2500);
+    } else if (msg.includes('error retrieving product details')) {
+      showSyncToast(isEl ? '⚠️ Το ετήσιο PRO δεν είναι ακόμα διαθέσιμο στο Google Play.' : '⚠️ PRO yearly is not available in Google Play yet.', 6000);
+    } else {
+      console.warn('PRO yearly purchase error:', err);
+      showSyncToast('⚠️ Google Play: ' + ((err && err.message) || err), 5000);
+    }
+    return true;
+  }
+  if (!purchaseToken) return true;
+  try { await Billing.sendAck({ purchaseToken }); } catch (e) { /* the server acknowledges too */ }
+
+  let ver = null;
+  try { ver = await postPlayBilling({ purchaseToken, productId }); } catch (e) { ver = { ok: false, error: e.message }; }
+  if (ver && ver.ok) {
+    try { localStorage.setItem(PRO_YEARLY_REFRESH_KEY, String(Date.now())); } catch (e) { }
+    await loadUserProfiles(state.currentUser);
+    updatePremiumUI();
+    showSyncToast(isEl ? '✓ Το PRO ενεργοποιήθηκε!' : '✓ PRO activated!', 3000);
+  } else {
+    try {
+      localStorage.setItem('pending_pro_yearly_' + state.currentUser.id, JSON.stringify({ purchaseToken, at: new Date().toISOString() }));
+    } catch (e) { }
+    const reason = (ver && ver.error) || (isEl ? 'άγνωστο σφάλμα' : 'unknown error');
+    showSyncToast(isEl ? `⚠️ Η συνδρομή ολοκληρώθηκε, αλλά η ενεργοποίηση απέτυχε: ${reason}` : `⚠️ Subscribed, but activation failed: ${reason}`, 7000);
+  }
+  return true;
+}
+
+/**
+ * On app start: re-check PRO yearly with Google when it renews soon or has just
+ * ended, and retry a purchase that was paid but not activated. At most every 6 hours.
+ */
+async function refreshProYearlyIfNeeded() {
+  if (!state.currentUser || !state.supabaseClient) return false;
+  const pendingKey = 'pending_pro_yearly_' + state.currentUser.id;
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem(pendingKey) || 'null'); } catch (e) { }
+  const profile = state.userProfile || {};
+  const until = profile.pro_until ? Date.parse(profile.pro_until) : NaN;
+  const now = Date.now();
+  const nearEnd = !isNaN(until) && until - now < 3 * 86400000 && now - until < 60 * 86400000;
+  if (!pending && !nearEnd) return false;
+  let last = 0;
+  try { last = Number(localStorage.getItem(PRO_YEARLY_REFRESH_KEY) || 0); } catch (e) { }
+  if (!pending && now - last < 6 * 3600000) return false;
+  try { localStorage.setItem(PRO_YEARLY_REFRESH_KEY, String(now)); } catch (e) { }
+
+  try {
+    const res = pending
+      ? await postPlayBilling({ purchaseToken: pending.purchaseToken, productId: 'pro_yearly' })
+      : await postPlayBilling({ action: 'refresh_pro_yearly' });
+    if (pending && res && res.ok) { try { localStorage.removeItem(pendingKey); } catch (e) { } }
+    const newUntil = res && Object.prototype.hasOwnProperty.call(res, 'pro_until') ? res.pro_until : undefined;
+    if (newUntil !== undefined && newUntil !== profile.pro_until) {
+      await loadUserProfiles(state.currentUser);
+      updatePremiumUI();
+    }
+    return !!(res && res.ok);
+  } catch (e) {
+    console.warn('PRO yearly refresh failed:', e);
+    return false;
+  }
+}
+
+function openPlaySubscriptions(sku) {
+  const url = 'https://play.google.com/store/account/subscriptions?sku=' + sku + '&package=com.budgetassistant.app';
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser) {
+      window.Capacitor.Plugins.Browser.open({ url });
+      return;
+    }
+  } catch (e) { }
+  window.open(url, '_blank');
+}
+
+function manageProSubscription() {
+  openPlaySubscriptions('pro_yearly');
+}
+
+function foundersFullNotice() {
+  loadFoundersStatus(true).then(function () { updatePremiumUI(); });
+  showSyncToast(
+    state.lang === 'el'
+      ? 'Οι 50 θέσεις Founders μόλις εξαντλήθηκαν. Διάλεξε ένα από τα άλλα πακέτα.'
+      : 'The 50 Founders places have just run out. Please pick another plan.',
+    5000
+  );
+}
+
 function manageAiPlusSubscription() {
   const url = 'https://play.google.com/store/account/subscriptions?sku=' + AI_PLUS_PRODUCT_ID + '&package=com.budgetassistant.app';
   try {
@@ -880,6 +1083,13 @@ function manageAiPlusSubscription() {
     window.purchaseAiPlus = purchaseAiPlus;
     window.refreshAiPlusIfNeeded = refreshAiPlusIfNeeded;
     window.manageAiPlusSubscription = manageAiPlusSubscription;
+    window.refreshProYearlyIfNeeded = refreshProYearlyIfNeeded;
+    window.manageProSubscription = manageProSubscription;
+    window.setSelectedProPlan = setSelectedProPlan;
+    window.getSelectedProPlan = getSelectedProPlan;
+    window.getFoundersStatus = getFoundersStatus;
+    window.loadFoundersStatus = loadFoundersStatus;
+    window.availableProPlanKeys = availableProPlanKeys;
     window.openPremiumModal = openPremiumModal;
     window.updatePremiumUI = updatePremiumUI;
     window.startPremiumPurchase = startPremiumPurchase;

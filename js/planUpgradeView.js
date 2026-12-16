@@ -27,7 +27,6 @@
     });
   }
   function euro(n) { return Number(n).toFixed(2).replace('.', ',') + ' €'; }
-  function proPrice() { var p = PS(); return p ? p.PRICE_EUR : 14.99; }
   function aiPlusPrice() { var p = PS(); return p && p.AI_PLUS_PRICE_EUR ? p.AI_PLUS_PRICE_EUR : 1.99; }
   // PRO actually bought (own or household). A running trial still shows the buy screen.
   function pro() {
@@ -43,7 +42,7 @@
     var el = isEl();
     var tr = trialInfo();
     if (tr.active) {
-      return '<div class="pm-usage-r" style="margin:10px 0 0;color:#fbbf24"><span>⏳ ' + (el ? 'Δοκιμή PRO: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα') : 'PRO trial: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' day left' : ' days left')) + '</span><span></span></div>';
+      return '<div class="pm-usage-r" style="margin:10px 0 0;color:var(--accent,#38bdf8)"><span>⏳ ' + (el ? 'Δοκιμή PRO: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα') : 'PRO trial: ' + tr.daysLeft + (tr.daysLeft === 1 ? ' day left' : ' days left')) + '</span><span></span></div>';
     }
     if (tr.eligible || !tr.signedIn) {
       return '<div style="height:8px"></div><button type="button" class="pm-btn pm-btn-ghost" onclick="closeModal(\'premium-modal\'); ProTrialService.openSheet(\'plans\')">' + (el ? 'Δοκίμασε 7 μέρες δωρεάν' : 'Try 7 days free') + '</button>';
@@ -111,24 +110,134 @@
       btn + '</div>';
   }
 
+  function plans() {
+    var p = PS();
+    return (p && p.PRO_PLANS) || {
+      founders: { key: 'founders', price: 14.99, type: 'INAPP' },
+      yearly: { key: 'yearly', price: 12.99, type: 'SUBS' },
+      lifetime: { key: 'lifetime', price: 34.99, type: 'INAPP' }
+    };
+  }
+  function win(name) { return (typeof window !== 'undefined' && typeof window[name] === 'function') ? window[name] : null; }
+  function founders() { var f = win('getFoundersStatus'); return f ? f() : null; }
+  function planKeys() {
+    var f = win('availableProPlanKeys');
+    if (f) return f();
+    var fs = founders();
+    var keys = [];
+    if (fs && fs.open) keys.push('founders');
+    if (isNative()) keys.push('yearly');
+    keys.push('lifetime');
+    return keys;
+  }
+  function selectedKey() {
+    var f = win('getSelectedProPlan');
+    var sel = f ? f() : null;
+    var keys = planKeys();
+    return sel && keys.indexOf(sel.key) >= 0 ? sel.key : keys[0];
+  }
+
+  /** One row of the plan list. */
+  function planRow(key, selected) {
+    var el = isEl();
+    var pl = plans()[key];
+    var fs = founders();
+    var name, sub, unit, extra = '';
+    if (key === 'founders') {
+      name = el ? 'Founders · για πάντα' : 'Founders · for ever';
+      sub = el ? 'Μόνο για τους πρώτους ' + ((fs && fs.total) || 50) : 'Only for the first ' + ((fs && fs.total) || 50);
+      unit = el ? 'εφάπαξ' : 'one-time';
+      if (fs && typeof fs.left === 'number') {
+        var pct = fs.total ? Math.round((fs.taken / fs.total) * 100) : 0;
+        extra = '<span class="pm-plan-count"><span class="pm-plan-bar"><div style="width:' + Math.min(100, Math.max(0, pct)) + '%"></div></span>' +
+          '<span class="pm-plan-left">' + (el ? 'Απομένουν ' + fs.left + ' από ' + fs.total + ' θέσεις' : fs.left + ' of ' + fs.total + ' places left') + '</span></span>';
+      }
+    } else if (key === 'yearly') {
+      var foundersOpen = !!(fs && fs.open);
+      name = (el ? 'Ετήσιο' : 'Yearly') + (foundersOpen ? '' : '<span class="pm-plan-tag">' + (el ? 'ΠΡΟΤΕΙΝΟΜΕΝΟ' : 'RECOMMENDED') + '</span>');
+      sub = foundersOpen
+        ? (el ? 'Ακύρωση όποτε θέλεις' : 'Cancel any time')
+        : (el ? 'Περίπου ' + euro(pl.price / 12) + ' τον μήνα' : 'About ' + euro(pl.price / 12) + ' a month');
+      unit = el ? 'τον χρόνο' : 'a year';
+    } else {
+      name = el ? 'Για πάντα' : 'For ever';
+      sub = el ? 'Μία πληρωμή, χωρίς συνδρομή' : 'One payment, no subscription';
+      unit = el ? 'εφάπαξ' : 'one-time';
+    }
+    return '<button type="button" class="pm-plan' + (selected ? ' sel' : '') + '" data-plan="' + key + '" onclick="setSelectedProPlan(\'' + key + '\')">' +
+      '<span class="pm-plan-rd"></span><span class="pm-plan-main"><span class="pm-plan-name">' + name + '</span><span class="pm-plan-sub" style="display:block">' + sub + '</span></span>' +
+      '<span class="pm-plan-price">' + euro(pl.price) + '<small>' + unit + '</small></span>' + extra + '</button>';
+  }
+
+  function plansHtml() {
+    var el = isEl();
+    var keys = planKeys();
+    var sel = selectedKey();
+    var fs = founders();
+    var html = '<div class="pm-plans">' + keys.map(function (k) { return planRow(k, k === sel); }).join('');
+    if (fs && fs.open === false && !fs.unknown) {
+      html += '<div class="pm-plan off"><span class="pm-plan-rd"><i class="fa-solid fa-lock"></i></span><span class="pm-plan-main"><span class="pm-plan-name">Founders</span>' +
+        '<span class="pm-plan-sub" style="display:block">' + (el ? 'Και οι ' + (fs.total || 50) + ' θέσεις δόθηκαν' : 'All ' + (fs.total || 50) + ' places are taken') + '</span></span></div>';
+    }
+    html += '</div>';
+    if (!isNative()) {
+      html += '<div class="pm-plan-note">' + (el
+        ? 'Το ετήσιο (' + euro(plans().yearly.price) + ' τον χρόνο) αγοράζεται από την εφαρμογή Android.'
+        : 'The yearly plan (' + euro(plans().yearly.price) + ' a year) is bought in the Android app.') + '</div>';
+    }
+    return html;
+  }
+
+  function buyLabel() {
+    var el = isEl();
+    var pl = plans()[selectedKey()];
+    return (el ? 'Αγορά PRO · ' : 'Get PRO · ') + euro(pl.price) + (pl.type === 'SUBS' ? (el ? ' τον χρόνο' : ' a year') : '');
+  }
+
   function freeHtml() {
     var el = isEl();
     var buyBtn = isNative()
-      ? '<button type="button" class="pm-btn pm-btn-gold" onclick="startPremiumPurchase(\'gplay\')">' + (el ? 'Αγορά PRO · ' : 'Get PRO · ') + euro(proPrice()) + '</button>'
+      ? '<button type="button" class="pm-btn pm-btn-gold" onclick="startPremiumPurchase(\'gplay\')">' + buyLabel() + '</button>'
       : '';
     return '<div class="pm-wrap">' +
       '<div class="pm-hero"><h4>' + (el ? 'Δωρεάν ή PRO;' : 'Free or PRO?') + '</h4><p>' + (el
-        ? 'Η δωρεάν έκδοση μένει δωρεάν, με απεριόριστες κινήσεις και συγχρονισμό. Το PRO ξεκλειδώνει τα έξυπνα εργαλεία.'
-        : 'The free version stays free, with unlimited transactions and sync. PRO unlocks the smart tools.') + '</p></div>' +
+        ? 'Η δωρεάν έκδοση μένει δωρεάν, με απεριόριστες κινήσεις και συγχρονισμό. Το PRO ξεκλειδώνει τα έξυπνα εργαλεία, για όλο το σπίτι.'
+        : 'The free version stays free, with unlimited transactions and sync. PRO unlocks the smart tools, for the whole household.') + '</p></div>' +
       comparisonHtml() +
-      '<div class="pm-buy"><div class="pm-buy-top"><div class="pm-buy-name"><span class="pm-crown"><i class="fa-solid fa-crown"></i></span>PRO</div>' +
-      '<div class="pm-price">' + euro(proPrice()) + '<small>' + (el ? 'μία φορά · για πάντα' : 'one time · forever') + '</small></div></div>' +
-      '<div class="pm-buy-desc">' + (el
-        ? 'Μία πληρωμή για <b>όλο το νοικοκυριό</b>: ισχύει για όλα τα μέλη της οικογένειάς σας. Χωρίς συνδρομή.'
-        : 'One payment for <b>the whole household</b>: it covers every member of your family. No subscription.') + '</div>' +
-      buyBtn + trialHtml() + '</div>' +
+      plansHtml() +
+      buyBtn + trialHtml() +
       aiPlusHtml(false) +
       '</div>';
+  }
+
+  // The running yearly period (own or household), or null for one-time PRO.
+  function yearlyUntil() {
+    var st = S();
+    var list = (st.familyProfiles || []).slice();
+    if (st.userProfile) list.push(st.userProfile);
+    if (list.some(function (p) { return p && p.premium_active === true; })) return null;
+    var best = null;
+    list.forEach(function (p) {
+      var t = p && p.pro_until ? new Date(p.pro_until).getTime() : NaN;
+      if (!isNaN(t) && t > Date.now() && (best === null || t > best)) best = t;
+    });
+    return best;
+  }
+  function statusLine() {
+    var el = isEl();
+    var until = yearlyUntil();
+    if (until) {
+      var d = new Date(until).toLocaleDateString(el ? 'el-GR' : 'en-GB');
+      return el ? 'Ετήσιο, για όλο το νοικοκυριό. Ανανεώνεται στις ' + d + '.' : 'Yearly, for the whole household. Renews on ' + d + '.';
+    }
+    var me = S().userProfile || {};
+    if (me.pro_plan === 'founders') return el ? 'Founders: για όλο το νοικοκυριό, για πάντα.' : 'Founders: for the whole household, for ever.';
+    return el ? 'Για όλο το νοικοκυριό, για πάντα.' : 'For the whole household, for ever.';
+  }
+  function manageHtml() {
+    var me = S().userProfile || {};
+    if (!yearlyUntil() || !me.pro_until || !isNative()) return '';
+    return '<button type="button" class="pm-btn pm-btn-ghost" onclick="manageProSubscription()">' + (isEl() ? 'Διαχείριση συνδρομής' : 'Manage subscription') + '</button>';
   }
 
   function proHtml() {
@@ -140,8 +249,8 @@
       ? ['Απεριόριστα μέλη', 'Safe-to-Spend', 'Απεριόριστοι προϋπολ.', 'Ποιος χρωστάει', 'Όλα τα νομίσματα', 'Εξαγωγές', 'AI ' + lim.coach + ' / ' + lim.receipts]
       : ['Unlimited members', 'Safe-to-Spend', 'Unlimited budgets', 'Who owes whom', 'All currencies', 'Exports', 'AI ' + lim.coach + ' / ' + lim.receipts];
     return '<div class="pm-wrap">' +
-      '<div class="pm-status"><i class="fa-solid fa-crown" style="color:#ffc107;font-size:20px"></i><div><b>' + (el ? 'Είστε PRO' : 'You are PRO') + '</b><div>' +
-      (el ? 'Για όλο το νοικοκυριό, για πάντα.' : 'For the whole household, forever.') + '</div></div></div>' +
+      '<div class="pm-status"><i class="fa-solid fa-crown" style="color:var(--accent,#38bdf8);font-size:20px"></i><div><b>' + (el ? 'Είστε PRO' : 'You are PRO') + '</b><div>' +
+      statusLine() + '</div></div></div>' + manageHtml() +
       '<div class="pm-usage">' +
       '<div class="pm-usage-r"><span>' + (el ? 'AI ερωτήσεις αυτόν τον μήνα' : 'AI questions this month') + '</span><span id="pm-use-coach">… / ' + lim.coach + '</span></div><div class="pm-bar"><div id="pm-bar-coach" style="width:0%"></div></div>' +
       '<div class="pm-usage-r"><span>' + (el ? 'Σαρώσεις αποδείξεων' : 'Receipt scans') + '</span><span id="pm-use-receipts">… / ' + lim.receipts + '</span></div><div class="pm-bar" style="margin-bottom:2px"><div id="pm-bar-receipts" style="width:0%"></div></div>' +
@@ -248,8 +357,8 @@
     }
     if (showPro) {
       var label = def.ai
-        ? (el ? 'PRO: ' + limitsFor('pro')[def.ai] + ' τον μήνα · ' : 'PRO: ' + limitsFor('pro')[def.ai] + ' a month · ') + euro(proPrice())
-        : (el ? 'Δες το PRO · ' : 'See PRO · ') + euro(proPrice());
+        ? (el ? 'PRO: ' + limitsFor('pro')[def.ai] + ' τον μήνα' : 'PRO: ' + limitsFor('pro')[def.ai] + ' a month')
+        : (el ? 'Δες τα πακέτα PRO' : 'See the PRO plans');
       buttons += '<button type="button" class="pm-btn pm-btn-gold" onclick="closeModal(\'limit-sheet-modal\'); openPremiumModal(\'' + kind + '\')">' + label + '</button><div style="height:8px"></div>';
     }
     if (def.ai && t !== 'plus') {
@@ -273,7 +382,7 @@
     if (typeof window !== 'undefined' && typeof window.purchaseAiPlus === 'function') return window.purchaseAiPlus();
   }
 
-  var api = { render: render, showLimitSheet: showLimitSheet, SHEETS: SHEETS };
+  var api = { render: render, showLimitSheet: showLimitSheet, SHEETS: SHEETS, plansHtml: plansHtml };
   if (typeof window !== 'undefined') {
     window.showLimitSheet = showLimitSheet;
     window.startAiPlusPurchase = startAiPlusPurchase;

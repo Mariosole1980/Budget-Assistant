@@ -734,6 +734,8 @@ function initSupabaseAuth() {
           try { await recoverPendingPlayPurchase(); } catch (e) { console.warn('Pending Play purchase recovery:', e); }
           // AI Plus: pick up a renewal / cancellation, retry a paid-but-unactivated purchase.
           if (typeof refreshAiPlusIfNeeded === 'function') refreshAiPlusIfNeeded().catch(() => {});
+          // PRO yearly: same for the yearly subscription (profiles.pro_until).
+          if (typeof refreshProYearlyIfNeeded === 'function') refreshProYearlyIfNeeded().catch(() => {});
           // Push: the device registers at app start, often before the session is
           // restored, so the token (kept in localStorage) is saved to the profile here.
           if (typeof syncFcmTokenToProfile === 'function') syncFcmTokenToProfile().catch(() => {});

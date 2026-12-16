@@ -31,7 +31,7 @@
     });
   }
   function g(name) { return typeof window !== 'undefined' ? window[name] : undefined; }
-  function price() { var p = g('PremiumService'); return (p && p.PRICE_EUR) || 14.99; }
+  function yearlyPrice() { var p = g('PremiumService'); return (p && p.PRO_PLANS && p.PRO_PLANS.yearly.price) || 12.99; }
   function euro(n) { return Number(n).toFixed(2).replace('.', ',') + ' €'; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; }
   function isNativeAndroid() {
@@ -141,7 +141,7 @@
     var cta;
     if (!i.eligible && i.used) {
       cta = '<div class="ptr-note">' + L('Η δωρεάν δοκιμή έχει ήδη χρησιμοποιηθεί σε αυτό το νοικοκυριό.', 'The free trial has already been used in this household.') + '</div>' +
-        '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.buy()">' + L('Αγορά PRO · ', 'Get PRO · ') + euro(price()) + '</button>';
+        '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.buy()">' + L('Δες τα πακέτα PRO', 'See the PRO plans') + '</button>';
     } else if (!i.signedIn) {
       cta = '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.signInForTrial()">' + L('Σύνδεσου για να ξεκινήσεις', 'Sign in to start') + '</button>' +
         '<div class="ptr-foot">' + L('Η δοκιμή χρειάζεται λογαριασμό, ώστε να ισχύει σε όλες τις συσκευές του σπιτιού.', 'The trial needs an account so it works on every device in the household.') + '</div>';
@@ -158,7 +158,7 @@
       feat('fa-scale-balanced', 'ptr-pink', L('Ποιος χρωστάει', 'Who owes whom'), L('Μοιρασιά εξόδων στο κοινό ταμείο', 'Split shared expenses in the household')) +
       feat('fa-wand-magic-sparkles', 'ptr-indigo', L('AI ' + lim.coach + ' ερωτήσεις + ' + lim.receipts + ' αποδείξεις / μήνα', 'AI ' + lim.coach + ' questions + ' + lim.receipts + ' receipts / month'), L('και εξαγωγή σε Excel / PDF', 'plus Excel / PDF export')) +
       '</div>' + cta +
-      '<div class="ptr-foot">' + L('Μετά: <b>' + euro(price()) + ' εφάπαξ</b> για όλο το σπίτι · χωρίς συνδρομή', 'After: <b>' + euro(price()) + ' one-time</b> for the whole household · no subscription') + '</div>'
+      '<div class="ptr-foot">' + L('Μετά: <b>από ' + euro(yearlyPrice()) + ' τον χρόνο</b> ή μία πληρωμή, για όλο το σπίτι', 'After: <b>from ' + euro(yearlyPrice()) + ' a year</b> or one payment, for the whole household') + '</div>'
     );
     store('pro_trial_sheet_source', String(source || ''));
   }
@@ -237,10 +237,9 @@
     if (typeof g('toggleBankNotifications') === 'function') g('toggleBankNotifications')(true);
   }
 
+  // Opens the PRO screen, where the plan is chosen (Founders, yearly, for ever).
   function buy() {
     closeSheet();
-    var native = typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
-    if (native && typeof g('startPremiumPurchase') === 'function') return g('startPremiumPurchase')('gplay');
     if (typeof g('openPremiumModal') === 'function') return g('openPremiumModal')();
   }
 
@@ -273,7 +272,7 @@
       : (ended ? L('Κράτα όσα ξεκλείδωσες', 'Keep what you unlocked') : L('Η δοκιμή PRO τρέχει', 'Your PRO trial is running'));
     showSheet('<div class="ptr-center"><span class="ptr-pill ' + (ended || i.hoursLeft <= 30 ? 'ptr-pill-red' : 'ptr-pill-gold') + '">' + badge + '</span>' +
       '<h3>' + title + '</h3></div>' + body +
-      '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.buy()">' + L('Κράτα το PRO · ', 'Keep PRO · ') + euro(price()) + L(' εφάπαξ', ' one-time') + '</button>' +
+      '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.buy()">' + L('Κράτα το PRO', 'Keep PRO') + '</button>' +
       '<div class="ptr-foot">' + L('Μια φορά, για πάντα, για όλο το σπίτι', 'Once, forever, for the whole household') + '</div>' +
       '<button type="button" class="ptr-link" onclick="ProTrialService.closeSheet()">' + L('Όχι τώρα', 'Not now') + '</button>');
     if (!manual) {
@@ -316,7 +315,7 @@
     slot.hidden = false;
     if (i.active) {
       slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">⏳ ' + L('Δοκιμή PRO · ' + i.daysLeft + (i.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα'), 'PRO trial · ' + i.daysLeft + (i.daysLeft === 1 ? ' day left' : ' days left')) + '</div>' +
-        '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.buy()">' + L('Κράτα το PRO · ', 'Keep PRO · ') + euro(price()) + '</button></div>';
+        '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.buy()">' + L('Κράτα το PRO', 'Keep PRO') + '</button></div>';
       return;
     }
     slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">🛡 ' + L('Ανάλυση', 'Analysis') + ' · ⚖️ ' + L('Ποιος χρωστάει', 'Who owes whom') + ' · 📤 ' + L('Εξαγωγή', 'Export') + '</div>' +

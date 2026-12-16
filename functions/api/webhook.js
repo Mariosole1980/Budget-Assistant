@@ -1,4 +1,6 @@
 import { grantHouseholdPremium } from './_security.js';
+import { planFromMetadata } from './_pro_web_plans.js';
+import { setProPlan } from './_play_subscriptions.js';
 
 // Stripe webhook endpoint (web / PWA).
 //
@@ -81,7 +83,11 @@ export async function onRequestPost(context) {
             return new Response(JSON.stringify({ error: 'Failed to grant premium.' }), { status: 500 });
         }
 
-        console.log(`Webhook: granted Premium Lifetime to user ${userId} (household unlocked)`);
+        // Record the plan (Founders counts toward the 50). Older checkouts have none.
+        const plan = planFromMetadata(session.metadata);
+        if (plan) await setProPlan({ supabaseUrl, serviceRoleKey }, userId, plan).catch(() => false);
+
+        console.log(`Webhook: granted PRO (${plan || 'one-time'}) to user ${userId} (household unlocked)`);
     }
 
     // Acknowledge the event (Stripe expects a 2xx to stop retrying).

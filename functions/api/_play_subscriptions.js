@@ -1,7 +1,8 @@
-// AI Plus — Google Play auto-renewing subscription (server side).
+// Google Play auto-renewing subscriptions (server side).
 //
-//   product  ai_plus_monthly (one base plan, monthly, auto-renewing)
-//   entitlement  profiles.ai_plus_until = the subscription's current expiry
+//   ai_plus_monthly  AI Plus, monthly   → profiles.ai_plus_until
+//   pro_yearly       PRO, yearly        → profiles.pro_until (+ pro_plan 'yearly')
+//   entitlement  the column holds the subscription's current expiry
 //   tokens   public.play_subscriptions (service role only): which purchase token
 //            belongs to which user, so renewals can be re-checked and a token
 //            cannot be reused by another account.
@@ -11,6 +12,17 @@
 // on start when ai_plus_until is close to (or past) its end.
 
 export const AI_PLUS_PRODUCT_ID = 'ai_plus_monthly';
+export const PRO_YEARLY_PRODUCT_ID = 'pro_yearly';
+
+// Which profile column each subscription product keeps up to date.
+export const SUBSCRIPTION_PRODUCTS = Object.freeze({
+  [AI_PLUS_PRODUCT_ID]: { column: 'ai_plus_until', label: 'AI Plus' },
+  [PRO_YEARLY_PRODUCT_ID]: { column: 'pro_until', label: 'PRO', plan: 'yearly' }
+});
+
+export function isSubscriptionProduct(productId) {
+  return Object.prototype.hasOwnProperty.call(SUBSCRIPTION_PRODUCTS, productId);
+}
 
 const PLAY_API_BASE = 'https://androidpublisher.googleapis.com/androidpublisher/v3';
 
@@ -98,10 +110,10 @@ export async function saveToken(db, userId, purchaseToken, info) {
   if (!res.ok) throw new Error(`play_subscriptions write failed (${res.status})`);
 }
 
-/** The user's most recent stored token (latest expiry), or null. */
-export async function latestToken(db, userId) {
+/** The user's most recent stored token for a product (latest expiry), or null. */
+export async function latestToken(db, userId, productId = AI_PLUS_PRODUCT_ID) {
   const res = await fetch(
-    `${db.supabaseUrl}/rest/v1/play_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=purchase_token,product_id&order=expiry_time.desc.nullslast&limit=1`,
+    `${db.supabaseUrl}/rest/v1/play_subscriptions?user_id=eq.${encodeURIComponent(userId)}&product_id=eq.${encodeURIComponent(productId)}&select=purchase_token,product_id&order=expiry_time.desc.nullslast&limit=1`,
     { headers: sbHeaders(db.serviceRoleKey) }
   );
   if (!res.ok) return null;
@@ -109,40 +121,71 @@ export async function latestToken(db, userId) {
   return Array.isArray(rows) && rows[0] ? rows[0] : null;
 }
 
-/** Sets profiles.ai_plus_until (null clears it). Service role only. */
-export async function setAiPlusUntil(db, userId, untilIso) {
+/** Sets a subscription column on the profile (null clears it). Service role only. */
+export async function setUntil(db, userId, column, untilIso) {
   const res = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
     method: 'PATCH',
     headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
-    body: JSON.stringify({ ai_plus_until: untilIso })
+    body: JSON.stringify({ [column]: untilIso })
   });
   if (!res.ok) throw new Error(`profile update failed (${res.status})`);
 }
 
+/** Sets profiles.ai_plus_until (null clears it). Service role only. */
+export async function setAiPlusUntil(db, userId, untilIso) {
+  return setUntil(db, userId, 'ai_plus_until', untilIso);
+}
+
+/** Records the plan a user bought, without overwriting a one-time plan. */
+export async function setProPlan(db, userId, plan) {
+  const keep = plan === 'yearly' ? '&or=(pro_plan.is.null,pro_plan.eq.yearly)' : '';
+  const res = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}${keep}`, {
+    method: 'PATCH',
+    headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+    body: JSON.stringify({ pro_plan: plan })
+  });
+  return res.ok;
+}
+
 /**
- * Verify a new AI Plus purchase for userId: token must be a valid subscription
- * of ai_plus_monthly and not belong to another account. Grants until expiry.
- * Returns { ok, ai_plus_until, error? }.
+ * Verify a new subscription purchase for userId: the token must be a valid
+ * subscription of productId and not belong to another account. Grants until
+ * expiry. Returns { ok, <column>, state, error? }.
  */
-export async function activateAiPlus({ db, accessToken, packageName, userId, purchaseToken }) {
+export async function activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId }) {
+  const cfg = SUBSCRIPTION_PRODUCTS[productId];
+  if (!cfg) return { ok: false, status: 400, error: 'Unknown subscription.' };
   const owner = await tokenOwner(db, purchaseToken);
   if (owner && owner !== userId) return { ok: false, status: 409, error: 'This subscription belongs to another account.' };
   const info = await fetchSubscription(accessToken, packageName, purchaseToken);
-  if (info.productId && info.productId !== AI_PLUS_PRODUCT_ID) return { ok: false, status: 400, error: 'Not an AI Plus subscription.' };
-  await saveToken(db, userId, purchaseToken, info);
+  if (info.productId && info.productId !== productId) return { ok: false, status: 400, error: `Not a ${cfg.label} subscription.` };
+  await saveToken(db, userId, purchaseToken, Object.assign({}, info, { productId }));
   if (!info.acknowledged && info.entitled) {
-    await acknowledgeSubscription(accessToken, packageName, AI_PLUS_PRODUCT_ID, purchaseToken).catch(() => false);
+    await acknowledgeSubscription(accessToken, packageName, productId, purchaseToken).catch(() => false);
   }
-  await setAiPlusUntil(db, userId, info.entitled ? info.expiryTime : null);
-  return { ok: info.entitled, ai_plus_until: info.entitled ? info.expiryTime : null, state: info.state, error: info.entitled ? null : `Subscription is ${info.state}` };
+  const until = info.entitled ? info.expiryTime : null;
+  await setUntil(db, userId, cfg.column, until);
+  if (cfg.plan && info.entitled) await setProPlan(db, userId, cfg.plan).catch(() => false);
+  return { ok: info.entitled, [cfg.column]: until, state: info.state, error: info.entitled ? null : `Subscription is ${info.state}` };
 }
 
-/** Re-check the user's stored subscription (renewal, cancellation, refund). */
-export async function refreshAiPlus({ db, accessToken, packageName, userId }) {
-  const row = await latestToken(db, userId);
-  if (!row) return { ok: true, ai_plus_until: null, state: 'NONE' };
+/** Re-check the user's stored subscription of productId (renewal, cancellation, refund). */
+export async function refreshSubscription({ db, accessToken, packageName, userId, productId }) {
+  const cfg = SUBSCRIPTION_PRODUCTS[productId];
+  if (!cfg) return { ok: false, status: 400, error: 'Unknown subscription.' };
+  const row = await latestToken(db, userId, productId);
+  if (!row) return { ok: true, [cfg.column]: null, state: 'NONE' };
   const info = await fetchSubscription(accessToken, packageName, row.purchase_token);
-  await saveToken(db, userId, row.purchase_token, info);
-  await setAiPlusUntil(db, userId, info.entitled ? info.expiryTime : null);
-  return { ok: true, ai_plus_until: info.entitled ? info.expiryTime : null, state: info.state };
+  await saveToken(db, userId, row.purchase_token, Object.assign({}, info, { productId }));
+  const until = info.entitled ? info.expiryTime : null;
+  await setUntil(db, userId, cfg.column, until);
+  return { ok: true, [cfg.column]: until, state: info.state };
+}
+
+export async function activateAiPlus(args) {
+  return activateSubscription(Object.assign({}, args, { productId: AI_PLUS_PRODUCT_ID }));
+}
+
+export async function refreshAiPlus(args) {
+  return refreshSubscription(Object.assign({}, args, { productId: AI_PLUS_PRODUCT_ID }));
 }

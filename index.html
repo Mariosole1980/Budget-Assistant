@@ -1475,18 +1475,17 @@
                 style="cursor: pointer; padding: 14px 16px;">
                 <div style="display:flex; align-items:center; gap:12px; flex:1;">
                   <div
-                    style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(245,158,11,0.35);">
+                    style="width:36px;height:36px;border-radius:10px;background:var(--accent-gradient);color:#ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(var(--accent-rgb),0.3);">
                     <i class="fa-solid fa-crown" style="font-size:16px;"></i>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;">
                     <span class="settings-item-label" data-i18n="settings_premium_title"
-                      style="font-weight:800; font-family:'Outfit',sans-serif; font-size:15px; color:#fbbf24;">⭐ Premium
-                      Lifetime</span>
-                    <span id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">14,99 € εφάπαξ · όλο το σπίτι · χωρίς συνδρομή</span>
+                      style="font-weight:800; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-main);">Budget Assistant PRO</span>
+                    <span id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">Για όλο το σπίτι · ετήσιο ή εφάπαξ</span>
                   </div>
                 </div>
                 <span id="hub-premium-badge"
-                  style="font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);flex-shrink:0;">Αναβάθμισε</span>
+                  style="font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;background:rgba(var(--accent-rgb),0.15);color:var(--accent);border:1px solid rgba(var(--accent-rgb),0.35);flex-shrink:0;">Αναβάθμισε</span>
                 <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;margin-left:4px;"></i>
               </div>
               <div id="hub-pro-trial-slot" hidden></div>
@@ -3462,87 +3461,33 @@
 
           <!-- Web checkout (on the phone the PRO card has its own Google Play button) -->
           <div id="premium-pay-section">
-          <!-- Payment Options Heading -->
-          <div style="margin: 16px 0 12px 0; font-size: 13px; font-weight: 700; color: #fbbf24; display: flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-shield-halved" style="color: #fbbf24; font-size: 13px;"></i>
+          <div class="pm-pay-head">
+            <i class="fa-solid fa-shield-halved"></i>
             <span data-i18n="premium_choose_payment">Επιλέξτε ασφαλή τρόπο πληρωμής:</span>
           </div>
-
-          <!-- Payment Methods Selection (Luxury Dark-Gold Glassmorphism) -->
-          <div style="display: flex; flex-direction: column; gap: 10px;">
-            <!-- Option 1: Card / Stripe -->
-            <button id="premium-pay-card-btn" type="button" class="btn"
-              style="width: 100%; padding: 12px 14px; font-family: 'Outfit', sans-serif; background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%); border: 1px solid rgba(245,158,11,0.22); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; transition: all 0.2s;"
-              onmouseover="this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(245,158,11,0.1)';"
-              onmouseout="this.style.borderColor='rgba(245,158,11,0.22)'; this.style.background='linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%)';"
-              onclick="startPremiumPurchase('card')">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3); display: flex; align-items: center; justify-content: center; color: #fbbf24; font-size: 16px; flex-shrink: 0;">
-                  <i class="fa-solid fa-credit-card"></i>
-                </div>
-                <div>
-                  <div style="font-size: 13.5px; font-weight: 700; color: #ffffff;" data-i18n="premium_pay_card">Πληρωμή με Κάρτα (Stripe)</div>
-                  <div style="font-size: 11px; color: var(--text-secondary);">Visa, Mastercard, GPay, Apple Pay</div>
-                </div>
-              </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
+          <div class="pm-pay-list">
+            <button id="premium-pay-card-btn" type="button" class="btn pm-pay-btn" onclick="startPremiumPurchase('card')">
+              <span class="pm-pay-left"><span class="pm-pay-ic"><i class="fa-solid fa-credit-card"></i></span>
+                <span><span class="pm-pay-title" data-i18n="premium_pay_card">Πληρωμή με Κάρτα (Stripe)</span><div class="pm-pay-sub">Visa, Mastercard, GPay, Apple Pay</div></span></span>
+              <span class="pm-pay-price">14,99 €</span>
             </button>
-
-            <!-- Option 2: PayPal -->
-            <button id="premium-pay-paypal-btn" type="button" class="btn"
-              style="width: 100%; padding: 12px 14px; font-family: 'Outfit', sans-serif; background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%); border: 1px solid rgba(245,158,11,0.22); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; transition: all 0.2s;"
-              onmouseover="this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(245,158,11,0.1)';"
-              onmouseout="this.style.borderColor='rgba(245,158,11,0.22)'; this.style.background='linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%)';"
-              onclick="startPremiumPurchase('paypal')">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3); display: flex; align-items: center; justify-content: center; color: #fbbf24; font-size: 17px; flex-shrink: 0;">
-                  <i class="fa-brands fa-paypal"></i>
-                </div>
-                <div>
-                  <div style="font-size: 13.5px; font-weight: 700; color: #ffffff;" data-i18n="premium_pay_paypal">Πληρωμή με PayPal</div>
-                  <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_paypal_desc">Ασφαλής πληρωμή μέσω PayPal</div>
-                </div>
-              </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
+            <button id="premium-pay-paypal-btn" type="button" class="btn pm-pay-btn" onclick="startPremiumPurchase('paypal')">
+              <span class="pm-pay-left"><span class="pm-pay-ic"><i class="fa-brands fa-paypal"></i></span>
+                <span><span class="pm-pay-title" data-i18n="premium_pay_paypal">Πληρωμή με PayPal</span><div class="pm-pay-sub" data-i18n="premium_pay_paypal_desc">Ασφαλής πληρωμή μέσω PayPal</div></span></span>
+              <span class="pm-pay-price">14,99 €</span>
             </button>
-
-            <!-- Option 3: Google Play -->
-            <button id="premium-pay-gplay-btn" type="button" class="btn"
-              style="width: 100%; padding: 12px 14px; font-family: 'Outfit', sans-serif; background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%); border: 1px solid rgba(245,158,11,0.22); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; transition: all 0.2s;"
-              onmouseover="this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(245,158,11,0.1)';"
-              onmouseout="this.style.borderColor='rgba(245,158,11,0.22)'; this.style.background='linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%)';"
-              onclick="startPremiumPurchase('gplay')">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3); display: flex; align-items: center; justify-content: center; color: #fbbf24; font-size: 16px; flex-shrink: 0;">
-                  <i class="fa-brands fa-google-play"></i>
-                </div>
-                <div>
-                  <div style="font-size: 13.5px; font-weight: 700; color: #ffffff;" data-i18n="premium_pay_gplay">Πληρωμή με Κάρτα, Google Pay ή PayPal</div>
-                  <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_gplay_desc">Ασφαλής πληρωμή μέσω Google Play</div>
-                </div>
-              </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
+            <button id="premium-pay-gplay-btn" type="button" class="btn pm-pay-btn" onclick="startPremiumPurchase('gplay')">
+              <span class="pm-pay-left"><span class="pm-pay-ic"><i class="fa-brands fa-google-play"></i></span>
+                <span><span class="pm-pay-title" data-i18n="premium_pay_gplay">Πληρωμή με Κάρτα, Google Pay ή PayPal</span><div class="pm-pay-sub" data-i18n="premium_pay_gplay_desc">Ασφαλής πληρωμή μέσω Google Play</div></span></span>
+              <span class="pm-pay-price">14,99 €</span>
             </button>
-
-            <!-- Option 4: Google Pay -->
-            <button id="premium-pay-gpay-btn" type="button" class="btn"
-              style="width: 100%; padding: 12px 14px; font-family: 'Outfit', sans-serif; background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%); border: 1px solid rgba(245,158,11,0.22); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; transition: all 0.2s;"
-              onmouseover="this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(245,158,11,0.1)';"
-              onmouseout="this.style.borderColor='rgba(245,158,11,0.22)'; this.style.background='linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(245,158,11,0.06) 100%)';"
-              onclick="startGooglePayPurchase()">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3); display: flex; align-items: center; justify-content: center; color: #fbbf24; font-size: 16px; flex-shrink: 0;">
-                  <i class="fa-brands fa-google-pay"></i>
-                </div>
-                <div>
-                  <div style="font-size: 13.5px; font-weight: 700; color: #ffffff;" data-i18n="premium_pay_gpay">Πληρωμή με Google Pay</div>
-                  <div style="font-size: 11px; color: var(--text-secondary);" data-i18n="premium_pay_gpay_desc">Γρήγορη και ασφαλής πληρωμή</div>
-                </div>
-              </div>
-              <span style="font-size: 12.5px; font-weight: 800; color: #0f172a; background: linear-gradient(135deg, #f59e0b, #d97706); padding: 5px 10px; border-radius: 8px; white-space: nowrap;">14,99 € ➔</span>
+            <button id="premium-pay-gpay-btn" type="button" class="btn pm-pay-btn" onclick="startGooglePayPurchase()">
+              <span class="pm-pay-left"><span class="pm-pay-ic"><i class="fa-brands fa-google-pay"></i></span>
+                <span><span class="pm-pay-title" data-i18n="premium_pay_gpay">Πληρωμή με Google Pay</span><div class="pm-pay-sub" data-i18n="premium_pay_gpay_desc">Γρήγορη και ασφαλής πληρωμή</div></span></span>
+              <span class="pm-pay-price">14,99 €</span>
             </button>
           </div>
-
+          <div id="premium-pay-yearly-note" class="pm-pay-note" style="display:none"></div>
           </div>
 
           <!-- Restore purchases (Android) -->

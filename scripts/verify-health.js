@@ -158,6 +158,10 @@ const CRITICAL_JS_ESM = [
     'functions/api/client-error.js',
     'functions/api/device-health.js',
     'functions/api/admin-health.js',
+    'functions/api/founders.js',
+    'functions/api/_founders.js',
+    'functions/api/_pro_web_plans.js',
+    'functions/api/_play_subscriptions.js',
 ];
 
 // Generated only during release-native; absent in a clean checkout.

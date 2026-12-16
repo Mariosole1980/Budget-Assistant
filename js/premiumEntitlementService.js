@@ -117,18 +117,27 @@
   }
 
   /** PRO actually bought by this user or someone in the household (no trial). */
+  // PRO bought (one time) or a paid PRO yearly period still running.
+  function _profileHasPro(m) {
+    if (!m) return false;
+    if (m.premium_active === true) return true;
+    if (!m.pro_until) return false;
+    var until = new Date(m.pro_until).getTime();
+    return !isNaN(until) && until > Date.now();
+  }
+
   function hasPurchasedPro() {
     var appState = _getState();
     // If connected to family, 1 license covers the whole household
     if (appState.familyProfiles && appState.familyProfiles.length > 0) {
-      var anyFamilyPro = appState.familyProfiles.some(function (m) { return m.premium_active === true; });
+      var anyFamilyPro = appState.familyProfiles.some(_profileHasPro);
       if (anyFamilyPro) return true;
     }
     if (typeof window !== 'undefined' && window.PremiumService) {
       if (window.PremiumService.isPremium(appState.userProfile)) return true;
     }
     var p = appState.userProfile;
-    if (p && p.premium_active === true) return true;
+    if (_profileHasPro(p)) return true;
 
     // Resilient offline/cache fallback
     if (typeof localStorage !== 'undefined') {
@@ -137,14 +146,14 @@
         var cachedProfile = localStorage.getItem('cached_user_profile');
         if (cachedProfile) {
           var parsed = JSON.parse(cachedProfile);
-          if (parsed && parsed.premium_active === true) return true;
+          if (_profileHasPro(parsed)) return true;
         }
       } catch (e) {}
       try {
         var cachedFamily = localStorage.getItem('cached_family_profiles');
         if (cachedFamily) {
           var parsedFamily = JSON.parse(cachedFamily);
-          if (Array.isArray(parsedFamily) && parsedFamily.some(function (m) { return m && m.premium_active === true; })) return true;
+          if (Array.isArray(parsedFamily) && parsedFamily.some(_profileHasPro)) return true;
         }
       } catch (e) {}
     }

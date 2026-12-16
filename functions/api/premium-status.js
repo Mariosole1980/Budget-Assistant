@@ -1,4 +1,6 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
+import { planFromMetadata } from './_pro_web_plans.js';
+import { setProPlan } from './_play_subscriptions.js';
 
 // Premium status / reconciliation endpoint (web / PWA).
 //
@@ -201,7 +203,9 @@ export async function onRequestGet(context) {
             });
         }
 
-        console.log(`Premium-status: reconciled Premium Lifetime for user ${userId} (paid session ${paidSession.id})`);
+        const plan = planFromMetadata(paidSession.metadata);
+        if (plan) await setProPlan({ supabaseUrl, serviceRoleKey }, userId, plan).catch(() => false);
+        console.log(`Premium-status: reconciled PRO (${plan || 'one-time'}) for user ${userId} (paid session ${paidSession.id})`);
         return new Response(JSON.stringify({
             premium_active: true,
             premium_purchased_at: new Date().toISOString(),

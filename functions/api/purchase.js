@@ -1,16 +1,15 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig } from './_security.js';
+import { fetchFoundersStatus, resolveWebPlan } from './_pro_web_plans.js';
 
 // Premium Lifetime purchase endpoint (web / PWA).
 //
-// Creates a Stripe Checkout Session for the one-time €14.99 Premium Lifetime
-// plan. The user must be authenticated (JWT). On success the client redirects
+// Creates a Stripe Checkout Session for a one-time PRO plan: Founders (14,99 €,
+// while the 50 places last) or For ever (34,99 €), see _pro_web_plans.js. The user must be authenticated (JWT). On success the client redirects
 // to the returned Stripe Checkout URL. The actual entitlement is granted by the
 // webhook (functions/api/webhook.js) once payment completes.
 //
 // Uses Stripe's REST API directly via fetch (no SDK dependency), which is the
 // recommended approach for Cloudflare Workers/Pages Functions.
-
-const PREMIUM_PRICE_EUR = 14.99;
 
 export async function onRequestOptions(context) {
     const { request } = context;
@@ -99,6 +98,14 @@ export async function onRequestPost(context) {
     } catch (e) { }
     const paymentMethod = reqBody.method || 'card';
 
+    // Which plan: Founders only while places are left (checked on the server).
+    const founders = await fetchFoundersStatus(supabaseUrl, supabaseKey);
+    const chosen = resolveWebPlan(reqBody.plan, founders);
+    if (!chosen.ok) {
+        return new Response(JSON.stringify({ error: chosen.error }), { status: chosen.status, headers: corsHeaders });
+    }
+    const plan = chosen.plan;
+
     // Determine the app origin for the success/cancel redirect URLs.
     const origin = request.headers.get('Origin') || 'https://budget-assistant-pwa.pages.dev';
     const successUrl = `${origin}/?premium=success`;
@@ -137,12 +144,12 @@ export async function onRequestPost(context) {
                         intent: 'CAPTURE',
                         purchase_units: [
                             {
-                                reference_id: 'budget_assistant_lifetime_pro',
+                                reference_id: 'budget_assistant_pro_' + plan.key,
                                 custom_id: userId,
-                                description: 'Budget Assistant Lifetime PRO',
+                                description: plan.name,
                                 amount: {
                                     currency_code: 'EUR',
-                                    value: PREMIUM_PRICE_EUR.toFixed(2)
+                                    value: plan.amount.toFixed(2)
                                 }
                             }
                         ],
@@ -183,11 +190,12 @@ export async function onRequestPost(context) {
         body.append('success_url', successUrl);
         body.append('cancel_url', cancelUrl);
         body.append('line_items[0][price_data][currency]', 'eur');
-        body.append('line_items[0][price_data][unit_amount]', String(Math.round(PREMIUM_PRICE_EUR * 100)));
-        body.append('line_items[0][price_data][product_data][name]', 'Premium Lifetime');
-        body.append('line_items[0][price_data][product_data][description]', 'One-time payment. Unlock all Premium features forever.');
+        body.append('line_items[0][price_data][unit_amount]', String(Math.round(plan.amount * 100)));
+        body.append('line_items[0][price_data][product_data][name]', plan.name);
+        body.append('line_items[0][price_data][product_data][description]', plan.description);
         body.append('line_items[0][quantity]', '1');
         body.append('metadata[user_id]', userId);
+        body.append('metadata[plan]', plan.key);
         body.append('metadata[selected_method]', paymentMethod);
         
         if (paymentMethod === 'paypal') {
