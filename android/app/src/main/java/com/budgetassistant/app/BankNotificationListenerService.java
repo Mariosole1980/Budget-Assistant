@@ -115,6 +115,7 @@ public class BankNotificationListenerService extends NotificationListenerService
         "com.mobileloft.alpha.droid",   // myAlpha Mobile
         "gr.winbank.mobile.redesign",   // Piraeus app
         "com.revolut.revolut",          // Revolut
+        "com.paypal.android.p2pmobile", // PayPal (EUR only, see bankNotificationParser.js)
         // legacy ids
         "gr.eurobank.ebanking",
         "com.winbank.mobile",

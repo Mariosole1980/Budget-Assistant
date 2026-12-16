@@ -518,3 +518,73 @@ test('manual-duplicate lookup: own rows typed by hand, same amount, type and day
   assert.match(seen, /amount=eq\.110&type=eq\.expense&date=eq\.2026-12-03/);
   assert.ok(seen.includes('created_at=gte.' + new Date(now - MANUAL_DUPLICATE_WINDOW_MS).toISOString()));
 });
+
+// ---------------------------------------------------------------------------
+// PayPal app: several languages, euro only, no second row for card-funded payments
+// ---------------------------------------------------------------------------
+
+const PAYPAL = 'com.paypal.android.p2pmobile';
+
+test('PayPal: completed payments in six languages are recorded with the payee', () => {
+  const cases = [
+    ['Πληρώσατε 11,22 € EUR στη Wolt', 'expense', 11.22, 'Wolt'],
+    ['You paid €11.22 EUR to Wolt', 'expense', 11.22, 'Wolt'],
+    ['Sie haben 11,22 € EUR an Wolt gesendet', 'expense', 11.22, 'Wolt'],
+    ['Vous avez envoyé 11,22 € EUR à Wolt.', 'expense', 11.22, 'Wolt'],
+    ['Hai inviato 11,22 € EUR a Wolt', 'expense', 11.22, 'Wolt'],
+    ['Enviaste 11,22 € EUR a Wolt', 'expense', 11.22, 'Wolt'],
+    ['You paid €1,234.56 EUR to IKEA', 'expense', 1234.56, 'IKEA'],
+    ['Πληρώσατε 1.234,56 € EUR στην IKEA', 'expense', 1234.56, 'IKEA'],
+    ['Λάβατε 20,00 € EUR από Γιώργος Α.', 'income', 20, 'Γιώργος Α'],
+    ['Anna Müller sent you €10.00 EUR', 'income', 10, 'Anna Müller'],
+    ['You received a refund of €9.99 EUR from Spotify', 'income', 9.99, 'Spotify']
+  ];
+  for (const [text, type, amount, payee] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName: PAYPAL, title: 'PayPal', text });
+    assert.equal(r.ok, true, text);
+    assert.equal(r.parsed.bank, 'PayPal', text);
+    assert.equal(r.parsed.type, type, text);
+    assert.equal(r.parsed.amount, amount, text);
+    assert.equal(r.parsed.merchant, payee, text);
+  }
+});
+
+test('PayPal: other currencies, requests, pending, promotions and logins are skipped', () => {
+  const cases = [
+    ['You paid $10.00 USD to Steam', 'OTHER_CURRENCY'],
+    ['You paid £8.00 GBP to Deliveroo', 'OTHER_CURRENCY'],
+    ['Maria requested €15.00 EUR from you', 'NOT_COMPLETED'],
+    ['Your payment of €5.00 EUR is pending', 'NOT_COMPLETED'],
+    ['Get 5% cashback with PayPal', 'NO_AMOUNT'],
+    ['New login to your account', 'NO_AMOUNT'],
+    ['Η πληρωμή σας 12,00 € EUR απορρίφθηκε', 'DECLINED']
+  ];
+  for (const [text, reason] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName: PAYPAL, title: 'PayPal', text });
+    assert.equal(r.ok, false, text);
+    assert.equal(r.reason, reason, text);
+  }
+});
+
+test('PayPal: bank line "PAYPAL *WOLT" and PayPal app "Wolt" are one payment', async () => {
+  const { isSameRecording, isPayPalBankNote } = await import('../functions/api/_bank_notification_ingest.js');
+  assert.equal(isPayPalBankNote('PAYPAL *WOLT'), true);
+  assert.equal(isPayPalBankNote('Wolt'), false);
+  assert.equal(isSameRecording('PAYPAL WOLT', 'Wolt', true), true);
+  assert.equal(isSameRecording('Wolt', 'PAYPAL *WOLT', true), true);
+  assert.equal(isSameRecording('PAYPAL', 'Steam', true), true, 'bank line without the merchant');
+  assert.equal(isSameRecording('PAYPAL *STEAM', 'Wolt', true), false, 'different merchants stay two rows');
+});
+
+test('PayPal after the bank alert: no second row, the cleaner payee replaces "PAYPAL WOLT"', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const bankRow = { id: 'tx-bank', user_id: USER, note: 'PAYPAL WOLT', amount: 11.22, type: 'expense', status: 'active', bank_transaction_id: 'notif:bank', created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString() };
+  const log = fakeSupabase({ transactions: [bankRow] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({
+    packageName: PAYPAL, key: '0|' + PAYPAL + '|7|null|1', title: 'PayPal', text: 'You paid €11.22 EUR to Wolt', when: Date.now()
+  }));
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_MERGED');
+  assert.equal(log.inserts.length, 0);
+  assert.equal(log.patches[0].body.note, 'Wolt');
+});

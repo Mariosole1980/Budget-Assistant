@@ -74,7 +74,8 @@ const BANK_KEYWORDS = {
   'Τράπεζα Πειραιώς': ['πειραιωσ', 'piraeus', 'winbank'],
   'Alpha Bank': ['alpha'],
   'Εθνική Τράπεζα': ['εθνικη', 'nbg', 'national bank'],
-  'Revolut': ['revolut']
+  'Revolut': ['revolut'],
+  'PayPal': ['paypal']
 };
 
 const CARD_HINT_RE = /καρτ|card|pos|ανεπαφ|contactless/;
@@ -268,7 +269,8 @@ export async function ingestBankNotification(db, userId, notification) {
   const now = Date.now();
   const near = await findNearDuplicate(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date }, now);
   if (near && (isSameRecording(near.note, row.note, near.user_id === userId) || isSameMomentOwnRow(near, userId, now))) {
-    if (isGenericNote(near.note) && !isGenericNote(row.note) && near.user_id === userId) {
+    const cleaner = !isGenericNote(row.note) && (isGenericNote(near.note) || (isPayPalBankNote(near.note) && !isPayPalBankNote(row.note)));
+    if (cleaner && near.user_id === userId) {
       await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
         method: 'PATCH',
         headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
@@ -336,8 +338,19 @@ function normalizeNote(note) {
  * merchant. The same phone naming the same merchant twice is a second purchase
  * (an exact repeat of one alert is caught by the fingerprint).
  */
+/** The bank's line for a PayPal payment: "PAYPAL *WOLT", "PAYPAL WOLT". */
+export function isPayPalBankNote(note) {
+  return /PAYPAL/.test(normalizeNote(note));
+}
+
 export function isSameRecording(existingNote, newNote, sameUser) {
   if (isGenericNote(existingNote) || isGenericNote(newNote)) return true;
+  // Paid with PayPal from a card: PayPal says "Wolt", the bank says "PAYPAL *WOLT".
+  if (isPayPalBankNote(existingNote) !== isPayPalBankNote(newNote)) {
+    const bank = normalizeNote(isPayPalBankNote(existingNote) ? existingNote : newNote).replace(/PAYPAL/g, '');
+    const app = normalizeNote(isPayPalBankNote(existingNote) ? newNote : existingNote);
+    return !bank || app === 'PAYPAL' || bank.includes(app) || app.includes(bank);
+  }
   return !sameUser && normalizeNote(existingNote) === normalizeNote(newNote);
 }
 
