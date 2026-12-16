@@ -281,6 +281,9 @@
     rememberLastRecorded(payload);
     refreshAutoRecordStatus();
     var isEl = isGreekUi();
+    // The very first one gets a small "it works" sheet instead of a toast.
+    var gp = typeof window !== 'undefined' ? window.GrowthPrompts : null;
+    if (gp && typeof gp.maybeShowFirstRecorded === 'function' && gp.maybeShowFirstRecorded(payload)) return;
     if (typeof showSyncToast === 'function') {
       showSyncToast((isEl ? '✓ Καταγράφηκε αυτόματα: ' : '✓ Recorded automatically: ') + formatRecordedLine(payload), 3000);
     }
