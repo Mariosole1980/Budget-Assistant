@@ -77,6 +77,7 @@ const CRITICAL_JS = [
     'xlsx.full.min.js',
     // js/ modules referenced by index.html (plus transactionMerge)
     'js/errorReporter.js',
+    'js/growthPromptsService.js',
     'js/supabase.js',
     'js/chart.js',
     'js/chartjs-plugin-datalabels.js',

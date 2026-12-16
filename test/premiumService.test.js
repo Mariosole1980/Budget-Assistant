@@ -167,7 +167,8 @@ describe('PremiumService Unit Tests', () => {
 
             assert.strictEqual(PremiumService.checkEntitlement('cloudSync', { txCountThisMonth: 500 }, false).allowed, true);
 
-            ['autoRecord', 'safeToSpend', 'settleUp', 'export'].forEach((k) => {
+            assert.strictEqual(PremiumService.checkEntitlement('autoRecord', {}, false).allowed, true, 'auto-record is free');
+            ['safeToSpend', 'settleUp', 'export'].forEach((k) => {
                 assert.strictEqual(PremiumService.checkEntitlement(k, {}, false).allowed, false, k + ' needs PRO');
                 assert.strictEqual(PremiumService.checkEntitlement(k, {}, true).allowed, true, k + ' with PRO');
             });

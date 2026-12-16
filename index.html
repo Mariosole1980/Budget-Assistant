@@ -711,6 +711,7 @@
   <!-- Bank Push Notification Parser & Service Subsystem (loaded before app.js) -->
   <script src="js/bankNotificationParser.js"></script>
   <script src="js/bankNotificationService.js"></script>
+  <script src="js/growthPromptsService.js"></script>
       <script src="app.js?v=1825"></script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
@@ -1033,6 +1034,8 @@
         <div class="trans-scroll-content">
           <!-- Family notifications on the web app / iPhone (js/webPushService.js) -->
           <div id="web-push-prompt-slot" hidden></div>
+          <!-- Auto-record set-up / stopped, weekly tips (js/growthPromptsService.js) -->
+          <div id="growth-prompt-slot" hidden></div>
           <!-- PRO trial nudge (js/proTrialService.js) -->
           <div id="pro-trial-nudge-slot" hidden></div>
           <!-- Grouped Transactions List -->

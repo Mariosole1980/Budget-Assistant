@@ -231,17 +231,14 @@ export async function ingestBankNotification(db, userId, notification) {
     if (!r.ok) r = await fetch(base + cols, { headers });
     return r.ok ? r.json().catch(() => []) : [];
   };
-  // Automatic recording is part of PRO (own purchase or the household's).
-  // pro_trial_until comes from pro-trial-migration.sql; fall back without it.
+  // Automatic recording is free for everyone (since v1826).
   const profileBase = `${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=`;
-  let profileRes = await fetch(profileBase + 'family_id,premium_active,pro_trial_until', { headers });
-  if (!profileRes.ok) profileRes = await fetch(profileBase + 'family_id,premium_active', { headers });
+  const profileRes = await fetch(profileBase + 'family_id', { headers });
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
   const me = (Array.isArray(profiles) && profiles[0]) || {};
   // Family members record shared transactions by default (the app's default view
   // mode is 'family'), so an auto-recorded one is shared the same way.
   const familyId = me.family_id || null;
-  if (!(await isHouseholdPro(db, headers, me))) return { recorded: false, reason: 'NOT_PRO' };
 
   const [accounts, categories] = await Promise.all([
     fetchList('accounts', 'name,type,is_active', ',is_joint'),

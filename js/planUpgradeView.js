@@ -75,7 +75,7 @@
       [el ? 'Μέλη οικογένειας' : 'Family members', '2', unl],
       [el ? 'Προϋπολογισμοί' : 'Budgets', '2', unl],
       [el ? 'Νομίσματα' : 'Currencies', '€ / $', el ? 'Όλα' : 'All'],
-      [el ? 'Αυτόματη καταγραφή από τράπεζα' : 'Automatic bank recording', DASH, CHECK],
+      [el ? 'Αυτόματη καταγραφή από τράπεζα' : 'Automatic bank recording', CHECK, CHECK],
       [el ? 'Safe-to-Spend: ανάλυση & πρόβλεψη' : 'Safe-to-Spend analysis & forecast', DASH, CHECK],
       [el ? 'Ποιος χρωστάει σε ποιον' : 'Who owes whom', DASH, CHECK],
       [el ? 'Εξαγωγή Excel / PDF' : 'Excel / PDF export', DASH, CHECK],
@@ -137,8 +137,8 @@
     var lim = limitsFor(t);
     var legacy = t === 'legacy';
     var included = el
-      ? ['Αυτόματη καταγραφή', 'Απεριόριστα μέλη', 'Safe-to-Spend', 'Απεριόριστοι προϋπολ.', 'Ποιος χρωστάει', 'Όλα τα νομίσματα', 'Εξαγωγές', 'AI ' + lim.coach + ' / ' + lim.receipts]
-      : ['Automatic recording', 'Unlimited members', 'Safe-to-Spend', 'Unlimited budgets', 'Who owes whom', 'All currencies', 'Exports', 'AI ' + lim.coach + ' / ' + lim.receipts];
+      ? ['Απεριόριστα μέλη', 'Safe-to-Spend', 'Απεριόριστοι προϋπολ.', 'Ποιος χρωστάει', 'Όλα τα νομίσματα', 'Εξαγωγές', 'AI ' + lim.coach + ' / ' + lim.receipts]
+      : ['Unlimited members', 'Safe-to-Spend', 'Unlimited budgets', 'Who owes whom', 'All currencies', 'Exports', 'AI ' + lim.coach + ' / ' + lim.receipts];
     return '<div class="pm-wrap">' +
       '<div class="pm-status"><i class="fa-solid fa-crown" style="color:#ffc107;font-size:20px"></i><div><b>' + (el ? 'Είστε PRO' : 'You are PRO') + '</b><div>' +
       (el ? 'Για όλο το νοικοκυριό, για πάντα.' : 'For the whole household, forever.') + '</div></div></div>' +
@@ -199,9 +199,6 @@
     currency: { icon: 'fa-coins', reassure: true,
       el: function () { return ['Αυτό το νόμισμα είναι στο PRO', 'Δωρεάν έχεις το νόμισμά σου, το Ευρώ και το Δολάριο. Με το PRO όλα τα νομίσματα.']; },
       en: function () { return ['This currency is part of PRO', 'Free includes your own currency, the Euro and the Dollar. PRO has every currency.']; } },
-    autoRecord: { icon: 'fa-bolt',
-      el: function () { return ['Η αυτόματη καταγραφή είναι στο PRO', 'Οι πληρωμές με κάρτα γράφονται μόνες τους από τις ειδοποιήσεις της τράπεζας, ακόμα και με κλειστή την εφαρμογή.']; },
-      en: function () { return ['Automatic recording is part of PRO', 'Card payments are recorded from your bank\'s notifications, even with the app closed.']; } },
     safeToSpend: { icon: 'fa-shield-halved',
       el: function () { return ['Η ανάλυση είναι στο PRO', 'Το ημερήσιο περιθώριο μένει δωρεάν. Με το PRO βλέπεις πώς υπολογίζεται, την πρόβλεψη του μήνα και σενάρια «τι θα γίνει αν».']; },
       en: function () { return ['The analysis is part of PRO', 'The daily allowance stays free. With PRO you see how it is worked out, the month\'s forecast and what-if scenarios.']; } },

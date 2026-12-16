@@ -15208,3 +15208,41 @@ body {
 .site-redirect-bar .srb-txt b{color:#f1f5f9;font-weight:600}
 .site-redirect-bar .srb-go{flex:none;background:linear-gradient(90deg,#38bdf8,#4ade80);color:#06121c;font:700 13px Commissioner,Inter,sans-serif;padding:8px 11px;border-radius:10px;text-decoration:none}
 .site-redirect-bar .srb-x{flex:none;background:none;border:0;color:#64748b;font-size:22px;line-height:1;padding:0 4px;cursor:pointer}
+
+/* Auto-record set-up / stopped and weekly tips (js/growthPromptsService.js) */
+#growth-prompt-slot[hidden]{display:none!important}
+.gp-card{margin:6px 10px 8px;padding:14px;border-radius:18px;border:1px solid var(--border,rgba(255,255,255,.08));background:var(--bg-card,#222731)}
+.gp-green{border-color:rgba(74,222,128,.45);background:rgba(74,222,128,.07)}
+.gp-amber{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08)}
+.gp-indigo{border-color:rgba(129,140,248,.45);background:rgba(129,140,248,.07)}
+.gp-top,.gp-row{display:flex;gap:12px;align-items:flex-start}.gp-row{align-items:center}
+.gp-ic{width:36px;height:36px;border-radius:11px;background:rgba(74,222,128,.15);color:#4ade80;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.gp-txt{flex:1;min-width:0}.gp-txt>b{display:block;font:700 15px Commissioner,Inter,sans-serif;color:var(--text-main,#f1f5f9)}
+.gp-txt span{display:block;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.45}
+.gp-steps{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.gp-step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg-main,#181b22)}
+.gp-n{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 12px Inter,sans-serif;color:#4ade80;border:1.5px solid rgba(74,222,128,.6)}
+.gp-step.is-done .gp-n{background:#4ade80;color:#06121c;border-color:#4ade80;font-size:11px}
+.gp-step.is-done .gp-step-t{color:var(--text-secondary,#94a3b8);text-decoration:line-through}
+.gp-step-t{flex:1;font-size:13.5px;color:var(--text-main,#f1f5f9)}
+.gp-btn{border:0;border-radius:10px;height:34px;padding:0 13px;background:#38bdf8;color:#06121c;font:700 13px Commissioner,Inter,sans-serif;cursor:pointer;flex:none;white-space:nowrap}
+.gp-btn-ghost{background:none;border:1.5px solid #38bdf8;color:#38bdf8}
+.gp-btn-amber{background:#fbbf24;color:#3a2a03}
+.gp-btn-indigo{background:#818cf8;color:#14163a}
+.gp-later{display:block;margin:10px auto 0;background:none;border:0;color:var(--text-muted,#8b93a3);font-size:13px;font-weight:600;cursor:pointer}
+.gp-tip-a .gp-later{display:inline-block;margin:0 0 0 6px}
+.gp-warn-ic{color:#fbbf24;font-size:20px;flex:none}
+.gp-tip-h{display:flex;justify-content:space-between;align-items:center;color:#c7d2fe;font:700 14px Commissioner,Inter,sans-serif}
+.gp-tip-h i{color:#818cf8;margin-right:4px}
+.gp-x{background:none;border:0;color:var(--text-muted,#64748b);font-size:20px;line-height:1;padding:0 2px;cursor:pointer}
+.gp-tip-t{font-size:13.5px;line-height:1.5;color:var(--text-main,#e5e7eb);margin-top:6px}
+.gp-tip-a{display:flex;align-items:center;margin-top:10px}
+.gp-sheet{text-align:center;padding:22px 18px 18px!important}
+.gp-sheet h3{font:700 17px Commissioner,Inter,sans-serif;margin:8px 0 4px;color:var(--text-main,#f1f5f9)}
+.gp-sheet p{font-size:13.5px;color:var(--text-secondary,#94a3b8);margin:0}
+.gp-done-ic{width:52px;height:52px;border-radius:50%;margin:0 auto;background:rgba(74,222,128,.15);color:#4ade80;display:flex;align-items:center;justify-content:center;font-size:26px}
+.gp-tx{display:flex;align-items:center;gap:10px;text-align:left;margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--bg-main,#181b22);border:1px solid var(--border,rgba(255,255,255,.08))}
+.gp-tx-t{flex:1;min-width:0}.gp-tx-t b{display:block;color:var(--text-main,#f1f5f9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-tx-t span{font-size:12px;color:var(--text-secondary,#94a3b8)}
+.gp-exp{color:#ef4444}.gp-inc{color:#4ade80}
+.gp-sheet-a{display:flex;gap:8px;margin-top:14px}.gp-sheet-a .gp-btn{flex:1;height:42px}
