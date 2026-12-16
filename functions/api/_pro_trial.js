@@ -21,8 +21,13 @@ function sbHeaders(key, extra) {
  */
 export async function startProTrial(db, userId, now = Date.now()) {
   const headers = sbHeaders(db.serviceRoleKey);
-  const cols = 'id,family_id,premium_active,pro_trial_started_at,pro_trial_until';
-  const meRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${cols}&limit=1`, { headers });
+  let cols = 'id,family_id,premium_active,pro_trial_started_at,pro_trial_until,pro_until';
+  let meRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${cols}&limit=1`, { headers });
+  if (meRes.status === 400) {
+    // Before the pro-pricing-v2 migration there is no pro_until column.
+    cols = 'id,family_id,premium_active,pro_trial_started_at,pro_trial_until';
+    meRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${cols}&limit=1`, { headers });
+  }
   if (!meRes.ok) return { ok: false, reason: meRes.status === 400 ? 'NOT_MIGRATED' : 'NO_PROFILE' };
   const rows = await meRes.json().catch(() => []);
   const me = Array.isArray(rows) && rows[0];
@@ -36,7 +41,7 @@ export async function startProTrial(db, userId, now = Date.now()) {
       if (Array.isArray(fam) && fam.length) household = fam.some(p => p.id === me.id) ? fam : fam.concat([me]);
     }
   }
-  if (household.some(p => p.premium_active === true)) return { ok: false, reason: 'ALREADY_PRO' };
+  if (household.some(p => p.premium_active === true || (p.pro_until && Date.parse(p.pro_until) > now))) return { ok: false, reason: 'ALREADY_PRO' };
   const active = household.find(p => isTrialActive(p, now));
   if (active) return { ok: true, pro_trial_until: active.pro_trial_until, already: true };
   if (household.some(p => p.pro_trial_started_at)) return { ok: false, reason: 'TRIAL_USED' };

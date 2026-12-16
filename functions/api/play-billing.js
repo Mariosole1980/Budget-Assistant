@@ -1,5 +1,19 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
-import { AI_PLUS_PRODUCT_ID, activateAiPlus, refreshAiPlus } from './_play_subscriptions.js';
+import { AI_PLUS_PRODUCT_ID, PRO_YEARLY_PRODUCT_ID, isSubscriptionProduct, activateSubscription, refreshSubscription, setProPlan } from './_play_subscriptions.js';
+
+// One-time PRO products and the plan each one records on the buyer's profile.
+//   premium_lifetime  Founders, 14,99 € (the first 50; the original PRO product)
+//   pro_lifetime      PRO for ever, 34,99 €
+const ONE_TIME_PRO_PRODUCTS = Object.freeze({
+    premium_lifetime: 'founders',
+    pro_lifetime: 'lifetime'
+});
+
+// Which subscription a refresh action re-checks.
+const REFRESH_ACTIONS = Object.freeze({
+    refresh_ai_plus: AI_PLUS_PRODUCT_ID,
+    refresh_pro_yearly: PRO_YEARLY_PRODUCT_ID
+});
 
 // Google Play Billing verification endpoint (native Android).
 //
@@ -262,9 +276,16 @@ export async function onRequestPost(context) {
 
     const purchaseToken = body && body.purchaseToken;
     const productId = body && body.productId;
-    const isRefresh = !!(body && body.action === 'refresh_ai_plus');
+    const refreshProduct = body && body.action ? REFRESH_ACTIONS[body.action] : null;
+    const isRefresh = !!refreshProduct;
     if (!isRefresh && (!purchaseToken || !productId)) {
         return new Response(JSON.stringify({ error: 'Missing purchaseToken or productId.' }), {
+            status: 400,
+            headers: corsHeaders
+        });
+    }
+    if (!isRefresh && !isSubscriptionProduct(productId) && !ONE_TIME_PRO_PRODUCTS[productId]) {
+        return new Response(JSON.stringify({ error: 'Unknown product.' }), {
             status: 400,
             headers: corsHeaders
         });
@@ -300,17 +321,18 @@ export async function onRequestPost(context) {
         });
     }
 
-    // AI Plus (auto-renewing subscription): never grants PRO, only ai_plus_until.
-    if (isRefresh || productId === AI_PLUS_PRODUCT_ID) {
+    // Subscriptions (AI Plus monthly, PRO yearly): set ai_plus_until / pro_until
+    // to the paid period's end. They never set premium_active.
+    if (isRefresh || isSubscriptionProduct(productId)) {
         const db = { supabaseUrl, serviceRoleKey };
         try {
             const result = isRefresh
-                ? await refreshAiPlus({ db, accessToken, packageName, userId })
-                : await activateAiPlus({ db, accessToken, packageName, userId, purchaseToken });
+                ? await refreshSubscription({ db, accessToken, packageName, userId, productId: refreshProduct })
+                : await activateSubscription({ db, accessToken, packageName, userId, purchaseToken, productId });
             const status = result.ok ? 200 : (result.status || 402);
             return new Response(JSON.stringify(result), { status, headers: corsHeaders });
         } catch (err) {
-            console.error('Play-billing: AI Plus error:', err.message);
+            console.error('Play-billing: subscription error:', err.message);
             return new Response(JSON.stringify({ ok: false, error: `Failed to verify subscription: ${err.message}` }), {
                 status: 502,
                 headers: corsHeaders
@@ -346,8 +368,12 @@ export async function onRequestPost(context) {
         });
     }
 
-    console.log(`Play-billing: granted Premium Lifetime to user ${userId} (product ${productId}, household unlocked)`);
-    return new Response(JSON.stringify({ ok: true, premium_active: true }), {
+    // Record which one-time plan was bought (Founders counts toward the 50).
+    const plan = ONE_TIME_PRO_PRODUCTS[productId];
+    await setProPlan({ supabaseUrl, serviceRoleKey }, userId, plan).catch(() => false);
+
+    console.log(`Play-billing: granted PRO (${plan}) to user ${userId} (product ${productId}, household unlocked)`);
+    return new Response(JSON.stringify({ ok: true, premium_active: true, pro_plan: plan }), {
         status: 200,
         headers: corsHeaders
     });

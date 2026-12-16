@@ -1,7 +1,7 @@
 // Monthly AI allowances per plan (server side, authoritative).
 // Mirrors js/PremiumService.js (LIMITS, LEGACY_CUTOFF, getAiTier) — change both together.
 //   free    5 questions,   3 receipt scans
-//   pro    20 questions,  20 receipt scans   (one-time PRO, own or household)
+//   pro    20 questions,  20 receipt scans   (PRO: one-time, yearly or trial; own or household)
 //   legacy 50 questions, 100 receipt scans   (PRO bought before LEGACY_CUTOFF)
 //   plus  100 questions, 100 receipt scans   (AI Plus subscription active)
 
@@ -21,6 +21,11 @@ export function aiTierForProfile(profile, now = Date.now()) {
     if (!isNaN(until) && until > now) return 'plus';
   }
   if (profile.premium_active !== true) {
+    // A paid PRO yearly period gets the PRO allowance.
+    if (profile.pro_until) {
+      const proUntil = new Date(profile.pro_until).getTime();
+      if (!isNaN(proUntil) && proUntil > now) return 'pro';
+    }
     // A running 7-day PRO trial gets the PRO allowance.
     if (profile.pro_trial_until) {
       const trialUntil = new Date(profile.pro_trial_until).getTime();
@@ -46,7 +51,7 @@ export async function fetchAiPlan({ supabaseUrl, supabaseKey, authToken, userId,
   const headers = { apikey: supabaseKey, Authorization: `Bearer ${authToken}` };
   const base = `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=`;
   let profile = null;
-  for (const cols of ['premium_active,premium_purchased_at,ai_plus_until,pro_trial_until', 'premium_active,premium_purchased_at,ai_plus_until', 'premium_active,premium_purchased_at', 'premium_active']) {
+  for (const cols of ['premium_active,premium_purchased_at,ai_plus_until,pro_trial_until,pro_until', 'premium_active,premium_purchased_at,ai_plus_until,pro_trial_until', 'premium_active,premium_purchased_at,ai_plus_until', 'premium_active,premium_purchased_at', 'premium_active']) {
     try {
       const res = await fetch(base + cols + ',family_id', { headers });
       if (!res.ok) continue;
@@ -62,12 +67,21 @@ export async function fetchAiPlan({ supabaseUrl, supabaseKey, authToken, userId,
   return { tier, limits: AI_LIMITS[tier] };
 }
 
-/** Someone in the family bought PRO or has a running 7-day trial. */
+/** PostgREST or= filter: PRO bought, a paid yearly period, or a running trial. */
+export function householdProFilter(now = Date.now(), withYearly = true) {
+  const t = new Date(now).toISOString();
+  return encodeURIComponent(withYearly
+    ? `(premium_active.eq.true,pro_until.gt.${t},pro_trial_until.gt.${t})`
+    : `(premium_active.eq.true,pro_trial_until.gt.${t})`);
+}
+
+/** Someone in the family bought PRO, pays PRO yearly or has a running 7-day trial. */
 export async function hasHouseholdPro({ supabaseUrl, headers, familyId, now = Date.now() }) {
   const base = `${supabaseUrl}/rest/v1/profiles?family_id=eq.${encodeURIComponent(familyId)}&limit=1&select=id`;
   try {
-    const either = encodeURIComponent(`(premium_active.eq.true,pro_trial_until.gt.${new Date(now).toISOString()})`);
-    let res = await fetch(`${base}&or=${either}`, { headers });
+    // Before the pro-pricing-v2 migration pro_until does not exist (400): fall back.
+    let res = await fetch(`${base}&or=${householdProFilter(now, true)}`, { headers });
+    if (!res.ok) res = await fetch(`${base}&or=${householdProFilter(now, false)}`, { headers });
     if (!res.ok) res = await fetch(`${base}&premium_active=eq.true`, { headers });
     if (!res.ok) return false;
     const rows = await res.json();

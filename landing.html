@@ -56,11 +56,11 @@
     })();
   </script>
   <title>Budget Assistant — Πόσα μπορείς να ξοδέψεις σήμερα</title>
-  <meta name="description" content="Ημερήσιο ποσό για να βγαίνεις ως την πληρωμή, αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας (Android) και κοινό ταμείο για όλο το σπίτι. Δωρεάν, PRO 14,99 € μία φορά.">
+  <meta name="description" content="Ημερήσιο ποσό για να βγαίνεις ως την πληρωμή, αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας (Android) και κοινό ταμείο για όλο το σπίτι. Δωρεάν, PRO από 12,99 € τον χρόνο ή 34,99 € μία φορά.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://www.budgetassistant.org/">
   <meta property="og:title" content="Budget Assistant — Πόσα μπορείς να ξοδέψεις σήμερα;">
-  <meta property="og:description" content="Οι αγορές με κάρτα γράφονται μόνες τους, το ποσό της ημέρας υπολογίζεται μόνο του, και το σπίτι έχει ένα κοινό ταμείο. Δωρεάν, PRO 14,99 € μία φορά.">
+  <meta property="og:description" content="Οι αγορές με κάρτα γράφονται μόνες τους, το ποσό της ημέρας υπολογίζεται μόνο του, και το σπίτι έχει ένα κοινό ταμείο. Δωρεάν, PRO από 12,99 € τον χρόνο ή 34,99 € μία φορά.">
   <meta property="og:image" content="https://www.budgetassistant.org/logo-mark.png">
   <meta name="twitter:card" content="summary">
   <link rel="canonical" href="https://www.budgetassistant.org/">
@@ -78,7 +78,8 @@
         "applicationCategory": "FinanceApplication",
         "offers": [
           { "@type": "Offer", "name": "Δωρεάν", "price": "0", "priceCurrency": "EUR" },
-          { "@type": "Offer", "name": "PRO (μία φορά)", "price": "14.99", "priceCurrency": "EUR" }
+          { "@type": "Offer", "name": "PRO (τον χρόνο)", "price": "12.99", "priceCurrency": "EUR" },
+          { "@type": "Offer", "name": "PRO (για πάντα)", "price": "34.99", "priceCurrency": "EUR" }
         ],
         "description": "Ημερήσιο ποσό ως την πληρωμή, αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας στο Android και κοινό ταμείο για όλο το σπίτι.",
         "url": "https://www.budgetassistant.org/"
@@ -88,7 +89,7 @@
         "@id": "https://www.budgetassistant.org/#faq",
         "mainEntity": [
           { "@type": "Question", "name": "Δουλεύει στο iPhone;", "acceptedAnswer": { "@type": "Answer", "text": "Ναι, από τον browser ή ως εφαρμογή στην αρχική οθόνη, με κοινό ταμείο και ειδοποιήσεις. Η αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας υπάρχει μόνο στο Android." } },
-          { "@type": "Question", "name": "Τι γίνεται μετά τις 7 μέρες δοκιμής;", "acceptedAnswer": { "@type": "Answer", "text": "Τίποτα αυτόματο. Δεν δίνεις κάρτα, οπότε δεν χρεώνεσαι. Αν θέλεις να κρατήσεις το PRO, το αγοράζεις με 14,99 € μία φορά." } },
+          { "@type": "Question", "name": "Τι γίνεται μετά τις 7 μέρες δοκιμής;", "acceptedAnswer": { "@type": "Answer", "text": "Τίποτα αυτόματο. Δεν δίνεις κάρτα, οπότε δεν χρεώνεσαι. Αν θέλεις να κρατήσεις το PRO, διαλέγεις ετήσιο (12,99 €) ή μία πληρωμή (34,99 €, ή 14,99 € για τους πρώτους 50)." } },
           { "@type": "Question", "name": "Το PRO το πληρώνουμε και οι δύο;", "acceptedAnswer": { "@type": "Answer", "text": "Όχι. Το αγοράζει ένας και ισχύει για όλα τα μέλη της οικογένειας." } },
           { "@type": "Question", "name": "Ποιες τράπεζες υποστηρίζονται;", "acceptedAnswer": { "@type": "Answer", "text": "Eurobank, Εθνική, Πειραιώς, Alpha Bank και Revolut, από τις εφαρμογές τους στο Android." } }
         ]
@@ -99,7 +100,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site/site.css?v=2">
+  <link rel="stylesheet" href="assets/site/site.css?v=3">
 </head>
 <body>
 <nav><div class="wrap">
@@ -122,7 +123,7 @@
       <a class="btn play" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17l14-8.5z"/></svg><span data-i18n="btn_play">Κατέβασέ το από το Google Play</span></a>
       <a class="btn web" href="/app" data-i18n="btn_web">Άνοιξέ το στον browser</a>
     </div>
-    <p class="small" data-i18n="hero_small">Δωρεάν για πάντα · <b>PRO 14,99 € μία φορά</b>, για όλο το σπίτι · 7 μέρες PRO δωρεάν, χωρίς κάρτα</p>
+    <p class="small" data-i18n="hero_small">Δωρεάν για πάντα · <b>PRO από 12,99 € τον χρόνο</b>, για όλο το σπίτι · 7 μέρες PRO δωρεάν, χωρίς κάρτα</p>
   </div>
   <div class="phones">
     <div class="phone p1"><img src="assets/site/trans.webp?v=2" width="390" height="844" alt="Η οθόνη Κινήσεις με το ημερήσιο περιθώριο" data-i18n-alt="alt_trans"></div>
@@ -185,13 +186,13 @@
 </div></section>
 
 <section id="pricing"><div class="wrap">
-  <h2 data-i18n="pr_h">Δωρεάν για πάντα. PRO μία φορά.</h2>
-  <p style="color:var(--ink2);max-width:40em" data-i18n="pr_p">Η δωρεάν έκδοση δεν έχει όριο στις κινήσεις. Το PRO το πληρώνει ένας και ισχύει για όλη την οικογένεια. Χωρίς συνδρομή.</p>
+  <h2 data-i18n="pr_h">Δωρεάν για πάντα. PRO για όλο το σπίτι.</h2>
+  <p style="color:var(--ink2);max-width:40em" data-i18n="pr_p">Η δωρεάν έκδοση δεν έχει όριο στις κινήσεις. Το PRO το πληρώνει ένας και ισχύει για όλη την οικογένεια, με ετήσια συνδρομή ή με μία πληρωμή.</p>
   <div class="plans">
     <div class="plan"><h3 data-i18n="p0_h">Δωρεάν</h3><div class="price">0 €</div><div class="per" data-i18n="p0_per">για πάντα</div>
       <ul><li data-i18n="p0_1">Απεριόριστες κινήσεις και συγχρονισμός</li><li data-i18n="p0_6">Αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας (Android)</li><li data-i18n="p0_2">Κοινό ταμείο έως 2 μέλη</li><li data-i18n="p0_3">Ημερήσιο περιθώριο</li><li data-i18n="p0_4">2 προϋπολογισμοί</li><li data-i18n="p0_5">AI: 5 ερωτήσεις και 3 σαρώσεις αποδείξεων τον μήνα</li></ul>
       <a class="go" href="/app" data-i18n="p0_go">Ξεκίνα δωρεάν</a></div>
-    <div class="plan pro"><h3>PRO</h3><div class="price">14,99 €</div><div class="per" data-i18n="p1_per">μία φορά, για όλο το σπίτι</div><span class="trial" data-i18n="p1_trial">7 μέρες δωρεάν, χωρίς κάρτα</span>
+    <div class="plan pro"><h3>PRO</h3><div class="price">12,99 €</div><div class="per" data-i18n="p1_per">τον χρόνο, για όλο το σπίτι</div><div class="alt" data-i18n="p1_alt">ή 34,99 € μία φορά, για πάντα</div><div class="founders" id="founders-box" hidden><b data-i18n="p1_f">Founders: 14,99 € μία φορά</b><span class="fbar"><i id="founders-bar"></i></span><span id="founders-left"></span></div><span class="trial" data-i18n="p1_trial">7 μέρες δωρεάν, χωρίς κάρτα</span>
       <ul style="margin-top:16px"><li data-i18n="p1_2">Ανάλυση και πρόβλεψη του μήνα</li><li data-i18n="p1_3">Ποιος χρωστάει σε ποιον</li><li data-i18n="p1_4">Απεριόριστα μέλη, προϋπολογισμοί και νομίσματα</li><li data-i18n="p1_5">Εξαγωγή σε Excel και PDF</li><li data-i18n="p1_6">AI: 20 ερωτήσεις και 20 σαρώσεις τον μήνα</li></ul>
       <a class="go" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app" data-i18n="p1_go">Δοκίμασε 7 μέρες δωρεάν</a></div>
     <div class="plan plus"><h3>AI Plus</h3><div class="price">1,99 €</div><div class="per" data-i18n="p2_per">τον μήνα, ακυρώνεται όποτε θέλεις</div>
@@ -214,7 +215,7 @@
   <h2 data-i18n="faq_h">Συχνές ερωτήσεις</h2>
   <div class="faq">
     <div><b data-i18n="q1">Δουλεύει στο iPhone;</b><p data-i18n="a1">Ναι, από τον browser ή ως εφαρμογή στην αρχική οθόνη, με κοινό ταμείο και ειδοποιήσεις. Η αυτόματη καταγραφή από τις ειδοποιήσεις της τράπεζας υπάρχει μόνο στο Android.</p></div>
-    <div><b data-i18n="q2">Τι γίνεται μετά τις 7 μέρες δοκιμής;</b><p data-i18n="a2">Τίποτα αυτόματο. Δεν δίνεις κάρτα, οπότε δεν χρεώνεσαι. Αν θέλεις να κρατήσεις το PRO, το αγοράζεις με 14,99 € μία φορά.</p></div>
+    <div><b data-i18n="q2">Τι γίνεται μετά τις 7 μέρες δοκιμής;</b><p data-i18n="a2">Τίποτα αυτόματο. Δεν δίνεις κάρτα, οπότε δεν χρεώνεσαι. Αν θέλεις να κρατήσεις το PRO, διαλέγεις ετήσιο (12,99 €) ή μία πληρωμή (34,99 €, ή 14,99 € για τους πρώτους 50).</p></div>
     <div><b data-i18n="q3">Το PRO το πληρώνουμε και οι δύο;</b><p data-i18n="a3">Όχι. Το αγοράζει ένας και ισχύει για όλα τα μέλη της οικογένειας.</p></div>
     <div><b data-i18n="q4">Ποιες τράπεζες υποστηρίζονται;</b><p data-i18n="a4">Eurobank, Εθνική, Πειραιώς, Alpha Bank και Revolut, από τις εφαρμογές τους στο Android.</p></div>
   </div>
@@ -241,7 +242,7 @@
 </script>
 <script>
 {
-  const EN = {"nav_auto":"Auto-recording","nav_family":"Shared budget","nav_pricing":"Pricing","nav_data":"Your data","nav_cta":"Get the app","nav_open":"Open the app","h1":"How much can you spend today?","lead":"Enter your income and bills once and the app gives you one amount for each day until payday. Card payments record themselves, and you see what your partner spends right away.","btn_play":"Get it on Google Play","btn_web":"Open it in your browser","hero_small":"Free forever · <b>PRO 14.99 € one time</b>, for the whole household · 7 days of PRO free, no card","alt_trans":"The Transactions screen with the daily allowance","alt_overview":"The Overview with the amount per day","banks":"Reads notifications from","bank_nbg":"National Bank","bank_piraeus":"Piraeus","auto_h":"Paid by card? It is already recorded.","auto_p1":"The app reads your bank’s notification on your phone and records the transaction with the shop, the amount and the category. Even with the app closed.","auto_p2":"If it got something wrong, “Undo” is right on the notification. No e-banking passwords needed.","f_codes":"bank passwords","f_banks":"banks today","f_one":"notification, one transaction","n1_top":"Eurobank · now","n1_t":"Card purchase","n1_b":"You made a purchase of 18.40 EUR with card ****8852 at SKLAVENITIS","n2_top":"Budget Assistant · now","n2_t":"Recorded automatically","n2_b":"−18.40 € · SKLAVENITIS<br>Category: Groceries · Account: Card","n2_a1":"Personal","n2_a2":"Undo","n_caption":"Example notification. In the Android app.","day_h":"One amount for today. Not ten charts.","day_p1":"The daily allowance takes your balance, removes the bills not paid yet and your savings goal, and spreads what is left over the days until payday.","day_p2":"Spend more one day and the next days get a little less. Spend less and they get more.","f_today":"today","f_days":"days to payday","f_bills":"bills left","day_caption":"Amounts from the app’s demo data.","fam_h":"One budget for the whole household.","fam_p1":"Link your partner with a code. What one adds, the other sees within seconds, with a notification. Personal expenses stay personal.","fam_p2":"At the end of the month the app tells you who owes whom, in the ratio you choose. Children join without “owing” anything.","fam_name":"Our home","fam_sub":"2 members · synced now","tx1":"Groceries","tx1s":"Vaso · 2 minutes ago","tx2":"December rent","tx2s":"Marios · 1 Dec","tx3":"Fuel","tx3s":"Marios · yesterday","owe":"Who owes this month","owe_v":"Vaso → Marios 218.85 €","pr_h":"Free forever. PRO one time.","pr_p":"The free version has no limit on transactions. One person buys PRO and it covers the whole family. No subscription.","p0_h":"Free","p0_per":"forever","p0_1":"Unlimited transactions and sync","p0_2":"Shared budget for up to 2 members","p0_3":"Daily allowance","p0_4":"2 budgets","p0_5":"AI: 5 questions and 3 receipt scans a month","p0_go":"Start free","p1_per":"one time, for the whole household","p1_trial":"7 days free, no card","p0_6":"Automatic recording from your bank’s notifications (Android)","p1_2":"Month analysis and forecast","p1_3":"Who owes whom","p1_4":"Unlimited members, budgets and currencies","p1_5":"Excel and PDF export","p1_6":"AI: 20 questions and 20 scans a month","p1_go":"Try 7 days free","p2_per":"a month, cancel any time","p2_1":"100 AI assistant questions a month","p2_2":"100 receipt scans a month","p2_3":"For heavy AI users","p2_go":"In the Android app","data_h":"Your data, no small print.","d1h":"We never ask for bank passwords","d1p":"The app does not connect to your e-banking. It only sees the notifications your bank already sends to your phone.","d2h":"What is sent to our server","d2p":"Only notifications from the banks’ apps. We keep the resulting transaction (amount, shop, date) and ignore codes, balances and offers.","d3h":"Encrypted sync","d3p":"Your transactions sync over an encrypted connection. Each account sees only its own data and its shared budget.","d4h":"No ads","d4p":"We do not sell data or show ads. You can delete your account and all its data from the settings.","faq_h":"Questions","q1":"Does it work on iPhone?","a1":"Yes, in the browser or as a home-screen app, with the shared budget and notifications. Automatic recording from bank notifications is Android only.","q2":"What happens after the 7-day trial?","a2":"Nothing automatic. You give no card, so you are not charged. To keep PRO, buy it once for 14.99 €.","q3":"Do we both pay for PRO?","a3":"No. One person buys it and it covers every family member.","q4":"Which banks are supported?","a4":"Eurobank, National Bank of Greece, Piraeus, Alpha Bank and Revolut, from their Android apps.","q5":"Where do I pay?","a5":"On Android, inside the app, with your Google Play account (card, Google Pay or PayPal). Refunds follow Google Play’s policy.","q6":"I bought PRO before the changes. What do I keep?","a6":"Everything you had, plus higher AI limits: 50 questions and 100 scans a month.","end_h":"See how much you can spend today.","end_p":"Free, in a minute. Try PRO for 7 days without a card.","ft_sec":"Security","ft_priv":"Privacy","ft_guides":"Guides","ft_tools":"Tools","ph_h":"Pricing","ph_p":"Free forever, PRO one time for the whole household, and AI Plus for heavy AI use."};
+  const EN = {"nav_auto": "Auto-recording", "nav_family": "Shared budget", "nav_pricing": "Pricing", "nav_data": "Your data", "nav_cta": "Get the app", "nav_open": "Open the app", "h1": "How much can you spend today?", "lead": "Enter your income and bills once and the app gives you one amount for each day until payday. Card payments record themselves, and you see what your partner spends right away.", "btn_play": "Get it on Google Play", "btn_web": "Open it in your browser", "hero_small": "Free forever · <b>PRO from 12.99 € a year</b>, for the whole household · 7 days of PRO free, no card", "alt_trans": "The Transactions screen with the daily allowance", "alt_overview": "The Overview with the amount per day", "banks": "Reads notifications from", "bank_nbg": "National Bank", "bank_piraeus": "Piraeus", "auto_h": "Paid by card? It is already recorded.", "auto_p1": "The app reads your bank’s notification on your phone and records the transaction with the shop, the amount and the category. Even with the app closed.", "auto_p2": "If it got something wrong, “Undo” is right on the notification. No e-banking passwords needed.", "f_codes": "bank passwords", "f_banks": "banks today", "f_one": "notification, one transaction", "n1_top": "Eurobank · now", "n1_t": "Card purchase", "n1_b": "You made a purchase of 18.40 EUR with card ****8852 at SKLAVENITIS", "n2_top": "Budget Assistant · now", "n2_t": "Recorded automatically", "n2_b": "−18.40 € · SKLAVENITIS<br>Category: Groceries · Account: Card", "n2_a1": "Personal", "n2_a2": "Undo", "n_caption": "Example notification. In the Android app.", "day_h": "One amount for today. Not ten charts.", "day_p1": "The daily allowance takes your balance, removes the bills not paid yet and your savings goal, and spreads what is left over the days until payday.", "day_p2": "Spend more one day and the next days get a little less. Spend less and they get more.", "f_today": "today", "f_days": "days to payday", "f_bills": "bills left", "day_caption": "Amounts from the app’s demo data.", "fam_h": "One budget for the whole household.", "fam_p1": "Link your partner with a code. What one adds, the other sees within seconds, with a notification. Personal expenses stay personal.", "fam_p2": "At the end of the month the app tells you who owes whom, in the ratio you choose. Children join without “owing” anything.", "fam_name": "Our home", "fam_sub": "2 members · synced now", "tx1": "Groceries", "tx1s": "Vaso · 2 minutes ago", "tx2": "December rent", "tx2s": "Marios · 1 Dec", "tx3": "Fuel", "tx3s": "Marios · yesterday", "owe": "Who owes this month", "owe_v": "Vaso → Marios 218.85 €", "pr_h": "Free forever. PRO for the whole household.", "pr_p": "The free version has no limit on transactions. One person buys PRO and it covers the whole family, as a yearly subscription or one payment.", "p0_h": "Free", "p0_per": "forever", "p0_1": "Unlimited transactions and sync", "p0_2": "Shared budget for up to 2 members", "p0_3": "Daily allowance", "p0_4": "2 budgets", "p0_5": "AI: 5 questions and 3 receipt scans a month", "p0_go": "Start free", "p1_per": "a year, for the whole household", "p1_trial": "7 days free, no card", "p0_6": "Automatic recording from your bank’s notifications (Android)", "p1_2": "Month analysis and forecast", "p1_3": "Who owes whom", "p1_4": "Unlimited members, budgets and currencies", "p1_5": "Excel and PDF export", "p1_6": "AI: 20 questions and 20 scans a month", "p1_go": "Try 7 days free", "p2_per": "a month, cancel any time", "p2_1": "100 AI assistant questions a month", "p2_2": "100 receipt scans a month", "p2_3": "For heavy AI users", "p2_go": "In the Android app", "data_h": "Your data, no small print.", "d1h": "We never ask for bank passwords", "d1p": "The app does not connect to your e-banking. It only sees the notifications your bank already sends to your phone.", "d2h": "What is sent to our server", "d2p": "Only notifications from the banks’ apps. We keep the resulting transaction (amount, shop, date) and ignore codes, balances and offers.", "d3h": "Encrypted sync", "d3p": "Your transactions sync over an encrypted connection. Each account sees only its own data and its shared budget.", "d4h": "No ads", "d4p": "We do not sell data or show ads. You can delete your account and all its data from the settings.", "faq_h": "Questions", "q1": "Does it work on iPhone?", "a1": "Yes, in the browser or as a home-screen app, with the shared budget and notifications. Automatic recording from bank notifications is Android only.", "q2": "What happens after the 7-day trial?", "a2": "Nothing automatic. You give no card, so you are not charged. To keep PRO, pick yearly (12.99 €) or one payment (34.99 €, or 14.99 € for the first 50).", "q3": "Do we both pay for PRO?", "a3": "No. One person buys it and it covers every family member.", "q4": "Which banks are supported?", "a4": "Eurobank, National Bank of Greece, Piraeus, Alpha Bank and Revolut, from their Android apps.", "q5": "Where do I pay?", "a5": "On Android, inside the app, with your Google Play account (card, Google Pay or PayPal). Refunds follow Google Play’s policy.", "q6": "I bought PRO before the changes. What do I keep?", "a6": "Everything you had, plus higher AI limits: 50 questions and 100 scans a month.", "end_h": "See how much you can spend today.", "end_p": "Free, in a minute. Try PRO for 7 days without a card.", "ft_sec": "Security", "ft_priv": "Privacy", "ft_guides": "Guides", "ft_tools": "Tools", "ph_h": "Pricing", "ph_p": "Free forever, PRO yearly or one time for the whole household, and AI Plus for heavy AI use.", "p1_alt": "or 34.99 € once, for ever", "p1_f": "Founders: 14.99 € once", "f_left": "{n} of {t} places left"};
   const TITLES = { el: document.title, en: "Budget Assistant — How much can you spend today" };
   function apply(lang) {
     document.documentElement.lang = lang;
@@ -274,6 +275,25 @@
     }).catch(() => { if (!(navigator.language || '').startsWith('el')) apply('en'); });
   }
 }
+</script>
+<script>
+/* Founders counter: the real number from /api/founders; hidden when unknown or full */
+(function () {
+  fetch('/api/founders').then(function (r) { return r.ok ? r.json() : null; }).then(function (f) {
+    if (!f || !f.open || typeof f.left !== 'number') return;
+    var box = document.getElementById('founders-box'); if (!box) return;
+    document.getElementById('founders-bar').style.width = Math.round(f.taken / f.total * 100) + '%';
+    var left = document.getElementById('founders-left');
+    function text() {
+      var en = document.documentElement.lang === 'en';
+      left.textContent = en ? f.left + ' of ' + f.total + ' places left' : 'Απομένουν ' + f.left + ' από ' + f.total + ' θέσεις';
+    }
+    text();
+    var setLang = window.setLang;
+    window.setLang = function (l) { setLang(l); text(); };
+    box.hidden = false;
+  }).catch(function () {});
+})();
 </script>
 </body>
 </html>

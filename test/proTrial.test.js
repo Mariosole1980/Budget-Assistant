@@ -72,13 +72,14 @@ test('auto-record PRO check honours a running household trial', async () => {
   const seen = [];
   global.fetch = async (url) => { seen.push(decodeURIComponent(url)); return res(200, [{ id: 'partner' }]); };
   assert.equal(await isHouseholdPro(DB, headers, { family_id: 'f', premium_active: false }, NOW), true);
-  assert.match(seen[0], /or=\(premium_active\.eq\.true,pro_trial_until\.gt\.2026-11-23T10:00:00\.000Z\)/);
+  assert.match(seen[0], /or=\(premium_active\.eq\.true,pro_until\.gt\.2026-11-23T10:00:00\.000Z,pro_trial_until\.gt\.2026-11-23T10:00:00\.000Z\)/);
 
-  // before the migration the trial filter fails: fall back to the PRO-only query
+  // before the pro-pricing-v2 migration: the trial filter, then before the trial migration: PRO only
   const calls = [];
-  global.fetch = async (url) => { calls.push(url); return calls.length === 1 ? res(400, {}) : res(200, []); };
+  global.fetch = async (url) => { calls.push(decodeURIComponent(url)); return calls.length < 3 ? res(400, {}) : res(200, []); };
   assert.equal(await isHouseholdPro(DB, headers, { family_id: 'f', premium_active: false }, NOW), false);
-  assert.match(calls[1], /premium_active=eq\.true/);
+  assert.match(calls[1], /or=\(premium_active\.eq\.true,pro_trial_until\.gt\./);
+  assert.match(calls[2], /premium_active=eq\.true/);
 });
 
 test('AI allowance: a running trial gets the PRO tier', async () => {

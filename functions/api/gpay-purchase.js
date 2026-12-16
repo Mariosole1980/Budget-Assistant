@@ -1,4 +1,6 @@
 import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHouseholdPremium } from './_security.js';
+import { fetchFoundersStatus, resolveWebPlan } from './_pro_web_plans.js';
+import { setProPlan } from './_play_subscriptions.js';
 
 // Google Pay direct-wallet purchase endpoint (web / PWA).
 //
@@ -22,7 +24,6 @@ import { validateRequest, corsHeadersFor, getSupabasePublicConfig, grantHousehol
 // Uses Stripe's REST API directly via fetch (no SDK dependency), consistent
 // with functions/api/purchase.js and functions/api/webhook.js.
 
-const PREMIUM_PRICE_EUR = 14.99;
 
 export async function onRequestOptions(context) {
     const { request } = context;
@@ -155,13 +156,21 @@ export async function onRequestPost(context) {
         });
     }
 
+    // Which plan: Founders only while places are left (checked on the server).
+    const founders = await fetchFoundersStatus(supabaseUrl, serviceRoleKey);
+    const chosen = resolveWebPlan(reqBody.plan, founders);
+    if (!chosen.ok) {
+        return new Response(JSON.stringify({ error: chosen.error }), { status: chosen.status, headers: corsHeaders });
+    }
+    const plan = chosen.plan;
+
     try {
         // Create + confirm the PaymentIntent in one call using the Google Pay
         // Stripe token (returned by the Google Pay API when the tokenization
         // gateway is 'stripe'). Client_reference_id binds the charge to the
         // authenticated user (same convention as purchase.js).
         const body = new URLSearchParams();
-        body.append('amount', String(Math.round(PREMIUM_PRICE_EUR * 100)));
+        body.append('amount', String(Math.round(plan.amount * 100)));
         body.append('currency', 'eur');
         body.append('confirm', 'true');
         body.append('payment_method_data[type]', 'card');
@@ -169,6 +178,7 @@ export async function onRequestPost(context) {
         body.append('client_reference_id', userId);
         body.append('metadata[user_id]', userId);
         body.append('metadata[selected_method]', 'gpay');
+        body.append('metadata[plan]', plan.key);
 
         const piRes = await fetch('https://api.stripe.com/v1/payment_intents', {
             method: 'POST',
@@ -220,7 +230,8 @@ export async function onRequestPost(context) {
             });
         }
 
-        console.log(`gpay-purchase: granted Premium Lifetime to user ${userId} (pi ${piData.id})`);
+        await setProPlan({ supabaseUrl, serviceRoleKey }, userId, plan.key).catch(() => false);
+        console.log(`gpay-purchase: granted PRO (${plan.key}) to user ${userId} (pi ${piData.id})`);
         return new Response(JSON.stringify({ success: true, paymentIntentId: piData.id }), {
             status: 200,
             headers: corsHeaders
