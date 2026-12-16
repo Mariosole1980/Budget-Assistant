@@ -15,7 +15,7 @@ test('every limit sheet the app opens is defined', () => {
     const src = fs.readFileSync(path.join(dir, f), 'utf8');
     for (const m of src.matchAll(/showLimitSheet\('([a-zA-Z]+)'/g)) used.add(m[1]);
   }
-  assert.ok(used.size >= 8, 'found the gates: ' + [...used].join(','));
+  assert.ok(used.size >= 7, 'found the gates: ' + [...used].join(','));
   for (const kind of used) assert.ok(PlanUpgradeView.SHEETS[kind], 'sheet for ' + kind);
   for (const kind of PremiumService.PRO_FEATURES) assert.ok(PlanUpgradeView.SHEETS[kind], 'sheet for PRO feature ' + kind);
 });

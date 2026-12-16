@@ -138,9 +138,6 @@
     if (purchased()) { if (typeof g('openPremiumModal') === 'function') g('openPremiumModal')(); return; }
     if (i.active) { openReminder(true); return; }
     var lim = (g('PremiumService') && g('PremiumService').aiLimitsForTier) ? g('PremiumService').aiLimitsForTier('pro') : { coach: 20, receipts: 20 };
-    var autoDesc = isNativeAndroid() || !(typeof window !== 'undefined' && window.Capacitor)
-      ? L('Οι πληρωμές με κάρτα μπαίνουν μόνες τους από την ειδοποίηση της τράπεζας', 'Card payments come in by themselves from your bank\'s notification')
-      : L('Στην εφαρμογή Android, οι πληρωμές με κάρτα μπαίνουν μόνες τους', 'In the Android app, card payments come in by themselves');
     var cta;
     if (!i.eligible && i.used) {
       cta = '<div class="ptr-note">' + L('Η δωρεάν δοκιμή έχει ήδη χρησιμοποιηθεί σε αυτό το νοικοκυριό.', 'The free trial has already been used in this household.') + '</div>' +
@@ -156,7 +153,7 @@
       '<h3>' + L('7 μέρες PRO, δωρεάν', '7 days of PRO, free') + '</h3>' +
       '<p class="ptr-sub">' + L('Χωρίς κάρτα. Δεν χρεώνεσαι αυτόματα.', 'No card. You are never charged automatically.') + '</p></div>' +
       '<div class="ptr-feats">' +
-      feat('fa-bolt', 'ptr-green', L('Αυτόματη καταγραφή', 'Automatic recording'), autoDesc) +
+      feat('fa-users', 'ptr-green', L('Χωρίς όρια', 'No limits'), L('Μέλη οικογένειας, προϋπολογισμοί και όλα τα νομίσματα', 'Family members, budgets and every currency')) +
       feat('fa-shield-halved', 'ptr-sky', L('Ανάλυση ημερήσιου ορίου', 'Daily allowance analysis'), L('Πού πάνε τα λεφτά και πόσα σου μένουν ως την πληρωμή', 'Where the money goes and what is left until payday')) +
       feat('fa-scale-balanced', 'ptr-pink', L('Ποιος χρωστάει', 'Who owes whom'), L('Μοιρασιά εξόδων στο κοινό ταμείο', 'Split shared expenses in the household')) +
       feat('fa-wand-magic-sparkles', 'ptr-indigo', L('AI ' + lim.coach + ' ερωτήσεις + ' + lim.receipts + ' αποδείξεις / μήνα', 'AI ' + lim.coach + ' questions + ' + lim.receipts + ' receipts / month'), L('και εξαγωγή σε Excel / PDF', 'plus Excel / PDF export')) +
@@ -227,12 +224,9 @@
   }
 
   function showStarted() {
-    var android = isNativeAndroid();
+
     showSheet('<div class="ptr-center"><div class="ptr-big-ic">🎉</div><h3>' + L('Το PRO είναι ενεργό', 'PRO is on') + '</h3>' +
       '<p class="ptr-sub">' + L('Για 7 μέρες, για όλο το σπίτι. Θα σε ειδοποιήσουμε πριν λήξει.', 'For 7 days, for the whole household. We will remind you before it ends.') + '</p></div>' +
-      (android
-        ? '<button type="button" class="ptr-btn ptr-gold" onclick="ProTrialService.enableAutoRecord()">' + L('Άνοιξε την αυτόματη καταγραφή', 'Turn on automatic recording') + '</button>'
-        : '') +
       '<button type="button" class="ptr-btn ptr-ghost" onclick="ProTrialService.closeSheet()">' + L('Εντάξει', 'OK') + '</button>');
   }
 
@@ -261,7 +255,8 @@
     if (typeof document === 'undefined') return;
     var i = info();
     var ended = !i.active;
-    var stats = reminderStats(i);
+    // Auto-record is free now, so it is no longer counted as something PRO saved.
+    var stats = { count: 0, minutes: 0, recent: [] };
     var badge = ended ? L('⏳ Η δοκιμή έληξε', '⏳ The trial has ended')
       : (i.hoursLeft <= 30 ? L('⏳ Η δοκιμή λήγει αύριο', '⏳ The trial ends tomorrow') : L('⏳ Δοκιμή PRO · ' + i.daysLeft + ' μέρες ακόμα', '⏳ PRO trial · ' + i.daysLeft + ' days left'));
     var sym = typeof g('getCurrencySymbol') === 'function' ? g('getCurrencySymbol')() : '€';
@@ -272,7 +267,7 @@
       ? '<div class="ptr-stats"><div class="ptr-stat"><b class="ptr-green-t">' + stats.count + '</b><small>' + L('κινήσεις γράφτηκαν μόνες τους', 'transactions recorded themselves') + '</small></div>' +
         '<div class="ptr-stat"><b class="ptr-sky-t">~' + Math.max(1, stats.minutes) + '\'</b><small>' + L('πληκτρολόγηση που γλίτωσες', 'of typing saved') + '</small></div></div>' +
         (recent ? '<div class="ptr-recent">' + L('Τελευταία: ', 'Latest: ') + recent + '</div>' : '')
-      : '<p class="ptr-sub" style="margin:14px 0">' + L('Αυτόματη καταγραφή, ανάλυση, «ποιος χρωστάει» και περισσότερο AI για όλο το σπίτι.', 'Automatic recording, analysis, "who owes whom" and more AI for the whole household.') + '</p>';
+      : '<p class="ptr-sub" style="margin:14px 0">' + L('Ανάλυση, «ποιος χρωστάει», χωρίς όρια και περισσότερο AI για όλο το σπίτι.', 'Analysis, "who owes whom", no limits and more AI for the whole household.') + '</p>';
     var title = stats.count > 0
       ? (ended ? L('Στη δοκιμή το PRO σού γλίτωσε', 'During the trial PRO saved you') : L('Αυτή την εβδομάδα το PRO σού γλίτωσε', 'This week PRO saved you'))
       : (ended ? L('Κράτα όσα ξεκλείδωσες', 'Keep what you unlocked') : L('Η δοκιμή PRO τρέχει', 'Your PRO trial is running'));
@@ -324,7 +319,7 @@
         '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.buy()">' + L('Κράτα το PRO · ', 'Keep PRO · ') + euro(price()) + '</button></div>';
       return;
     }
-    slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">⚡ ' + L('Αυτόματη καταγραφή', 'Auto-record') + ' · 🛡 ' + L('Ανάλυση', 'Analysis') + ' · ⚖️ ' + L('Ποιος χρωστάει', 'Who owes whom') + ' · 📤 ' + L('Εξαγωγή', 'Export') + '</div>' +
+    slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">🛡 ' + L('Ανάλυση', 'Analysis') + ' · ⚖️ ' + L('Ποιος χρωστάει', 'Who owes whom') + ' · 📤 ' + L('Εξαγωγή', 'Export') + '</div>' +
       (i.eligible || !i.signedIn
         ? '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.openSheet(\'more\')">' + L('Δοκίμασε 7 μέρες δωρεάν', 'Try 7 days free') + '</button>'
         : '') + '</div>';

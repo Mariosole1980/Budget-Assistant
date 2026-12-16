@@ -33,7 +33,7 @@
      * Plans (2026-11 restructure):
      *   Free     unlimited cloud sync & backup, 2 family members, base currency
      *            (+EUR/USD), 2 budgets, AI 5 questions + 3 receipt scans / month
-     *   PRO      one-time per household: auto-record, unlimited members, budgets
+     *   PRO      one-time per household: unlimited members, budgets
      *            and currencies, Safe-to-Spend analysis, Settle-Up, exports,
      *            AI 20 + 20 / month
      *   Legacy   PRO bought before LEGACY_CUTOFF keeps what it had: AI 50 + 100
@@ -61,7 +61,7 @@
     var LEGACY_CUTOFF = '2026-11-22T00:00:00Z';
 
     /** Features that need PRO (everything else is free). */
-    var PRO_FEATURES = Object.freeze(['autoRecord', 'safeToSpend', 'settleUp', 'export']);
+    var PRO_FEATURES = Object.freeze(['safeToSpend', 'settleUp', 'export']);
 
     function hasAiPlus(profile, now) {
         if (!profile || !profile.ai_plus_until) return false;
@@ -267,6 +267,8 @@
             case 'aiCoach':
                 return canUseOnlineCoach(context.usageCount, premium);
             case 'autoRecord':
+                // Free for everyone since v1826.
+                return { allowed: true, requiresUpgrade: false };
             case 'safeToSpend':
             case 'settleUp':
             case 'export':

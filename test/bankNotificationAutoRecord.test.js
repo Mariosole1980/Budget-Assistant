@@ -395,18 +395,12 @@ test('settle-up: ingest reports shared, and still works before the migration', a
   assert.equal(r2.transaction.shared, true);
 });
 
-test('auto-record is PRO: free users are not recorded, a PRO household member is', async () => {
+test('auto-record is free: a user without PRO is recorded', async () => {
   const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
   const free = fakeSupabase({ accounts: [{ name: 'Card', type: 'card' }], categories: [], profiles: [{ family_id: null, premium_active: false }] });
   const r1 = await ingestBankNotification(DB, USER, sampleNotification());
-  assert.deepEqual(r1, { recorded: false, reason: 'NOT_PRO' });
-  assert.equal(free.inserts.length, 0);
-
-  // Own flag false, but the partner bought PRO for the household.
-  const world = { accounts: [{ name: 'Card', type: 'card' }], categories: [], profiles: [{ family_id: 'fam-1', premium_active: false }, { family_id: 'fam-1', premium_active: true }] };
-  fakeSupabase(world);
-  const r2 = await ingestBankNotification(DB, USER, sampleNotification({ key: 'k2' }));
-  assert.equal(r2.recorded, true);
+  assert.equal(r1.recorded, true);
+  assert.equal(free.inserts.length, 1);
 });
 
 test('ingest reads categories without the non-existent hidden column', async () => {
