@@ -7,6 +7,7 @@
  * - Alpha Bank (gr.alphabank.mobilebanking)
  * - National Bank of Greece / NBG (gr.nbg.mobilebanking)
  * - Revolut (com.revolut.revolut)
+ * - PayPal (com.paypal.android.p2pmobile), in EUR only
  *
  * Extracts: amount, type (expense/income), currency, merchant name, card suffix,
  * bank identifier, and predicts transaction category using a Greek merchant dictionary.
@@ -32,6 +33,7 @@
     'com.mobileloft.alpha.droid': 'Alpha Bank',          // myAlpha Mobile
     'gr.winbank.mobile.redesign': 'Τράπεζα Πειραιώς',    // Piraeus app
     'com.revolut.revolut': 'Revolut',
+    'com.paypal.android.p2pmobile': 'PayPal',
     // legacy ids
     'gr.eurobank.ebanking': 'Eurobank',
     'com.winbank.mobile': 'Τράπεζα Πειραιώς',
@@ -227,6 +229,96 @@
     return '📦 Διάφορα';
   }
 
+
+  // ---------------------------------------------------------------------------
+  // PayPal (com.paypal.android.p2pmobile)
+  //
+  // PayPal writes its notifications in the phone's language, so the movement
+  // words below cover Greek, English, German, French, Italian and Spanish.
+  // Only amounts in euro are recorded: "You paid $10.00 USD" is skipped rather
+  // than booked as 10 €. Requests, pending and scheduled payments are skipped.
+  // ---------------------------------------------------------------------------
+  var PAYPAL_PACKAGE = 'com.paypal.android.p2pmobile';
+
+  var PAYPAL_INCOME_RE = /(λαβατε|ελαβατε|ελαβες|εχετε λαβει|σασ εστειλε|σου εστειλε|επιστροφη χρηματων|επιστροφη|received|sent you|refund|erhalten|hat (?:ihnen|dir) .*gesendet|ruckzahlung|erstattung|recu|vous a envoye|remboursement|ricevuto|ti ha inviato|rimborso|recibido|recibiste|te ha enviado|te envio|reembolso)/;
+  var PAYPAL_EXPENSE_RE = /(πληρωσατε|πληρωσες|στειλατε|εστειλες|πληρωμη|you paid|you sent|paid|payment to|bezahlt|gezahlt|gesendet|zahlung an|paye|envoye|paiement|pagato|inviato|pagamento|pagado|pagaste|enviado|enviaste|pago)/;
+  var PAYPAL_SKIP_RE = /(αιτημα|ζητησε|ζητησατε|εκκρεμ|request|requested|pending|angefordert|anfrage|ausstehend|demande|en attente|richiesta|richiesto|in sospeso|solicitud|solicitado|pendiente|θα χρεωθ|scheduled|upcoming|automatic payment will|geplant|programme|programmato|programado)/;
+  var PAYPAL_OTHER_CURRENCY_RE = /(\$|£|¥|₺|\b(?:usd|gbp|chf|jpy|cad|aud|sek|nok|dkk|pln|czk|huf|ron|bgn|try)\b)/i;
+  var PAYPAL_VERB_TAIL_RE = /\s+(?:gesendet|gezahlt|bezahlt|uberwiesen|überwiesen|envoye|envoyé|paye|payé|inviato|pagato|enviado|pagado)\b.*$/i;
+
+  function parsePayPalAmount(text) {
+    var m = text.match(/(?:€|eur)\s*([0-9][0-9.,]*)/i) || text.match(/([0-9][0-9.,]*)\s*(?:€|eur\b)/i);
+    if (!m) return null;
+    var raw = m[1].replace(/[.,]+$/, '');
+    var lastSep = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'));
+    var num;
+    if (lastSep !== -1 && raw.length - lastSep - 1 === 2) {
+      num = parseFloat(raw.slice(0, lastSep).replace(/[.,]/g, '') + '.' + raw.slice(lastSep + 1));
+    } else {
+      num = parseFloat(raw.replace(/[.,]/g, ''));
+    }
+    return (!isNaN(num) && num > 0) ? Math.round(num * 100) / 100 : null;
+  }
+
+  function extractPayPalPayee(text, type) {
+    // The words after the amount: "… €11.22 EUR to Wolt", "… 11,22 € EUR an Wolt gesendet".
+    var after = text.replace(/^[\s\S]*?(?:€\s*[0-9][0-9.,]*|[0-9][0-9.,]*\s*€|eur\s*[0-9][0-9.,]*|[0-9][0-9.,]*\s*eur\b)/i, '');
+    after = after.replace(/^\s*(?:eur\b)?\s*/i, '');
+    var keywords = type === 'income'
+      ? '(?:from|von|de|da|desde|απο|από)'
+      : '(?:to|an|à|a|al|para|στον|στην|στη|στο|σε|προς)';
+    var m = after.match(new RegExp('^' + keywords + '\\s+([^.!;\\n\\r]+)', 'i'));
+    var name = m ? m[1] : '';
+    if (!name && type === 'income') {
+      // "Γιώργος σας έστειλε 10,00 €" / "Anna sent you €10.00"
+      var m2 = text.match(/^\s*([^\n\r.!]+?)\s+(?:σας|σου)\s+εστειλε|^\s*([^\n\r.!]+?)\s+(?:sent you|hat dir|hat ihnen|vous a envoyé|ti ha inviato|te ha enviado)/i);
+      if (m2) name = m2[1] || m2[2] || '';
+    }
+    name = name.replace(PAYPAL_VERB_TAIL_RE, '').replace(/\s+/g, ' ').trim();
+    if (name.length > 60) name = name.slice(0, 60).trim();
+    return name || 'PayPal';
+  }
+
+  /** @returns {null|object} parsed PayPal movement (with paypalOk/paypalReason). */
+  function parsePayPal(rawNotification) {
+    var title = String(rawNotification.title || '');
+    var text = String(rawNotification.bigText || rawNotification.text || '');
+    var full = (title + ' ' + text).trim();
+    if (!full) return null;
+    var norm = normalizeText(full).replace(/ς/g, 'σ');
+    var amount = parsePayPalAmount(full);
+    var hasEuro = /€|\beur\b/i.test(full);
+    var otherCurrency = PAYPAL_OTHER_CURRENCY_RE.test(full);
+    var isIncome = PAYPAL_INCOME_RE.test(norm);
+    var isExpense = PAYPAL_EXPENSE_RE.test(norm);
+    var type = isIncome ? 'income' : 'expense';
+    var reason = 'OK';
+    if (!hasEuro && otherCurrency) reason = 'OTHER_CURRENCY';
+    else if (!amount) reason = 'NO_AMOUNT';
+    else if (PAYPAL_SKIP_RE.test(norm)) reason = 'NOT_COMPLETED';
+    else if (!isIncome && !isExpense) reason = 'NOT_A_TRANSACTION';
+    if (reason === 'NO_AMOUNT' || reason === 'OTHER_CURRENCY') {
+      return { isValid: false, paypalOk: false, paypalReason: reason, bank: 'PayPal', packageName: PAYPAL_PACKAGE, rawTitle: title, rawText: text };
+    }
+    var payee = extractPayPalPayee(text || title, type);
+    return {
+      isValid: true,
+      paypalOk: reason === 'OK',
+      paypalReason: reason,
+      bank: 'PayPal',
+      packageName: PAYPAL_PACKAGE,
+      amount: amount,
+      currency: 'EUR',
+      type: type,
+      merchant: payee,
+      cardSuffix: null,
+      suggestedCategory: type === 'income' ? '💼 Μισθός' : predictCategory(payee, full),
+      rawTitle: title,
+      rawText: text,
+      timestamp: rawNotification.timestamp || Date.now()
+    };
+  }
+
   /**
    * Main parsing entry point.
    */
@@ -234,6 +326,10 @@
     if (!rawNotification) return null;
 
     var pkg = rawNotification.packageName || '';
+    if (pkg === PAYPAL_PACKAGE) {
+      var pp = parsePayPal(rawNotification);
+      return (pp && pp.isValid) ? pp : null;
+    }
     var title = String(rawNotification.title || '');
     var text = String(rawNotification.bigText || rawNotification.text || '');
 
@@ -293,6 +389,20 @@
    * @returns {{ok:boolean, reason:string, parsed:(object|null)}}
    */
   function classifyForAutoRecord(rawNotification) {
+    if (rawNotification && rawNotification.packageName === PAYPAL_PACKAGE) {
+      var pp = parsePayPal(rawNotification);
+      if (!pp) return { ok: false, reason: 'NO_AMOUNT', parsed: null };
+      if (!pp.isValid) return { ok: false, reason: pp.paypalReason, parsed: null };
+      var ppNorm = normalizeText(pp.rawTitle + ' ' + pp.rawText);
+      var ppNormS = ppNorm.replace(/ς/g, 'σ');
+      for (var j = 0; j < AUTO_RECORD_BLOCKERS.length; j++) {
+        if (AUTO_RECORD_BLOCKERS[j].reason === 'FUTURE_OR_REMINDER') continue; // PayPal's own skip list covers it
+        if (AUTO_RECORD_BLOCKERS[j].re.test(ppNorm) || AUTO_RECORD_BLOCKERS[j].re.test(ppNormS)) {
+          return { ok: false, reason: AUTO_RECORD_BLOCKERS[j].reason, parsed: pp };
+        }
+      }
+      return { ok: pp.paypalOk, reason: pp.paypalReason, parsed: pp };
+    }
     var parsed = parse(rawNotification);
     if (!parsed || !parsed.isValid || !parsed.amount) {
       return { ok: false, reason: 'NO_AMOUNT', parsed: null };
@@ -314,6 +424,7 @@
     parse: parse,
     classifyForAutoRecord: classifyForAutoRecord,
     parseAmount: parseAmount,
+    parsePayPal: parsePayPal,
     detectBank: detectBank,
     detectTransactionType: detectTransactionType,
     extractMerchant: extractMerchant,
