@@ -240,7 +240,7 @@
   // ---------------------------------------------------------------------------
   var PAYPAL_PACKAGE = 'com.paypal.android.p2pmobile';
 
-  var PAYPAL_INCOME_RE = /(λαβατε|ελαβατε|ελαβες|εχετε λαβει|σασ εστειλε|σου εστειλε|επιστροφη χρηματων|επιστροφη|received|sent you|refund|erhalten|hat (?:ihnen|dir) .*gesendet|ruckzahlung|erstattung|recu|vous a envoye|remboursement|ricevuto|ti ha inviato|rimborso|recibido|recibiste|te ha enviado|te envio|reembolso)/;
+  var PAYPAL_INCOME_RE = /(λαβατε|ελαβατε|ελαβες|εχετε λαβει|πηρατε|πηρεσ|εχετε χρηματα|εχεισ χρηματα|got money|σασ εστειλε|σου εστειλε|επιστροφη χρηματων|επιστροφη|received|sent you|refund|erhalten|hat (?:ihnen|dir) .*gesendet|ruckzahlung|erstattung|recu|vous a envoye|remboursement|ricevuto|ti ha inviato|rimborso|recibido|recibiste|te ha enviado|te envio|reembolso)/;
   var PAYPAL_EXPENSE_RE = /(πληρωσατε|πληρωσες|στειλατε|εστειλες|πληρωμη|you paid|you sent|paid|payment to|bezahlt|gezahlt|gesendet|zahlung an|paye|envoye|paiement|pagato|inviato|pagamento|pagado|pagaste|enviado|enviaste|pago)/;
   var PAYPAL_SKIP_RE = /(αιτημα|ζητησε|ζητησατε|εκκρεμ|request|requested|pending|angefordert|anfrage|ausstehend|demande|en attente|richiesta|richiesto|in sospeso|solicitud|solicitado|pendiente|θα χρεωθ|scheduled|upcoming|automatic payment will|geplant|programme|programmato|programado)/;
   var PAYPAL_OTHER_CURRENCY_RE = /(\$|£|¥|₺|\b(?:usd|gbp|chf|jpy|cad|aud|sek|nok|dkk|pln|czk|huf|ron|bgn|try)\b)/i;
@@ -271,9 +271,12 @@
     var name = m ? m[1] : '';
     if (!name && type === 'income') {
       // "Γιώργος σας έστειλε 10,00 €" / "Anna sent you €10.00"
-      var m2 = text.match(/^\s*([^\n\r.!]+?)\s+(?:σας|σου)\s+εστειλε|^\s*([^\n\r.!]+?)\s+(?:sent you|hat dir|hat ihnen|vous a envoyé|ti ha inviato|te ha enviado)/i);
+      // Accents allowed: "Ο Γιώργος σάς έστειλε 16,00 €".
+      var m2 = text.match(/^\s*([^\n\r.!]+?)\s+(?:σ[αά][ςσ]|σ[οό][υύ])\s+[εέ]στειλε|^\s*([^\n\r.!]+?)\s+(?:sent you|hat dir|hat ihnen|vous a envoy[eé]|ti ha inviato|te ha enviado)/i);
       if (m2) name = m2[1] || m2[2] || '';
     }
+    // Greek articles: "από τον Γιώργο", "Ο/Η Γιώργος σάς έστειλε"
+    name = name.replace(/^(?:ο\/η|ο|η|τον|την|τη|το|του|της)\s+/i, '');
     name = name.replace(PAYPAL_VERB_TAIL_RE, '').replace(/\s+/g, ' ').trim();
     if (name.length > 60) name = name.slice(0, 60).trim();
     return name || 'PayPal';

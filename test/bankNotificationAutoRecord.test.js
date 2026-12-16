@@ -588,3 +588,21 @@ test('PayPal after the bank alert: no second row, the cleaner payee replaces "PA
   assert.equal(log.inserts.length, 0);
   assert.equal(log.patches[0].body.note, 'Wolt');
 });
+
+test('PayPal: money received in Greek, with accents and articles, keeps the sender', () => {
+  const cases = [
+    ['Λάβατε χρήματα', 'Ο Γιώργος Παπαδόπουλος σάς έστειλε 16,00 € EUR.', 'Γιώργος Παπαδόπουλος'],
+    ['Έχετε χρήματα!', 'Ο/Η Γιώργος σάς έστειλε 16,00 €', 'Γιώργος'],
+    ['PayPal', 'Πήρατε 16,00 € από τον Γιώργο', 'Γιώργο'],
+    ['Νέα κίνηση', 'Ο Giorgos σού έστειλε 16,00 €', 'Giorgos'],
+    ['Έχετε λάβει 16,00 €', 'Από τον Giorgos', 'Giorgos'],
+    ["You've got money", 'Anna sent you €16.00 EUR', 'Anna'],
+  ];
+  for (const [title, text, who] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName: PAYPAL, title, text, bigText: '' });
+    assert.equal(r.ok, true, title + ' / ' + text);
+    assert.equal(r.parsed.type, 'income');
+    assert.equal(r.parsed.amount, 16);
+    assert.equal(r.parsed.merchant, who);
+  }
+});
