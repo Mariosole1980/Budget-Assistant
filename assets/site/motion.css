@@ -296,3 +296,14 @@ nav .mnav a{text-align:left}
 nav .brand,nav .brand img{flex:none}
 nav .mnav .wrap{padding:10px 20px 18px}
 
+/* Header fits on every width: a wider row on big screens, and the menu button
+   (with every link inside it) as soon as the links no longer fit in one row. */
+nav > .wrap,.topbar .wrap{max-width:1320px}
+nav .links{gap:20px;flex:none}
+@media (max-width:1279px){
+  nav .links{display:none}
+  .burger{display:flex}
+  .mnav.open{display:block}
+  nav .login{margin-left:auto}
+}
+@media (max-width:380px){nav .wrap{gap:8px}nav .brand{font-size:15.5px;gap:7px}nav .brand img{width:30px;height:30px}nav .login{height:38px;padding:0 11px 0 4px;font-size:13.5px;gap:6px}nav .login .ic{width:28px;height:28px}.burger{width:38px;height:38px}}
