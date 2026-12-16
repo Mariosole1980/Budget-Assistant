@@ -77,6 +77,7 @@ const ASSETS = [
   'js/voiceAssistantService.js',
   'js/billingService.js',
   'js/planUpgradeView.js',
+  'js/proWelcomeView.js',
   'js/adminDashboardService.js',
   'js/selectionService.js',
   'js/customDatePicker.js',

@@ -732,6 +732,8 @@ function initSupabaseAuth() {
           // Re-verify any locally-stored Play purchase that previously completed
           // but failed activation (best-effort, capped retries).
           try { await recoverPendingPlayPurchase(); } catch (e) { console.warn('Pending Play purchase recovery:', e); }
+          // Paid purchases Google Play holds that never reached the server.
+          if (typeof recoverPlayStorePurchases === 'function') recoverPlayStorePurchases().catch(() => {});
           // AI Plus: pick up a renewal / cancellation, retry a paid-but-unactivated purchase.
           if (typeof refreshAiPlusIfNeeded === 'function') refreshAiPlusIfNeeded().catch(() => {});
           // PRO yearly: same for the yearly subscription (profiles.pro_until).
