@@ -8,8 +8,8 @@
 @keyframes drift2{to{transform:translate(110px,-60px) scale(.9)}}
 
 /* headline and hero copy rise in */
-.hero h1,.hero .lead,.hero .btns,.hero .small{opacity:0;transform:translateY(18px);animation:rise .8s cubic-bezier(.2,.7,.2,1) forwards}
-.hero .lead{animation-delay:.12s}.hero .btns{animation-delay:.24s}.hero .small{animation-delay:.36s}
+.hero h1,.hero .lead,.hero .btns,.hero .trust,.hero .small{opacity:0;transform:translateY(18px);animation:rise .8s cubic-bezier(.2,.7,.2,1) forwards}
+.hero .lead{animation-delay:.12s}.hero .btns{animation-delay:.24s}.hero .trust{animation-delay:.3s}.hero .small{animation-delay:.36s}
 @keyframes rise{to{opacity:1;transform:none}}
 .btn.play{position:relative;overflow:hidden}
 .btn.play::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-120%);animation:shine 4.5s 1.5s ease-in-out infinite}
@@ -88,7 +88,7 @@
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
-  .hero h1,.hero .lead,.hero .btns,.hero .small,.rv,.flow .note,.flow .arrow,.fam .tx{opacity:1!important;transform:none!important}
+  .hero h1,.hero .lead,.hero .btns,.hero .trust,.hero .small,.rv,.flow .note,.flow .arrow,.fam .tx{opacity:1!important;transform:none!important}
   .lt.rec{opacity:1;transform:none}.chk{stroke-dashoffset:0}
 }
 
