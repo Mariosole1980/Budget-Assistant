@@ -1143,6 +1143,8 @@ function applyCategoryTombstones(tombstoneRows, cloudCategories) {
     } else if (nameIndex.has(rowIdStr)) {
       // Name-derived UUID (written by this version onward → type-strict).
       const named = nameIndex.get(rowIdStr);
+      // Shared by two different categories: leave it to the id tombstone.
+      if (named.ambiguous) return;
       if (supersededFn(named.key, tb.deleted_at)) {
         staleCloudRowIds.push(rowIdStr);
         return;
@@ -1555,6 +1557,9 @@ async function forceSyncNow(silent = false) {
             if (isCatDeletedFn(c.id, c.name, c.type)) return false;
             return !cloudNames.has(catIdentity(c));
           });
+          const carryFn = (typeof window !== 'undefined' && typeof window.carryOverLocalCategoryFields === 'function')
+            ? window.carryOverLocalCategoryFields : null;
+          if (carryFn) carryFn(activeCloudCats, state.categories);
           state.categories = [...activeCloudCats, ...localCustom];
           state.categories.forEach(cat => {
             if (!cat) return;

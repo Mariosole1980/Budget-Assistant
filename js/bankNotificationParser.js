@@ -125,6 +125,55 @@
     return null;
   }
 
+  // Card payments abroad or in foreign shops arrive in that currency
+  // ("Κάνατε αγορά/πληρωμή ηλεκτρονικά 6,20 USD"). They are recorded in that
+  // currency; the app converts them to the user's currency with the day's rate.
+  var FOREIGN_CODES = 'USD|GBP|CHF|JPY|CAD|AUD|NZD|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|RSD|TRY|CNY|HKD|SGD|AED|ILS|INR|MXN|BRL|ZAR';
+  var FOREIGN_SYMBOLS = { '$': 'USD', 'US$': 'USD', '£': 'GBP', '¥': 'JPY', '₺': 'TRY' };
+  var MONEY_NUM = '([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)';
+
+  // "1.250,50", "1,250.50", "6,20", "6.20", "1250": the last separator followed
+  // by one or two digits is the decimal point.
+  function cleanForeignAmount(str) {
+    var raw = String(str || '').trim();
+    if (!raw) return null;
+    var lastSep = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'));
+    var num;
+    if (lastSep !== -1 && raw.length - lastSep - 1 <= 2) {
+      num = parseFloat(raw.slice(0, lastSep).replace(/[.,]/g, '') + '.' + raw.slice(lastSep + 1));
+    } else {
+      num = parseFloat(raw.replace(/[.,]/g, ''));
+    }
+    return (!isNaN(num) && num > 0) ? Math.round(num * 100) / 100 : null;
+  }
+
+  /**
+   * Amount and currency of a notification. Euro wins when both appear
+   * ("6,20 USD (5,74 EUR)" is the 5,74 € the card was charged).
+   * @returns {{amount:number, currency:string}|null}
+   */
+  function parseMoney(text) {
+    if (!text) return null;
+    var m1 = text.match(/(?:€|EUR)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)/i);
+    if (m1 && m1[1]) { var a1 = cleanAmountNumber(m1[1]); if (a1) return { amount: a1, currency: 'EUR' }; }
+    var m2 = text.match(/([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)\s*(?:€|EUR|EYΡΩ|ΕΥΡΩ)/i);
+    if (m2 && m2[1]) { var a2 = cleanAmountNumber(m2[1]); if (a2) return { amount: a2, currency: 'EUR' }; }
+
+    var codeAfter = text.match(new RegExp(MONEY_NUM + '\\s*(' + FOREIGN_CODES + ')\\b', 'i'));
+    if (codeAfter) { var a3 = cleanForeignAmount(codeAfter[1]); if (a3) return { amount: a3, currency: codeAfter[2].toUpperCase() }; }
+    var codeBefore = text.match(new RegExp('\\b(' + FOREIGN_CODES + ')\\s*' + MONEY_NUM, 'i'));
+    if (codeBefore) { var a4 = cleanForeignAmount(codeBefore[2]); if (a4) return { amount: a4, currency: codeBefore[1].toUpperCase() }; }
+    var symBefore = text.match(new RegExp('(US\\$|\\$|£|¥|₺)\\s*' + MONEY_NUM));
+    if (symBefore) { var a5 = cleanForeignAmount(symBefore[2]); if (a5) return { amount: a5, currency: FOREIGN_SYMBOLS[symBefore[1]] }; }
+    var symAfter = text.match(new RegExp(MONEY_NUM + '\\s*(\\$|£|¥|₺)'));
+    if (symAfter) { var a6 = cleanForeignAmount(symAfter[1]); if (a6) return { amount: a6, currency: FOREIGN_SYMBOLS[symAfter[2]] }; }
+
+    // "ποσό 15,50" with no currency written: euro.
+    var m3 = text.match(/(?:ποσού|ποσου|ποσο|ποσό|amount)\s*:?\s*([0-9]+(?:[\.,][0-9]{1,2})?)/i);
+    if (m3 && m3[1]) { var a7 = cleanAmountNumber(m3[1]); if (a7) return { amount: a7, currency: 'EUR' }; }
+    return null;
+  }
+
   function cleanAmountNumber(str) {
     if (!str) return null;
     var cleaned = str.trim();
@@ -339,10 +388,11 @@
     var fullContent = (title + ' ' + text).trim();
     if (!fullContent) return null;
 
-    var amount = parseAmount(fullContent);
-    if (!amount || amount <= 0) {
+    var money = parseMoney(fullContent);
+    if (!money || !money.amount || money.amount <= 0) {
       return null;
     }
+    var amount = money.amount;
 
     var bank = detectBank(pkg, title, text);
     var type = detectTransactionType(fullContent);
@@ -355,7 +405,7 @@
       bank: bank,
       packageName: pkg,
       amount: amount,
-      currency: 'EUR',
+      currency: money.currency,
       type: type,
       merchant: merchant,
       cardSuffix: cardSuffix,
@@ -427,6 +477,7 @@
     parse: parse,
     classifyForAutoRecord: classifyForAutoRecord,
     parseAmount: parseAmount,
+    parseMoney: parseMoney,
     parsePayPal: parsePayPal,
     detectBank: detectBank,
     detectTransactionType: detectTransactionType,

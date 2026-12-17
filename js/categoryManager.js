@@ -522,18 +522,72 @@ async function deleteCategoryFromManager(categoryName) {
   renderCategoryManagerList();
 }
 
+/**
+ * Identity of a category: its type plus its name without the leading emoji,
+ * accents, case and punctuation. '❤️ ΥΓΕΙΑ' and 'ΥΓΕΙΑ', or '🏠 Σπίτι' and
+ * '🏡 ΣΠΙΤΙ', are the same category for the user and are shown once.
+ */
+function categoryIdentityKey(name, type) {
+  let n = String(name || '');
+  try {
+    n = n.replace(/^[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Emoji_Component}\s]+/gu, '');
+  } catch (_) { /* old engines: keep the name as it is */ }
+  n = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s.,\/#!$%\^&\*;:{}=\-_`~()?¿€'"]+/g, '');
+  return `${type || 'expense'}|${n}`;
+}
+
+function _isBuiltInDefaultCategory(c) {
+  const defaults = (typeof DEFAULT_CATEGORIES !== 'undefined' && Array.isArray(DEFAULT_CATEGORIES))
+    ? DEFAULT_CATEGORIES
+    : ((typeof window !== 'undefined' && Array.isArray(window.DEFAULT_CATEGORIES)) ? window.DEFAULT_CATEGORIES : []);
+  const name = String(c.name || '').trim().toLowerCase();
+  return defaults.some(d => d && d.name && d.name.trim().toLowerCase() === name && (d.type || 'expense') === (c.type || 'expense'));
+}
+
+function _hasLeadingEmoji(name) {
+  try { return /^[\p{Extended_Pictographic}]/u.test(String(name || '').trim()); } catch (_) { return false; }
+}
+
+/**
+ * Show each category once. Copies that share an identity (see
+ * categoryIdentityKey) collapse into one entry in the list; the cloud rows are
+ * not touched. The entry kept is the user's own category over a built-in
+ * default, then the one whose name starts with an emoji, then the first.
+ * Their subcategories are merged into it.
+ */
 function deduplicateCategories() {
   const s = (typeof state !== 'undefined') ? state : ((typeof window !== 'undefined' && window.state) ? window.state : null);
   if (!s || !s.categories) return;
-  const seen = new Set();
-  s.categories = s.categories.filter(c => {
-    if (!c || !c.name) return false;
-    const key = `${c.type || 'expense'}|${c.name.trim().toLowerCase()}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
+  const groups = new Map();
+  const order = [];
+  s.categories.forEach(c => {
+    if (!c || !c.name) return;
+    const key = categoryIdentityKey(c.name, c.type);
+    if (!groups.has(key)) { groups.set(key, []); order.push(key); }
+    groups.get(key).push(c);
+  });
+  const rank = (c) => (_isBuiltInDefaultCategory(c) ? 0 : 2) + (_hasLeadingEmoji(c.name) ? 1 : 0);
+  s.categories = order.map(key => {
+    const copies = groups.get(key);
+    if (copies.length === 1) return copies[0];
+    let keep = copies[0];
+    copies.forEach(c => { if (rank(c) > rank(keep)) keep = c; });
+    ['subcategories', 'deleted_subcategories'].forEach(field => {
+      const seen = new Set();
+      const merged = [];
+      [keep, ...copies.filter(c => c !== keep)].forEach(c => {
+        (Array.isArray(c[field]) ? c[field] : []).forEach(x => {
+          const k = String(typeof x === 'string' ? x : (x && x.name) || '').trim().toLowerCase();
+          if (k && !seen.has(k)) { seen.add(k); merged.push(x); }
+        });
+      });
+      if (merged.length > 0 || Array.isArray(keep[field])) keep[field] = merged;
+    });
+    return keep;
   });
 }
+window.categoryIdentityKey = categoryIdentityKey;
 window.deduplicateCategories = deduplicateCategories;
 
 window.openSettingsCategoryManager = openSettingsCategoryManager;
@@ -567,6 +621,7 @@ window.deleteCategoryFromManager = deleteCategoryFromManager;
     openCategoryManagerAddDialog: openCategoryManagerAddDialog,
     openCategoryEditorModal: openCategoryEditorModal,
     deleteCategoryFromManager: deleteCategoryFromManager,
-    deduplicateCategories: deduplicateCategories
+    deduplicateCategories: deduplicateCategories,
+    categoryIdentityKey: categoryIdentityKey
   };
 }));

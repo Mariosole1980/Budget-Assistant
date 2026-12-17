@@ -83,9 +83,13 @@ global.calculateInitialBalances = function() {};
 global.updateUI = function() {};
 global.saveCategoriesToStorage = function() {};
 global.DEFAULT_SUBCATEGORIES_MAP = BAConstants.DEFAULT_SUBCATEGORIES_MAP;
+global.DEFAULT_CATEGORIES = BAConstants.DEFAULT_CATEGORIES;
 global._subcatUndoTimer = null;
 global._lastSubcatDeleteBackup = null;
 
+eval(extractFn('_isBuiltInDefaultCategoryName'));
+eval(extractFn('_subcategoryIdentity'));
+eval(extractFn('_uniqueSubcategories'));
 eval(extractFn('_blockFamilyMemberEdit'));
 eval(extractFn('_blockOfflineCloudRewrite'));
 eval(extractFn('_inferCategoryType'));

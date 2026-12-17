@@ -155,7 +155,8 @@
   function formatRecordedLine(tx) {
     var amount = Math.abs(Number(tx.amount) || 0).toFixed(2).replace('.', ',');
     var sign = tx.type === 'income' ? '+' : '−';
-    return sign + amount + ' €' + (tx.note ? ' · ' + tx.note : '');
+    var unit = (!tx.currency || tx.currency === 'EUR') ? '€' : String(tx.currency).toUpperCase();
+    return sign + amount + ' ' + unit + (tx.note ? ' · ' + tx.note : '');
   }
 
   var LAST_RECORDED_KEY = 'bank_notif_last_recorded';
@@ -667,7 +668,9 @@
     var catEl = document.getElementById('bank-tx-review-category');
     var cardEl = document.getElementById('bank-tx-review-card');
 
-    var currSym = (typeof getCurrencySymbol === 'function') ? getCurrencySymbol() : '€';
+    var currSym = (item.currency && item.currency !== 'EUR')
+      ? String(item.currency).toUpperCase()
+      : ((typeof getCurrencySymbol === 'function') ? getCurrencySymbol() : '€');
     var formattedAmt = (typeof formatDisplayAmount === 'function') ? formatDisplayAmount(item.amount) : item.amount.toFixed(2);
 
     if (bankEl) bankEl.textContent = item.bank || (isGreekUi() ? 'Τράπεζα' : 'Bank');
@@ -783,6 +786,11 @@
         var amtModalInput = document.getElementById('modal-trans-amount');
         if (amtInput) amtInput.value = val;
         if (amtModalInput) amtModalInput.value = val;
+
+        // A payment in another currency (6,20 USD) is entered in that currency.
+        if (tx.currency && tx.currency !== 'EUR' && typeof setTransactionCurrency === 'function') {
+          setTransactionCurrency(tx.currency);
+        }
 
         var noteInput = document.getElementById('trans-note');
         var noteModalInput = document.getElementById('modal-trans-note');

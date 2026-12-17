@@ -368,7 +368,9 @@ public final class BankNotificationIngest {
     static String formatAmount(JSONObject tx) {
         double amount = Math.abs(tx.optDouble("amount", 0));
         String sign = "income".equals(tx.optString("type")) ? "+" : "−";
-        return sign + String.format(Locale.GERMANY, "%.2f", amount) + " €";
+        String currency = tx.optString("currency", "EUR");
+        String unit = (currency.isEmpty() || "EUR".equalsIgnoreCase(currency)) ? "€" : currency.toUpperCase(Locale.ROOT);
+        return sign + String.format(Locale.GERMANY, "%.2f", amount) + " " + unit;
     }
 
     // Same look as the app's other notifications: dark accent, the real logo as

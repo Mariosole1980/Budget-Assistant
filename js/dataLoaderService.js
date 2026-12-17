@@ -30,7 +30,9 @@
     const seen = new Set();
     s.categories = s.categories.filter(c => {
       if (!c || !c.name) return false;
-      const key = (c.type || 'expense') + '|' + c.name.trim().toLowerCase();
+      const key = (typeof window !== 'undefined' && typeof window.categoryIdentityKey === 'function')
+        ? window.categoryIdentityKey(c.name, c.type)
+        : (c.type || 'expense') + '|' + c.name.trim().toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -48,110 +50,44 @@
     return DEFAULT_CATEGORIES.map(c => (c ? { ...c } : c));
   }
 
-  function autoHealUserCategories() {
-    const catsList = (typeof CANONICAL_USER_CATEGORIES !== 'undefined' && Array.isArray(CANONICAL_USER_CATEGORIES))
-      ? CANONICAL_USER_CATEGORIES
-      : ((typeof window !== 'undefined' && window.CANONICAL_USER_CATEGORIES && Array.isArray(window.CANONICAL_USER_CATEGORIES))
-        ? window.CANONICAL_USER_CATEGORIES
-        : []);
-    if (!catsList || catsList.length === 0) return;
-
-    const s = getState();
-    if (!s) return;
-    if (!Array.isArray(s.categories)) s.categories = [];
-
-    const now = new Date().toISOString();
-    const userId = (s.currentUser && s.currentUser.id) ? s.currentUser.id : null;
-    const familyId = (s.userProfile && s.userProfile.family_id) ? s.userProfile.family_id : null;
-    let didChange = false;
-
-    // Safety: Purge any default system categories that the user explicitly deleted
-    const defaultCats = (typeof DEFAULT_CATEGORIES !== 'undefined' && Array.isArray(DEFAULT_CATEGORIES))
-      ? DEFAULT_CATEGORIES
-      : ((typeof window !== 'undefined' && window.DEFAULT_CATEGORIES && Array.isArray(window.DEFAULT_CATEGORIES))
-        ? window.DEFAULT_CATEGORIES
-        : []);
-    const defaultNames = new Set(defaultCats.map(d => (d && d.name) ? d.name.trim().toLowerCase() : ''));
-    const beforeCount = s.categories.length;
-    s.categories = s.categories.filter(c => {
-      if (!c || !c.name) return false;
-      return !defaultNames.has(c.name.trim().toLowerCase());
+  /**
+   * The categories table has no subcategory columns, so a cloud row arrives
+   * without the subcategories this device keeps for it. Carry them over from the
+   * local copy of the same category (same id, else same type and exact name) so
+   * a sync never wipes the user's own subcategories.
+   */
+  function carryOverLocalCategoryFields(cloudCats, localCats) {
+    const list = Array.isArray(cloudCats) ? cloudCats : [];
+    const locals = Array.isArray(localCats) ? localCats : [];
+    if (locals.length === 0) return list;
+    const exactKey = (c) => `${(c && c.type) || 'expense'}|${c && c.name ? String(c.name).trim().toLowerCase() : ''}`;
+    const byId = new Map();
+    const byName = new Map();
+    locals.forEach(l => {
+      if (!l || !l.name) return;
+      if (l.id) byId.set(String(l.id), l);
+      if (!byName.has(exactKey(l))) byName.set(exactKey(l), l);
     });
-    if (s.categories.length !== beforeCount) didChange = true;
-
-    const remCatTombFn = (typeof removeDeletedCategoryTombstone === 'function')
-      ? removeDeletedCategoryTombstone
-      : ((typeof window !== 'undefined' && typeof window.removeDeletedCategoryTombstone === 'function')
-        ? window.removeDeletedCategoryTombstone
-        : null);
-
-    catsList.forEach(canonical => {
-      // 1. Remove any accidental tombstone for this custom category
-      if (remCatTombFn) {
-        remCatTombFn(canonical.name, canonical.type);
-      }
-      if (s.isSupabaseEnabled && s.supabaseClient && userId) {
-        try {
-          // row_id is a uuid column: use the name-derived tombstone UUID (text
-          // keys always failed with 400).
-          const uuidFn = (typeof getCategoryTombstoneUuid === 'function') ? getCategoryTombstoneUuid
-            : ((typeof window !== 'undefined' && typeof window.getCategoryTombstoneUuid === 'function') ? window.getCategoryTombstoneUuid : null);
-          if (uuidFn) {
-            s.supabaseClient
-              .from('sync_tombstones')
-              .delete()
-              .eq('table_name', 'categories')
-              .in('row_id', [uuidFn(canonical.name, canonical.type || 'expense')])
-              .then(() => {}).catch(() => {});
-          }
-        } catch (_) {}
-      }
-
-      // 2. Find existing category in state
-      let existing = s.categories.find(c => c && c.name && c.name.trim().toLowerCase() === canonical.name.trim().toLowerCase());
-      if (!existing) {
-        // Missing! Re-create it
-        const newCat = {
-          id: typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID(),
-          name: canonical.name,
-          type: canonical.type || 'expense',
-          icon: canonical.icon || '💸',
-          color: canonical.color || '#78909c',
-          subcategories: Array.isArray(canonical.subcategories) ? canonical.subcategories.slice() : [],
-          deleted_subcategories: [],
-          user_id: userId,
-          family_id: familyId,
-          created_at: now,
-          updated_at: now
-        };
-        s.categories.push(newCat);
-        didChange = true;
-
-        if (s.isSupabaseEnabled && s.supabaseClient && userId) {
-          s.supabaseClient
-            .from('categories')
-            .insert(newCat)
-            .then(({ error }) => { if (error) console.warn('[AutoHeal] Cloud category insert warning:', error); });
-        }
-      } else {
-        // Exists: merge canonical subcategories
-        if (!Array.isArray(existing.subcategories)) existing.subcategories = [];
-        const existingSubs = new Set(existing.subcategories.map(s => String(s).trim().toLowerCase()));
-        let subsAdded = false;
-        (canonical.subcategories || []).forEach(sub => {
-          if (!existingSubs.has(String(sub).trim().toLowerCase())) {
-            existing.subcategories.push(sub);
-            subsAdded = true;
-          }
+    list.forEach(c => {
+      if (!c || !c.name) return;
+      const local = (c.id && byId.get(String(c.id))) || byName.get(exactKey(c));
+      if (!local || local === c) return;
+      const mergeList = (field) => {
+        const mine = Array.isArray(c[field]) ? c[field] : [];
+        const theirs = Array.isArray(local[field]) ? local[field] : [];
+        if (theirs.length === 0) return;
+        const seen = new Set(mine.map(x => String(x).trim().toLowerCase()));
+        const merged = mine.slice();
+        theirs.forEach(x => {
+          const k = String(x).trim().toLowerCase();
+          if (k && !seen.has(k)) { seen.add(k); merged.push(x); }
         });
-        if (subsAdded) didChange = true;
-      }
+        c[field] = merged;
+      };
+      mergeList('subcategories');
+      mergeList('deleted_subcategories');
     });
-
-    if (didChange) {
-      deduplicateCategories();
-      try { localStorage.setItem('offline_categories', JSON.stringify(s.categories)); } catch (_) {}
-    }
+    return list;
   }
 
 /**
@@ -558,8 +494,8 @@ async function loadData() {
         return !cloudCatNames.has(catIdentity(c));
       });
 
+      carryOverLocalCategoryFields(activeCloudCategories, state.categories);
       state.categories = [...activeCloudCategories, ...localCustomCats];
-      autoHealUserCategories();
       state.categories.forEach(cat => {
         if (!cat) return;
         const registryDeleted = getDelSubsFn(cat.name);
@@ -851,7 +787,6 @@ function loadOfflineData() {
     });
 
     state.categories = baseCats;
-    autoHealUserCategories();
     deduplicateCategories();
   } catch (e) {
     console.error('Failed to parse offline categories:', e);
@@ -861,7 +796,6 @@ function loadOfflineData() {
         ? window.isCategoryDeleted
         : () => false);
     state.categories = getDefaultCategories().filter(c => !c || !isCatDeletedFn(c.id, c.name, c.type));
-    autoHealUserCategories();
     deduplicateCategories();
   }
 
@@ -926,13 +860,13 @@ function loadOfflineData() {
 }
 
   if (typeof window !== 'undefined') {
-    window.autoHealUserCategories = autoHealUserCategories;
+    window.carryOverLocalCategoryFields = carryOverLocalCategoryFields;
   }
 
   return {
     loadData,
     loadChangedTransactionsOnly,
     loadOfflineData,
-    autoHealUserCategories
+    carryOverLocalCategoryFields
   };
 }));

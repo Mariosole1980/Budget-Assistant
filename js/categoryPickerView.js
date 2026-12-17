@@ -151,6 +151,73 @@
     }
   }
 
+  /**
+   * Household rows that are the same category under another spelling
+   * ('ΥΓΕΙΑ' next to '❤️ ΥΓΕΙΑ'). The list shows them as one category
+   * (deduplicateCategories), so a rename or delete must take them along, or
+   * the other spelling shows up again afterwards. Only the user's own and the
+   * family's rows are read; a partner's private rows are never touched.
+   */
+  async function _householdTwinRows(cat, catType) {
+    const idKeyFn = (typeof window !== 'undefined' && typeof window.categoryIdentityKey === 'function') ? window.categoryIdentityKey : null;
+    if (!idKeyFn || !_isCloudUser() || !cat || !cat.name) return [];
+    try {
+      const uid = state.currentUser.id;
+      const fid = state.userProfile ? state.userProfile.family_id : null;
+      let q = state.supabaseClient.from('categories').select('id,name,type').eq('type', catType);
+      q = fid ? q.or(`family_id.eq.${fid},user_id.eq.${uid}`) : q.eq('user_id', uid);
+      const { data, error } = await _withTimeout(q, 10000);
+      if (error || !Array.isArray(data)) return [];
+      const key = idKeyFn(cat.name, catType);
+      return data.filter(r => r && r.name && r.name !== cat.name && String(r.id) !== String(cat.id) && idKeyFn(r.name, r.type || catType) === key);
+    } catch (e) {
+      console.warn('Category twin lookup failed:', e);
+      return [];
+    }
+  }
+
+  /** Remove twin rows from the cloud and hide them on every device (id tombstone). */
+  function _deleteTwinRows(twins, catType) {
+    const recFn = (typeof recordDeletedCategory === 'function') ? recordDeletedCategory
+      : ((typeof window !== 'undefined' && typeof window.recordDeletedCategory === 'function') ? window.recordDeletedCategory : null);
+    (twins || []).forEach(t => {
+      // Name tombstones are left out on purpose: the twin's name key is the
+      // kept category's key, and a name tombstone would hide that one too.
+      if (recFn) recFn(t.id, null, catType);
+      try {
+        state.supabaseClient.from('categories').delete().eq('id', t.id)
+          .then(({ error }) => { if (error) console.warn('Twin category delete warning:', error); });
+      } catch (e) { console.warn('Twin category delete failed:', e); }
+    });
+  }
+
+  /**
+   * After a rename: the twins' own transactions move to the new name (the
+   * same household scope as the main rename), then the twin rows go.
+   * Recurring templates are not touched here.
+   */
+  async function _mergeTwinsIntoRenamed(twins, newName, catType, typeStrict) {
+    if (!twins || twins.length === 0) return;
+    const uid = state.currentUser.id;
+    const fid = state.userProfile ? state.userProfile.family_id : null;
+    for (const t of twins) {
+      try {
+        let txQuery = state.supabaseClient.from('transactions').update({ category: newName }).eq('category', t.name);
+        if (typeStrict) txQuery = txQuery.eq('type', catType);
+        txQuery = fid ? txQuery.or(`family_id.eq.${fid},user_id.eq.${uid}`) : txQuery.eq('user_id', uid);
+        const { error } = await _withTimeout(txQuery, 20000);
+        if (error) { console.warn('Twin transactions rename failed:', error); continue; }
+        (state.transactions || []).forEach(tx => {
+          if (tx && tx.category === t.name && (!typeStrict || (tx.type || 'expense') === catType)) tx.category = newName;
+        });
+        _deleteTwinRows([t], catType);
+      } catch (e) {
+        console.warn('Twin merge failed:', e);
+      }
+    }
+    try { localStorage.setItem('offline_transactions', JSON.stringify(state.transactions)); } catch (_) { }
+  }
+
   // Set by _renameCategoryInCloud: did the recurring-template part succeed?
   let _lastRenameTemplatesSynced = true;
 
@@ -473,7 +540,10 @@ async function inlineDeleteCustomCategory(categoryName, type) {
             }
           });
       }
-      // Also delete any duplicate rows in Supabase matching this category name and type for current user/family
+      // Also delete any duplicate rows with this exact name and type, in the
+      // user's own and the family's categories only (never a partner's private ones).
+      const delUid = state.currentUser.id;
+      const delFid = state.userProfile ? state.userProfile.family_id : null;
       let nameDeleteQuery = state.supabaseClient
         .from('categories')
         .delete()
@@ -481,9 +551,15 @@ async function inlineDeleteCustomCategory(categoryName, type) {
       if (catToDelete.type) {
         nameDeleteQuery = nameDeleteQuery.eq('type', catToDelete.type);
       }
+      nameDeleteQuery = delFid
+        ? nameDeleteQuery.or(`family_id.eq.${delFid},user_id.eq.${delUid}`)
+        : nameDeleteQuery.eq('user_id', delUid);
       nameDeleteQuery.then(({ error }) => {
         if (error) console.warn('Cloud category delete by name warning:', error);
       });
+      // The same category under another spelling goes too, or it would show up
+      // in its place.
+      _householdTwinRows(catToDelete, catType).then(twins => _deleteTwinRows(twins, catType));
     } catch (e) {
       console.warn('Cloud category delete failed:', e);
     }
@@ -1331,11 +1407,13 @@ async function _saveNewCategoryFromPickerImpl() {
           : 'Renaming a category needs an internet connection so your transactions are updated on every device too. Nothing was changed.');
         return;
       }
+      const twins = await _householdTwinRows(cat, catType);
       const ok = await _renameCategoryInCloud(cat, oldName, name, catType, typeStrict, {
         icon: newCategorySelectedIcon,
         color: newCategorySelectedColor
       });
       if (!ok) return;
+      await _mergeTwinsIntoRenamed(twins, name, catType, typeStrict);
     }
 
     const now = new Date().toISOString();
@@ -1393,9 +1471,15 @@ async function _saveNewCategoryFromPickerImpl() {
 
   // === CREATE MODE: New category ===
   // Check for duplicate
-  const exists = state.categories.find(c =>
-    c.name && c.name.toUpperCase() === name.toUpperCase()
-  );
+  // Same type and same name once emoji, accents and case are ignored:
+  // 'ΥΓΕΙΑ' is the existing '❤️ ΥΓΕΙΑ', not a new category.
+  const idKeyFn = (typeof window !== 'undefined' && typeof window.categoryIdentityKey === 'function') ? window.categoryIdentityKey : null;
+  const newType = newCategoryDialogType || 'expense';
+  const exists = state.categories.find(c => {
+    if (!c || !c.name) return false;
+    if (idKeyFn) return idKeyFn(c.name, c.type) === idKeyFn(name, newType);
+    return c.name.toUpperCase() === name.toUpperCase();
+  });
   if (exists) {
     window.showAlert(TRANSLATIONS[state.lang]['alert_category_exists']);
     return;

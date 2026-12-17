@@ -834,7 +834,15 @@ window.dropCachedRowsDeletedInCloud = dropCachedRowsDeletedInCloud;
         if (!c || !c.name) return;
         const type = c.type || 'expense';
         const uuid = getCategoryTombstoneUuid(c.name, type);
-        if (!index.has(uuid)) index.set(uuid, { name: c.name, type, key: _getCategoryKey(c.name, type) });
+        const known = index.get(uuid);
+        if (!known) {
+          index.set(uuid, { name: c.name, type, key: _getCategoryKey(c.name, type) });
+        } else if (!_sameExactName(known.name, c.name)) {
+          // Two different categories share this name key ('❤️ ΥΓΕΙΑ' / 'ΥΓΕΙΑ',
+          // '🏠 Σπίτι' / '🏡 ΣΠΙΤΙ'): the name tombstone cannot tell which one
+          // was deleted. The deleted row's own id tombstone still hides it.
+          known.ambiguous = true;
+        }
       });
     });
     return index;
@@ -910,21 +918,82 @@ window.dropCachedRowsDeletedInCloud = dropCachedRowsDeletedInCloud;
     }
   }
 
+  function _defaultCategoriesList() {
+    if (typeof DEFAULT_CATEGORIES !== 'undefined' && Array.isArray(DEFAULT_CATEGORIES)) return DEFAULT_CATEGORIES;
+    if (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_CATEGORIES)) return window.DEFAULT_CATEGORIES;
+    return [];
+  }
+
+  function _sameExactName(a, b) {
+    return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  }
+
+  /** True when `name` is one of the app's built-in default categories (exact name). */
+  function _isBuiltInDefaultCategoryName(name, type) {
+    const t = String(type || 'expense').trim().toLowerCase();
+    return _defaultCategoriesList().some(d => d && d.name && _sameExactName(d.name, name)
+      && String(d.type || 'expense').toLowerCase() === t);
+  }
+
+  /** Typed keys ("<type>:::<clean name>") of the built-in default categories. */
+  function _defaultCategoryKeys() {
+    const keys = new Set();
+    _defaultCategoriesList().forEach(d => {
+      if (d && d.name) keys.add(_getCategoryKey(d.name, d.type));
+    });
+    return keys;
+  }
+
+  /**
+   * Name tombstone check for a user-created category. A tombstone that recorded
+   * a name hides only that exact name. A tombstone with only a cleaned key (old
+   * entries, cloud name tombstones) hides it only when no built-in default has
+   * the same key, because then it cannot have come from deleting the default.
+   */
+  function _customCategoryNameTombstoned(name, type) {
+    try {
+      const raw = _readTombstoneRaw(_DELETED_CATEGORIES_LS_KEY);
+      if (!raw) return false;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return false;
+      const t = String(type || 'expense').trim().toLowerCase();
+      const ownKey = _getCategoryKey(name, t);
+      const cleanName = _cleanStr(name);
+      // Keys a delete of a built-in default would have written: a tombstone
+      // with only such a key may be that default's, not this category's.
+      const defaultKeys = _defaultCategoryKeys();
+      return list.some(item => {
+        if (!item) return false;
+        if (typeof item === 'string') {
+          if (!item.includes(':::')) return false;
+          const legacyMatch = item === ownKey || item === 'expense:::' + cleanName || item === 'income:::' + cleanName;
+          return legacyMatch && !defaultKeys.has(item);
+        }
+        const itemType = String(item.type || 'expense').trim().toLowerCase();
+        const itemKey = item.key || (item.name ? _getCategoryKey(item.name, itemType) : null);
+        if (!itemKey) return false;
+        if (item.strictType && itemType !== t) return false;
+        const keyMatches = itemKey === ownKey || (!item.strictType && itemKey.split(':::').slice(1).join(':::') === cleanName);
+        if (!keyMatches) return false;
+        // A name that is already in cleaned form ('διασκεδαση', from a cloud
+        // text key) carries no more than the key itself.
+        if (item.name && String(item.name).trim() !== _cleanStr(item.name)) return _sameExactName(item.name, name);
+        return !defaultKeys.has(itemKey);
+      });
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isCategoryDeleted(id, name, type) {
     if (id && getDeletedCategoryIds().has(String(id))) return true;
     if (name) {
-      // User custom categories must never be suppressed by loose cleanName matching
-      // of deleted default categories (e.g. deleting default '🏠 Σπίτι' must not hide '🏡 ΣΠΙΤΙ')
-      const isCustomUserCat = (typeof CANONICAL_USER_CATEGORIES !== 'undefined' && Array.isArray(CANONICAL_USER_CATEGORIES))
-        ? CANONICAL_USER_CATEGORIES.some(u => u && u.name === name)
-        : ((typeof window !== 'undefined' && window.CANONICAL_USER_CATEGORIES && Array.isArray(window.CANONICAL_USER_CATEGORIES))
-          ? window.CANONICAL_USER_CATEGORIES.some(u => u && u.name === name)
-          : false);
-
-      if (isCustomUserCat) {
-        const exactKey = `${type || 'expense'}:::EXACT:::${String(name).trim()}`;
-        const keys = getDeletedCategoryKeys();
-        return keys.has(exactKey);
+      // A category the user created must never be hidden by the delete of a
+      // built-in default that only looks like it (deleting the default
+      // '🏠 Σπίτι' must not hide the user's own '🏡 ΣΠΙΤΙ'): for those, a name
+      // tombstone counts only when it names this exact category.
+      if (!_isBuiltInDefaultCategoryName(name, type)) {
+        return _customCategoryNameTombstoned(name, type);
       }
 
       const key = _getCategoryKey(name, type);

@@ -606,3 +606,28 @@ test('PayPal: money received in Greek, with accents and articles, keeps the send
     assert.equal(r.parsed.merchant, who);
   }
 });
+
+// 2026-12-18: an online card payment in dollars ("6,20 USD") was dropped as
+// "no amount", because only € / EUR amounts were recognised.
+test('a card payment in a foreign currency is recorded in that currency', async () => {
+  const usd = 'Κάνατε αγορά/πληρωμή ηλεκτρονικά 6,20 USD με την κάρτα 5458 65** **** 1234 στο CLAUDE.AI SUBSCRIPTION';
+  const verdict = Parser.classifyForAutoRecord({ packageName: 'com.EurobankEFG', title: 'Αγορά/Πληρωμή e-commerce', text: usd });
+  assert.equal(verdict.ok, true);
+  assert.equal(verdict.parsed.amount, 6.2);
+  assert.equal(verdict.parsed.currency, 'USD');
+
+  assert.deepEqual(Parser.parseMoney('Payment of $1,250.50 at AMAZON'), { amount: 1250.5, currency: 'USD' });
+  assert.deepEqual(Parser.parseMoney('Αγορά £12.99 στο X'), { amount: 12.99, currency: 'GBP' });
+  assert.deepEqual(Parser.parseMoney('6,20 USD (5,74 EUR)'), { amount: 5.74, currency: 'EUR' }, 'the euro amount charged wins');
+  assert.deepEqual(Parser.parseMoney('Αγορά 15,50 EUR'), { amount: 15.5, currency: 'EUR' });
+
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({
+    accounts: [{ name: 'Eurobank Visa ****1234', type: 'card', is_active: true }],
+    categories: [{ name: '🎬 ΣΥΝΔΡΟΜΕΣ', type: 'expense' }]
+  });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ title: 'Αγορά/Πληρωμή e-commerce', text: usd }));
+  assert.equal(r.recorded, true);
+  assert.equal(log.inserts[0].amount, 6.2);
+  assert.equal(log.inserts[0].currency, 'USD');
+});
