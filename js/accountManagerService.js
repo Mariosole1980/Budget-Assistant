@@ -92,10 +92,10 @@ function renderAccountManagerList() {
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-        <button type="button" class="icon-btn btn-edit-acc" style="font-size: 13px; color: var(--text-secondary); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="Επεξεργασία">
+        <button type="button" class="icon-btn btn-edit-acc" style="font-size: 13px; color: var(--text-secondary); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="${lang === 'el' ? 'Επεξεργασία' : 'Edit'}">
           <i class="fa-solid fa-pen"></i>
         </button>
-        <button type="button" class="icon-btn btn-delete-acc" style="font-size: 13px; color: var(--red-negative); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="Διαγραφή">
+        <button type="button" class="icon-btn btn-delete-acc" style="font-size: 13px; color: var(--red-negative); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="${lang === 'el' ? 'Διαγραφή' : 'Delete'}">
           <i class="fa-solid fa-trash-can"></i>
         </button>
       </div>
@@ -314,9 +314,9 @@ async function deleteAccountFromManager(acc) {
     : `Are you sure you want to delete wallet "${getAccountDisplayName(name)}"?`;
 
   const confirmed = (typeof showConfirm === 'function')
-    ? await showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Λογαριασμού' : 'Delete Account', 'Διαγραφή')
+    ? await showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Λογαριασμού' : 'Delete Account', state.lang === 'el' ? 'Διαγραφή' : 'Delete')
     : ((typeof window !== 'undefined' && typeof window.showConfirm === 'function')
-      ? await window.showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Λογαριασμού' : 'Delete Account', 'Διαγραφή')
+      ? await window.showConfirm(confirmMsg, state.lang === 'el' ? 'Διαγραφή Λογαριασμού' : 'Delete Account', state.lang === 'el' ? 'Διαγραφή' : 'Delete')
       : true);
 
   if (!confirmed) return;

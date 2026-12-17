@@ -151,7 +151,9 @@
       if (subSelect) subSelect.value = '';
       const displayEl = document.getElementById('trans-subcategory-display');
       if (displayEl) {
-        displayEl.innerHTML = '<span class="custom-select-placeholder" data-i18n="placeholder_subcategory">Πατήστε για επιλογή</span>';
+        const _phLang = (typeof state !== 'undefined' && state && state.lang) || 'el';
+        const _ph = (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[_phLang] && TRANSLATIONS[_phLang]['placeholder_subcategory']) || (_phLang === 'en' ? 'Tap to select' : 'Πατήστε για επιλογή');
+        displayEl.innerHTML = '<span class="custom-select-placeholder" data-i18n="placeholder_subcategory">' + _ph + '</span>';
       }
       if (typeof window !== 'undefined' && typeof window.updateSubcategoryRowVisibility === 'function') {
         window.updateSubcategoryRowVisibility();

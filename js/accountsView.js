@@ -411,6 +411,8 @@ function renderAccountsTab() {
     const pctStr = pctVal !== null ? `${Math.abs(pctVal)}%` : '';
 
     // Clean emojis from category name for advice matching
+    // Shown to the user: translated name (stored categories are Greek keys).
+    const advisorCatLabel = (typeof getCategoryDisplayName === 'function') ? getCategoryDisplayName(maxIncreaseCat) : maxIncreaseCat;
     const cleanCat = maxIncreaseCat.replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim().toUpperCase();
 
     // Map keywords to advice
@@ -464,22 +466,22 @@ function renderAccountsTab() {
     if (state.lang === 'el') {
       if (isIncrease) {
         const pctPart = pctStr ? ` κατά **${pctStr}**` : '';
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** ανέβηκαν${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) αυτόν τον μήνα. Αν συνεχιστεί, ${grConsequence} — ${grAdvice}.`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** ανέβηκαν${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) αυτόν τον μήνα. Αν συνεχιστεί, ${grConsequence} — ${grAdvice}.`;
       } else if (diffAmt < 0) {
         const pctPart = pctStr ? ` κατά **${pctStr}**` : '';
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** μειώθηκαν${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** μειώθηκαν${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
       } else {
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** παρέμειναν σταθερά σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** παρέμειναν σταθερά σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
       }
     } else {
       if (isIncrease) {
         const pctPart = pctStr ? ` by **${pctStr}**` : '';
-        advisorText = `Expenses in **${maxIncreaseCat}** rose${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) this month. If this continues, it ${enConsequence} — ${enAdvice}.`;
+        advisorText = `Expenses in **${advisorCatLabel}** rose${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) this month. If this continues, it ${enConsequence} — ${enAdvice}.`;
       } else if (diffAmt < 0) {
         const pctPart = pctStr ? ` by **${pctStr}**` : '';
-        advisorText = `Expenses in **${maxIncreaseCat}** decreased${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) compared to last month. Keep it up!`;
+        advisorText = `Expenses in **${advisorCatLabel}** decreased${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) compared to last month. Keep it up!`;
       } else {
-        advisorText = `Expenses in **${maxIncreaseCat}** stayed flat compared to last month. Keep it up!`;
+        advisorText = `Expenses in **${advisorCatLabel}** stayed flat compared to last month. Keep it up!`;
       }
     }
 
@@ -915,17 +917,17 @@ function renderAccountsTab() {
       mIcon = '🚀';
       mTitle = state.lang === 'el' ? 'Ορόσημο 3: 1 Έτος Ελευθερίας (12 μήνες)' : 'Milestone 3: 1 Year Runway (12 mo)';
       const pctL3 = Math.min(100, Math.round((monthsNum / 12) * 100));
-      mStatus = `${pctL3}% (${monthsNum.toFixed(1)}/12 μ.)`;
+      mStatus = `${pctL3}% (${monthsNum.toFixed(1)}/12 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     } else if (monthsNum >= 3) {
       mIcon = '🏆';
       mTitle = state.lang === 'el' ? 'Ορόσημο 2: Ισχυρό Μαξιλάρι (6 μήνες)' : 'Milestone 2: Strong Cushion (6 mo)';
       const pctL2 = Math.min(100, Math.round((monthsNum / 6) * 100));
-      mStatus = `${pctL2}% (${monthsNum.toFixed(1)}/6 μ.)`;
+      mStatus = `${pctL2}% (${monthsNum.toFixed(1)}/6 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     } else {
       mIcon = '🛡️';
       mTitle = state.lang === 'el' ? 'Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)' : 'Milestone 1: Emergency Fund (3 mo)';
       const pctL1 = Math.min(100, Math.round((monthsNum / 3) * 100));
-      mStatus = `${pctL1}% (${monthsNum.toFixed(1)}/3 μ.)`;
+      mStatus = `${pctL1}% (${monthsNum.toFixed(1)}/3 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     }
 
     if (runwayMilestoneIcon) runwayMilestoneIcon.textContent = mIcon;

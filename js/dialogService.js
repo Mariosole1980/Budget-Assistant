@@ -94,11 +94,11 @@
       '<div id="custom-dialog-icon-wrapper" class="custom-dialog-badge badge-cyan">' +
       '<span id="custom-dialog-icon"><i class="fa-solid fa-trash-can"></i></span>' +
       '</div>' +
-      '<h4 id="custom-dialog-title">Επιβεβαίωση</h4>' +
+      '<h4 id="custom-dialog-title"></h4>' +
       '<p id="custom-dialog-message"></p>' +
       '<div class="custom-dialog-buttons">' +
-      '<button id="custom-dialog-btn-cancel" class="btn btn-secondary">Ακύρωση</button>' +
-      '<button id="custom-dialog-btn-ok" class="btn btn-primary btn-tone-cyan">Διαγραφή</button>' +
+      '<button id="custom-dialog-btn-cancel" class="btn btn-secondary"></button>' +
+      '<button id="custom-dialog-btn-ok" class="btn btn-primary btn-tone-cyan"></button>' +
       '</div></div>';
     if (document.body) {
       document.body.appendChild(modal);

@@ -577,7 +577,7 @@ async function _saveProfileNameNow() {
 
     if (error) {
       console.error('Failed to update display_name:', error);
-      window.showAlert('⚠️ Αποτυχία ενημέρωσης ονόματος στη βάση δεδομένων.');
+      window.showAlert(state.lang === 'en' ? '⚠️ Could not update your name in the database.' : '⚠️ Αποτυχία ενημέρωσης ονόματος στη βάση δεδομένων.');
       nameInput.value = oldName;
     } else if (data) {
       state.userProfile = data;
@@ -645,7 +645,7 @@ async function triggerProfileSync() {
     setTimeout(() => {
       if (syncBtn) syncBtn.classList.remove('fa-spin');
       if (modalSyncSpinner) modalSyncSpinner.classList.remove('fa-spin');
-      if (syncStatus) syncStatus.textContent = navigator.onLine ? 'Συνδεδεμένο' : 'Εκτός σύνδεσης';
+      if (syncStatus) syncStatus.textContent = navigator.onLine ? (state.lang === 'en' ? 'Connected' : 'Συνδεδεμένο') : (state.lang === 'en' ? 'Offline' : 'Εκτός σύνδεσης');
     }, 1000);
   }
 }

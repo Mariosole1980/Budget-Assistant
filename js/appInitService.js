@@ -368,6 +368,10 @@
   });
   window._appLoaded = true;
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
+  // Back to the tab / settings page the user was on before a language switch reloaded the app.
+  if (typeof I18nService !== 'undefined' && typeof I18nService.restoreAfterLanguageReload === 'function') {
+    I18nService.restoreAfterLanguageReload();
+  }
 
   // PREMIUM RETURN HANDLER: After Stripe Checkout redirects back with
   // ?premium=success, refresh the profile (server is the source of truth) so
@@ -541,14 +545,15 @@
             const banner = document.createElement('div');
             banner.id = 'web-demo-banner';
             banner.style.cssText = 'position:sticky; top:0; z-index:99999; background:linear-gradient(90deg, #1e1b4b, #312e81); border-bottom:1px solid rgba(124,106,247,0.4); color:#fff; padding:8px 16px; font-family:"Outfit",sans-serif; font-size:13px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 4px 16px rgba(0,0,0,0.4); flex-wrap:wrap; gap:8px;';
+            const _bannerEn = (typeof state !== 'undefined' && state && state.lang === 'en');
             banner.innerHTML = `
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="background:#10B981; color:#0f172a; padding:2px 8px; border-radius:99px; font-weight:800; font-size:11px;">LIVE DEMO</span>
-                <span>Δοκιμαστική λειτουργία με προφορτωμένα δεδομένα.</span>
+                <span>${_bannerEn ? 'Demo mode with sample data preloaded.' : 'Δοκιμαστική λειτουργία με προφορτωμένα δεδομένα.'}</span>
               </div>
               <div style="display:flex; align-items:center; gap:10px;">
-                <button type="button" onclick="if(typeof openPremiumModal==='function') openPremiumModal();" style="background:#10B981; color:#0f172a; border:none; padding:5px 12px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer;">⚡ Απόκτηση PRO (14,99€)</button>
-                <button type="button" onclick="exitWebDemo()" style="background:rgba(255,255,255,0.1); color:#cbd5e1; border:1px solid rgba(255,255,255,0.2); padding:5px 10px; border-radius:8px; font-size:12px; cursor:pointer;">Έξοδος</button>
+                <button type="button" onclick="if(typeof openPremiumModal==='function') openPremiumModal();" style="background:#10B981; color:#0f172a; border:none; padding:5px 12px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer;">${_bannerEn ? '⚡ Get PRO (€14.99)' : '⚡ Απόκτηση PRO (14,99€)'}</button>
+                <button type="button" onclick="exitWebDemo()" style="background:rgba(255,255,255,0.1); color:#cbd5e1; border:1px solid rgba(255,255,255,0.2); padding:5px 10px; border-radius:8px; font-size:12px; cursor:pointer;">${_bannerEn ? 'Exit' : 'Έξοδος'}</button>
               </div>
             `;
             document.body.prepend(banner);

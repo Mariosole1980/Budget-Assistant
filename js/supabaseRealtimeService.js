@@ -518,7 +518,7 @@ function handleRealtimeTransactionChange(payload) {
     }
 
     if (insertedByPartner) {
-      showSyncToast('📥 Νέα κίνηση προστέθηκε από άλλο μέλος', 3000);
+      showSyncToast(state.lang === 'en' ? '📥 A family member added a new transaction' : '📥 Νέα κίνηση προστέθηκε από άλλο μέλος', 3000);
     }
   }, _realtimeDebounceMs); // 300ms for partner events (near-instant), 5000ms for own bulk events (anti-flicker batching)
 }

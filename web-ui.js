@@ -104,7 +104,7 @@
         // Sidebar User Profile widget at bottom
         var userCard = document.createElement('div');
         userCard.className = 'desktop-sidebar-user-card';
-        userCard.setAttribute('title', 'Προφίλ & Ρυθμίσεις');
+        userCard.setAttribute('title', ((window.state && window.state.lang) === 'en') ? 'Profile & Settings' : 'Προφίλ & Ρυθμίσεις');
         userCard.innerHTML =
             '<div class="desktop-user-avatar" id="desktop-sidebar-avatar">' +
             '  <i class="fa-solid fa-user"></i>' +

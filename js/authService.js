@@ -1122,7 +1122,7 @@ function showPendingInviteCodePrompt(inviteCode) {
 
 function showPendingInvitationPrompt(invite) {
   if (!state.supabaseClient || !state.currentUser) return;
-  const familyName = invite.family_groups ? invite.family_groups.name : 'Οικογένεια';
+  const familyName = invite.family_groups ? invite.family_groups.name : (state.lang === 'el' ? 'Οικογένεια' : 'Family');
   const confirmMsg = state.lang === 'el'
     ? `📬 Εκκρεμής πρόσκληση!\nΈχετε προσκληθεί να συνδεθείτε στην οικογένεια «${familyName}».\n\nΘέλετε να γίνετε μέλος αυτής της οικογένειας;`
     : `📬 Pending invitation!\nYou have been invited to join the family group "${familyName}".\n\nDo you want to join this family group?`;

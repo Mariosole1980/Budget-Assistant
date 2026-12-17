@@ -670,16 +670,16 @@
     var currSym = (typeof getCurrencySymbol === 'function') ? getCurrencySymbol() : '€';
     var formattedAmt = (typeof formatDisplayAmount === 'function') ? formatDisplayAmount(item.amount) : item.amount.toFixed(2);
 
-    if (bankEl) bankEl.textContent = item.bank || 'Τράπεζα';
+    if (bankEl) bankEl.textContent = item.bank || (isGreekUi() ? 'Τράπεζα' : 'Bank');
     if (amountEl) {
       amountEl.textContent = (item.type === 'income' ? '+ ' : '- ') + currSym + ' ' + formattedAmt;
       amountEl.style.color = item.type === 'income' ? '#10b981' : '#f87171';
     }
-    if (merchantEl) merchantEl.textContent = item.merchant || 'Συναλλαγή';
-    if (catEl) catEl.textContent = item.suggestedCategory || '📦 Διάφορα';
+    if (merchantEl) merchantEl.textContent = item.merchant || (isGreekUi() ? 'Συναλλαγή' : 'Transaction');
+    if (catEl) catEl.textContent = item.suggestedCategory || (isGreekUi() ? '📦 Διάφορα' : '📦 Other');
     if (cardEl) {
       if (item.cardSuffix) {
-        cardEl.textContent = 'Κάρτα: ' + item.cardSuffix;
+        cardEl.textContent = (isGreekUi() ? 'Κάρτα: ' : 'Card: ') + item.cardSuffix;
         cardEl.style.display = 'inline-block';
       } else {
         cardEl.style.display = 'none';
@@ -801,7 +801,9 @@
         }
 
         if (typeof showToast === 'function') {
-          showToast('✓ Προσυμπληρώθηκαν στοιχεία από ' + (tx.bank || 'την τράπεζα'));
+          showToast(isGreekUi()
+            ? '✓ Προσυμπληρώθηκαν στοιχεία από ' + (tx.bank || 'την τράπεζα')
+            : '✓ Details pre-filled from ' + (tx.bank || 'your bank'));
         }
       } catch (e) {
         console.warn('[BankNotificationService] Failed to populate transaction modal:', e);

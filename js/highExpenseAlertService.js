@@ -52,7 +52,7 @@ function checkHighExpenseAlert(transaction) {
 
     let body = '';
     if (isPartner) {
-      const who = partnerName ? `Ο/Η ${partnerName}` : (state.lang === 'el' ? 'Μέλος της οικογένειας' : 'A family member');
+      const who = partnerName ? (state.lang === 'el' ? `Ο/Η ${partnerName}` : partnerName) : (state.lang === 'el' ? 'Μέλος της οικογένειας' : 'A family member');
       body = state.lang === 'el'
         ? `${who} καταχώρησε δαπάνη ${formatCurrency(amount)} (${catName}) που υπερβαίνει το όριο των ${formatCurrency(limit)}.`
         : `${who} logged an expense of ${formatCurrency(amount)} (${catName}), exceeding the limit of ${formatCurrency(limit)}.`;

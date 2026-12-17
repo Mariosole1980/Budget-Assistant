@@ -100,11 +100,83 @@
     if (label && build != null) {
       label = label.replace(/v\d+/, 'v' + build);
     }
-    return label || ('Έκδοση 1.0.0 (build v' + (build != null ? build : '?') + ')');
+    return label || ((appState.lang === 'en' ? 'Version' : 'Έκδοση') + ' 1.0.0 (build v' + (build != null ? build : '?') + ')');
   }
 
-  function applyLanguage(lang) {
+  // ---------------------------------------------------------------------------
+  // Runtime language change => one reload.
+  // applyLanguage() rewrites data-i18n markup and updateUI() redraws the main
+  // lists, but many modules draw their HTML once (sign-in choices, web lock
+  // rows, family-notification row, category picker, desktop sidebar, empty
+  // states with render caches…). After a switch those stayed in the old
+  // language. Reloading once with the new language saved redraws everything
+  // from scratch, including modules added later. The open tab / settings page
+  // is restored after the reload.
+  // ---------------------------------------------------------------------------
+  const LANG_RELOAD_KEY = 'i18n_lang_reload_restore';
+
+  function isAppBooted() {
+    return typeof window !== 'undefined' && window._appLoaded === true;
+  }
+
+  function scheduleLanguageReload(lang, toastMsg) {
+    if (typeof window === 'undefined' || !window.location || typeof window.location.reload !== 'function') return;
     const appState = getState();
+    let subscreenOpen = false;
+    try {
+      const modal = document.getElementById('settings-subscreen-modal');
+      subscreenOpen = !!(modal && (modal.classList.contains('active') || modal.style.display === 'flex'));
+    } catch (_) { }
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(LANG_RELOAD_KEY, JSON.stringify({
+          lang: lang,
+          tab: appState.activeTab || null,
+          subscreen: subscreenOpen ? (window._currentSettingsSubscreenId || null) : null,
+          titleKey: subscreenOpen ? (window._currentSettingsSubscreenTitleKey || null) : null,
+          toast: toastMsg || null
+        }));
+      }
+    } catch (_) { }
+    if (window._langReloadTimer) clearTimeout(window._langReloadTimer);
+    window._langReloadTimer = setTimeout(function () {
+      try { window.location.reload(); } catch (_) { }
+    }, 150);
+  }
+
+  // Called once after boot: brings the user back to where they switched language.
+  function restoreAfterLanguageReload() {
+    let saved = null;
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const raw = sessionStorage.getItem(LANG_RELOAD_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(LANG_RELOAD_KEY);
+      saved = JSON.parse(raw);
+    } catch (_) { return; }
+    if (!saved || saved.lang !== getState().lang) return;
+    setTimeout(function () {
+      const w = typeof window !== 'undefined' ? window : {};
+      try {
+        const sw = typeof switchTab === 'function' ? switchTab : w.switchTab;
+        if (saved.tab && typeof sw === 'function') sw(saved.tab, true);
+      } catch (_) { }
+      try {
+        const open = typeof openSettingsSubscreen === 'function' ? openSettingsSubscreen : w.openSettingsSubscreen;
+        if (saved.subscreen && typeof open === 'function') open(saved.subscreen, saved.titleKey, true);
+      } catch (_) { }
+      try {
+        const toast = typeof showSyncToast === 'function' ? showSyncToast : w.showSyncToast;
+        if (saved.toast && typeof toast === 'function') toast(saved.toast, 2500);
+      } catch (_) { }
+    }, 400);
+  }
+
+  function applyLanguage(lang, opts) {
+    const appState = getState();
+    const prevLang = appState.lang;
+    // Decide before anything is redrawn: a real change after boot reloads once.
+    const reloadAfter = !!(prevLang && prevLang !== lang && isAppBooted() && !(opts && opts.noReload));
     appState.lang = lang;
     try {
       if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
@@ -159,6 +231,13 @@
       const key = el.getAttribute('data-i18n-placeholder');
       const translation = trans[lang] ? trans[lang][key] : null;
       if (translation) el.placeholder = translation;
+    });
+
+    // Update elements with data-i18n-aria (aria-label)
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria');
+      const translation = trans[lang] ? trans[lang][key] : null;
+      if (translation) el.setAttribute('aria-label', translation);
     });
 
     // Update settings subscreen title and subtitle if active
@@ -246,6 +325,8 @@
     } else if (typeof window !== 'undefined' && typeof window.updatePremiumUI === 'function') {
       window.updatePremiumUI();
     }
+
+    if (reloadAfter) scheduleLanguageReload(lang, opts && opts.toast);
   }
 
   function updateOTADiagnostic() {
@@ -277,8 +358,9 @@
         localStorage.setItem('app_lang_user_set', 'true');
       }
     } catch (_) { }
-    applyLanguage(nextLang);
     const msg = nextLang === 'en' ? '🇬🇧 Switched to English' : '🇬🇷 Αλλαγή σε Ελληνικά';
+    // The toast is shown again after the reload that a language change triggers.
+    applyLanguage(nextLang, { toast: msg });
     if (typeof showSyncToast === 'function') {
       showSyncToast(msg, 2500);
     } else if (typeof window !== 'undefined' && typeof window.showSyncToast === 'function') {
@@ -341,6 +423,7 @@
     parseBuildNumber: parseBuildNumber,
     getActiveBuildLabel: getActiveBuildLabel,
     applyLanguage: applyLanguage,
+    restoreAfterLanguageReload: restoreAfterLanguageReload,
     updateOTADiagnostic: updateOTADiagnostic,
     toggleLanguageSetting: toggleLanguageSetting,
     detectGeoLanguage: detectGeoLanguage,

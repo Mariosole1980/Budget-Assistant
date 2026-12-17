@@ -17,6 +17,11 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Picks the Greek or English variant for the current UI language.
+  function L(el, en) {
+    return (typeof state !== 'undefined' && state && state.lang === 'en') ? en : el;
+  }
+
   var rootObj = (typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : {})));
   var window = rootObj;
   var windowObj = rootObj;
@@ -598,7 +603,10 @@ function updateSafeToSpendUI() {
   if (dailyEl) dailyEl.textContent = `${currSym} ${formatDisplayAmount(stsResult.safeDaily)}`;
   if (weeklyEl) weeklyEl.textContent = `${currSym} ${formatDisplayAmount(stsResult.safeWeekly)}`;
   if (subtitleEl) {
-    subtitleEl.textContent = `${stsResult.daysRemaining} ημέρες απομένουν • Μετά από πάγιες (${currSym} ${formatDisplayAmount(unpaidBills)})`;
+    subtitleEl.textContent = L(
+      `${stsResult.daysRemaining} ημέρες απομένουν • Μετά από πάγιες (${currSym} ${formatDisplayAmount(unpaidBills)})`,
+      `${stsResult.daysRemaining} ${stsResult.daysRemaining === 1 ? 'day' : 'days'} left • After bills (${currSym} ${formatDisplayAmount(unpaidBills)})`
+    );
   }
 
   if (badgeEl) {
@@ -811,11 +819,11 @@ function openSafeToSpendModal() {
   const modalDays = document.getElementById('modal-sts-days');
 
   if (modalDaily) modalDaily.textContent = `${currSym} ${formatDisplayAmount(sts.safeDaily)}`;
-  if (modalWeekly) modalWeekly.textContent = `ή ${currSym} ${formatDisplayAmount(sts.safeWeekly)} για αυτή την εβδομάδα`;
+  if (modalWeekly) modalWeekly.textContent = L(`ή ${currSym} ${formatDisplayAmount(sts.safeWeekly)} για αυτή την εβδομάδα`, `or ${currSym} ${formatDisplayAmount(sts.safeWeekly)} this week`);
   if (modalBal) modalBal.textContent = `${currSym} ${formatDisplayAmount(stsInputs.balance)}`;
   if (modalBills) modalBills.textContent = `- ${currSym} ${formatDisplayAmount(stsInputs.unpaidBills)}`;
   if (modalPool) modalPool.textContent = `${currSym} ${formatDisplayAmount(sts.discretionaryPool)}`;
-  if (modalDays) modalDays.textContent = `${sts.daysRemaining} ημέρες`;
+  if (modalDays) modalDays.textContent = L(`${sts.daysRemaining} ημέρες`, `${sts.daysRemaining} ${sts.daysRemaining === 1 ? 'day' : 'days'}`);
 
   // The amount below is the month's discretionary pool (income/budgets minus
   // expenses), NOT the cash sitting in accounts. Label it accordingly.
@@ -991,9 +999,9 @@ function saveStsSavingsGoal() {
     const modalDays = document.getElementById('modal-sts-days');
 
     if (modalDaily) modalDaily.textContent = `${currSym} ${formatDisplayAmount(sts.safeDaily)}`;
-    if (modalWeekly) modalWeekly.textContent = `ή ${currSym} ${formatDisplayAmount(sts.safeWeekly)} για αυτή την εβδομάδα`;
+    if (modalWeekly) modalWeekly.textContent = L(`ή ${currSym} ${formatDisplayAmount(sts.safeWeekly)} για αυτή την εβδομάδα`, `or ${currSym} ${formatDisplayAmount(sts.safeWeekly)} this week`);
     if (modalPool) modalPool.textContent = `${currSym} ${formatDisplayAmount(sts.discretionaryPool)}`;
-    if (modalDays) modalDays.textContent = `${sts.daysRemaining} ημέρες`;
+    if (modalDays) modalDays.textContent = L(`${sts.daysRemaining} ημέρες`, `${sts.daysRemaining} ${sts.daysRemaining === 1 ? 'day' : 'days'}`);
   }
 
   renderStsSavingsRow(stsInputs);
@@ -1050,7 +1058,7 @@ function runWhatIfSimulation() {
     resBox.style.background = 'rgba(239, 68, 68, 0.15)';
     resBox.style.border = '1px solid rgba(239, 68, 68, 0.3)';
     resBox.style.color = '#f87171';
-    resBox.innerHTML = 'Παρακαλώ εισάγετε έγκυρο ποσό αγοράς.';
+    resBox.innerHTML = L('Παρακαλώ εισάγετε έγκυρο ποσό αγοράς.', 'Please enter a valid purchase amount.');
     return;
   }
 
@@ -1078,7 +1086,7 @@ function runWhatIfSimulation() {
     resBox.innerHTML = `
       <div style="font-weight: 800; color: #f87171; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <span>Μη Βιώσιμη Αγορά</span>
+        <span>${L('Μη Βιώσιμη Αγορά', 'Not affordable')}</span>
       </div>
       <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.4;">
         ${sim.recommendation}
@@ -1096,10 +1104,10 @@ function runWhatIfSimulation() {
     resBox.innerHTML = `
       <div style="font-weight: 800; color: ${accentColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
         <i class="fa-solid fa-circle-check"></i>
-        <span>${isTight ? 'Εφικτή αλλά απαιτείται προσοχή!' : 'Άνετη Αγορά!'}</span>
+        <span>${isTight ? L('Εφικτή αλλά απαιτείται προσοχή!', 'Affordable, but be careful!') : L('Άνετη Αγορά!', 'Comfortably affordable!')}</span>
       </div>
       <div style="font-size: 11.5px; color: #cbd5e1; line-height: 1.4;">
-        Το Safe-to-Spend θα πέσει από <span style="text-decoration: line-through; color: var(--text-muted);">${currSym} ${formatDisplayAmount(currState.safeDaily)}</span> σε <strong style="color: #fff;">${currSym} ${formatDisplayAmount(sim.newSafeDaily)} / ημέρα</strong>.
+        ${L('Το Safe-to-Spend θα πέσει από', 'Safe-to-Spend will drop from')} <span style="text-decoration: line-through; color: var(--text-muted);">${currSym} ${formatDisplayAmount(currState.safeDaily)}</span> ${L('σε', 'to')} <strong style="color: #fff;">${currSym} ${formatDisplayAmount(sim.newSafeDaily)} ${L('/ ημέρα', '/ day')}</strong>.
       </div>
     `;
   }
@@ -1183,7 +1191,7 @@ function renderSubscriptionsHub() {
               <span style="font-size: 14px;">⚡</span>
               <div style="display: flex; flex-direction: column; min-width: 0;">
                 <span style="font-size: 13px; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sug.note)}</span>
-                <span style="font-size: 11px; color: var(--text-secondary);">${currSym} ${formatDisplayAmount(sug.amount)} • Ημέρα ~${sug.suggestedDay}</span>
+                <span style="font-size: 11px; color: var(--text-secondary);">${currSym} ${formatDisplayAmount(sug.amount)} • ${L('Ημέρα', 'Day')} ~${sug.suggestedDay}</span>
               </div>
             </div>
             <button type="button" onclick="acceptDetectedSubscription(${idx})"

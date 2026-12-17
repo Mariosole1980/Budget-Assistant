@@ -55,7 +55,7 @@
         }
 
         if (typeof window.showSyncToast === 'function') {
-          window.showSyncToast((lang === 'el' ? 'Λήψη έκδοσης ' : 'Downloading version ') + (manifest.version || 'νέας') + '...', 10000);
+          window.showSyncToast((lang === 'el' ? 'Λήψη έκδοσης ' : 'Downloading version ') + (manifest.version || (lang === 'el' ? 'νέας' : 'new')) + '...', 10000);
         }
 
         const DOWNLOAD_TIMEOUT_MS = 90000;

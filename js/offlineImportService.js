@@ -90,27 +90,25 @@
         </div>
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <h3 id="offline-import-modal-title" style="margin: 0; font-size: 17px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', sans-serif;">
-            Διαχείριση Offline Κινήσεων
           </h3>
           <p id="offline-import-modal-desc" style="margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.45;">
-            Βρέθηκαν offline κινήσεις. Τι θέλετε να κάνετε για τον λογαριασμό σας;
           </p>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 4px;">
           <!-- Option 1: Sync to Cloud -->
           <button id="offline-import-btn-sync" class="btn btn-primary" style="padding: 13px 16px; font-size: 13.5px; font-weight: 700; border-radius: 14px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
             <i class="fa-solid fa-cloud-arrow-up"></i>
-            <span id="offline-import-btn-sync-text">Μεταφορά στον Λογαριασμό</span>
+            <span id="offline-import-btn-sync-text"></span>
           </button>
           <!-- Option 2: Keep Offline Only -->
           <button id="offline-import-btn-keep" class="btn btn-secondary" style="padding: 12px 16px; font-size: 13px; font-weight: 600; border-radius: 14px; width: 100%; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 8px;">
             <i class="fa-solid fa-floppy-disk"></i>
-            <span id="offline-import-btn-keep-text">Διατήρηση μόνο Offline</span>
+            <span id="offline-import-btn-keep-text"></span>
           </button>
           <!-- Option 3: Discard / Delete -->
           <button id="offline-import-btn-discard" class="btn btn-danger-outline" style="padding: 10px 16px; font-size: 12.5px; font-weight: 600; border-radius: 14px; width: 100%; border: 1px solid rgba(239,68,68,0.25); background: rgba(239,68,68,0.04); color: #ef4444; display: flex; align-items: center; justify-content: center; gap: 8px;">
             <i class="fa-solid fa-trash"></i>
-            <span id="offline-import-btn-discard-text">Διαγραφή</span>
+            <span id="offline-import-btn-discard-text"></span>
           </button>
         </div>
       </div>
