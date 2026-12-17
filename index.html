@@ -724,20 +724,67 @@
   <!-- Web start-up splash (same look as the Android one): covers the page until the
        saved totals and transactions are drawn, so "€ 0,00" never shows. Removed by
        window.hideBootSplash() (js/appInitService.js); a timer removes it regardless. -->
-  <div id="web-boot-splash" style="position:fixed;inset:0;z-index:2147483000;background:#0f121a;display:flex;align-items:center;justify-content:center;transition:opacity .28s ease">
-    <img src="assets/site/logo-mark-sm.png" alt="" width="104" height="87" style="display:block">
+  <style>
+    #web-boot-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse 60% 50% at 50% 45%,#16233a 0%,#0f121a 70%);transition:opacity .3s ease;font-family:Outfit,system-ui,sans-serif;text-align:center}
+    #web-boot-splash img{display:block;width:132px;height:auto;margin:0 auto;animation:wbs-in .5s ease both}
+    #web-boot-splash .wbs-name{margin-top:22px;font-size:34px;font-weight:800;letter-spacing:-.4px;color:#e8edf5;animation:wbs-in .5s .08s ease both}
+    #web-boot-splash .wbs-tag{margin:6px auto 0;max-width:380px;min-height:42px;padding:0 20px;line-height:21px;font-size:15px;color:#8b95a7;transition:opacity .22s ease;animation:wbs-in .5s .14s ease both}
+    #web-boot-splash .wbs-bar{position:relative;width:180px;height:4px;margin:14px auto 0;border-radius:4px;background:#222836;overflow:hidden}
+    #web-boot-splash .wbs-bar i{position:absolute;top:0;left:0;height:100%;width:45%;border-radius:4px;background:linear-gradient(90deg,#7c6af7,#38bdf8,#4ade80);animation:wbs-run 1.1s ease-in-out infinite}
+    @keyframes wbs-run{0%{transform:translateX(-100%)}100%{transform:translateX(230%)}}
+    @keyframes wbs-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    @media (max-width:520px){#web-boot-splash img{width:108px}#web-boot-splash .wbs-name{font-size:28px}}
+    @media (prefers-reduced-motion:reduce){#web-boot-splash *{animation:none!important}}
+  </style>
+  <div id="web-boot-splash" role="status" aria-label="Budget Assistant">
+    <div>
+      <img src="assets/site/splash-logo.webp" alt="" width="132" height="125">
+      <div class="wbs-name">Budget Assistant</div>
+      <div class="wbs-tag" id="wbs-tag"></div>
+      <div class="wbs-bar"><i></i></div>
+    </div>
   </div>
   <script>
     (function () {
       var el = document.getElementById("web-boot-splash");
       var c = window.Capacitor;
       if (c && typeof c.isNativePlatform === "function" && c.isNativePlatform()) { el.parentNode.removeChild(el); return; }
+      // A different line each time it opens; if the splash stays longer, the next one fades in.
+      (function () {
+        var en = false;
+        try { en = (localStorage.getItem("app_lang") || "el") === "en"; } catch (e) { }
+        var lines = en ? [
+          "Know every day how much you can spend.",
+          "See this month's bills before they arrive.",
+          "Paid by card? The transaction is recorded automatically.",
+          "At the end of the month you know where every euro went.",
+          "All your subscriptions together, in one list.",
+          "Shared costs with your partner, no more notes on paper.",
+          "The whole family in one shared budget."
+        ] : [
+          "Ξέρεις κάθε μέρα πόσα μπορείς να ξοδέψεις.",
+          "Τα πάγια του μήνα τα βλέπεις πριν έρθουν.",
+          "Πλήρωσες με κάρτα; Η κίνηση καταγράφεται αυτόματα.",
+          "Στο τέλος του μήνα ξέρεις πού πήγε κάθε ευρώ.",
+          "Οι συνδρομές σου όλες μαζί, σε μία λίστα.",
+          "Κοινά έξοδα με τον σύντροφό σου, χωρίς λογαριασμούς στο χαρτί.",
+          "Όλη η οικογένεια σε ένα κοινό ταμείο."
+        ];
+        var tag = document.getElementById("wbs-tag");
+        var i = Math.floor(Math.random() * lines.length);
+        tag.textContent = lines[i];
+        var t = setInterval(function () {
+          if (!document.getElementById("web-boot-splash")) { clearInterval(t); return; }
+          tag.style.opacity = "0";
+          setTimeout(function () { i = (i + 1) % lines.length; tag.textContent = lines[i]; tag.style.opacity = "1"; }, 220);
+        }, 1800);
+      })();
       window.hideBootSplash = function () {
         var s = document.getElementById("web-boot-splash");
         if (!s || s.dataset.leaving) return;
         s.dataset.leaving = "1";
         s.style.opacity = "0";
-        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 320);
+        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 340);
       };
       setTimeout(window.hideBootSplash, 6000);
     })();
