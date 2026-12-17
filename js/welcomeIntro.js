@@ -45,6 +45,9 @@
   }
 
   function currentEnv() {
+    // Anyone who has been signed in on this device has seen the app: the intro
+    // must not come back after they sign out.
+    if (store('cached_current_user') || store('auth_guest_mode') === 'true') store(SEEN_KEY, '1');
     var loc = typeof window !== 'undefined' ? window.location : { hash: '', search: '' };
     return {
       seen: store(SEEN_KEY) === '1',
