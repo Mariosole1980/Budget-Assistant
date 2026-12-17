@@ -319,3 +319,23 @@ nav .links{gap:20px;flex:none}
 .topbar .lang button{color:#cfe6f2}
 .topbar .lang button.on{background:#e8f4fb;color:#0e3a52}
 @media (max-width:900px){.topbar .tb-l{display:none}.topbar .wrap{height:40px}}
+
+/* Trust line under the hero buttons */
+.trust{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14.5px;color:var(--ink2)}
+.trust li{display:inline-flex;align-items:center;gap:8px}
+.trust svg{width:18px;height:18px;flex:none;fill:none;stroke:#4ade80;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hero .trust + .ios-add, .hero .trust ~ .small{margin-top:16px}
+
+/* iPhone: how to add the web app to the home screen */
+.ios-btn svg.fill{fill:currentColor;stroke:none;width:22px;height:22px}
+button.btn{border:0;cursor:pointer;font-family:inherit}
+.ios-add{margin-top:18px;background:var(--card2,#1d222c);border:1px solid rgba(56,189,248,.35);border-radius:16px;padding:16px 18px;max-width:520px}
+.ios-add[hidden]{display:none}
+.ios-add > b{display:block;font-size:15.5px;margin-bottom:10px}
+.ios-add ol{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.ios-add li{display:flex;align-items:center;gap:12px;font-size:14.5px;color:var(--ink2)}
+.ios-add li svg{width:34px;height:34px;padding:7px;border-radius:10px;background:rgba(56,189,248,.12);stroke:#7dd3fc;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ios-add li b{color:var(--ink)}
+.ios-add p{margin:12px 0 0;font-size:13px;color:var(--mute)}
+.is-ios .hero .btn.play:not(.ios-btn){display:none}
+.btn[hidden],.ios-btn[hidden]{display:none}
