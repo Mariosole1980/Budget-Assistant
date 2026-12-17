@@ -244,6 +244,11 @@
 
   // The first real screen is drawn (saved data, or sign-in): lift the web splash.
   if (typeof window !== 'undefined' && typeof window.hideBootSplash === 'function') {
+    // Web: build the desktop top bar and sidebar BEFORE the splash lifts, so the
+    // page doesn't re-lay out (and look like it grows) right after it appears.
+    if (document.documentElement.classList.contains('web-mode') && typeof window.initDesktopUI === 'function') {
+      try { window.initDesktopUI(); } catch (e) { console.error('[DesktopUI] early init failed:', e); }
+    }
     requestAnimationFrame(() => window.hideBootSplash());
   }
 

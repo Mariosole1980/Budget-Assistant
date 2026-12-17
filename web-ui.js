@@ -749,6 +749,8 @@
 
     function initDesktopUI() {
         if (!isWebMode()) return;
+        if (window._desktopUIInitDone) return; // may be called early (before the splash lifts) and again later
+        window._desktopUIInitDone = true;
 
         initDesktopSidebar();
         initDesktopTopbar();
