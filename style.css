@@ -15400,3 +15400,13 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
   .app-header .header-title-text { min-width: 0; line-height: 1.12; overflow-wrap: normal; }
   .app-header .header-actions { flex: none; }
 }
+
+/* iPhone (iOS 26): the search screen's top bar looked blurred/faded because
+   iOS treated it as page content under the status bar. Give the open overlay
+   a solid colour and no lingering transform, and an opaque header, like the
+   main app header that renders sharp. */
+@supports (-webkit-touch-callout: none) {
+  .search-overlay-container { background-color: #181b22 !important; }
+  .search-overlay-container.active { transform: none !important; }
+  .search-overlay-header-modern { background: #161a24 !important; }
+}
