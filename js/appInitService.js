@@ -368,6 +368,10 @@
   });
   window._appLoaded = true;
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
+  // Back to the tab / settings page the user was on before a language switch reloaded the app.
+  if (typeof I18nService !== 'undefined' && typeof I18nService.restoreAfterLanguageReload === 'function') {
+    I18nService.restoreAfterLanguageReload();
+  }
 
   // PREMIUM RETURN HANDLER: After Stripe Checkout redirects back with
   // ?premium=success, refresh the profile (server is the source of truth) so

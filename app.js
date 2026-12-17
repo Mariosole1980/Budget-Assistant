@@ -630,7 +630,7 @@ function getActiveBuildLabel() {
   var build = (typeof CURRENT_BUILD !== 'undefined') ? CURRENT_BUILD : null;
   return ((state.lang === 'en' ? 'Version' : 'Έκδοση') + ' 1.0.0 (build v' + (build != null ? build : '?') + ')');
 }
-function applyLanguage(lang) { return I18nService.applyLanguage(lang); }
+function applyLanguage(lang, opts) { return I18nService.applyLanguage(lang, opts); }
 function updateOTADiagnostic() { return I18nService.updateOTADiagnostic(); }
 function toggleLanguageSetting() { return I18nService.toggleLanguageSetting(); }
 function detectGeoLanguage() { return I18nService.detectGeoLanguage(); }

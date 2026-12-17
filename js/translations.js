@@ -987,7 +987,9 @@
         "ui_fmt_sub_csv": "Δεδομένα κειμένου",
         "ui_fmt_sub_pdf": "Αναφορά σε έγγραφο",
         "ui_fmt_sub_json": "Ακατέργαστα δεδομένα",
-        "ui_fmt_sub_ods": "Υπολογιστικό φύλλο OpenDocument"
+        "ui_fmt_sub_ods": "Υπολογιστικό φύλλο OpenDocument",
+        "ui_badge_json_backup": "Αντίγραφο JSON",
+        "ui_badge_pdf_document": "Έγγραφο PDF"
 },
       en: {
         "ai_check_title": "AI Financial Check",
@@ -1959,7 +1961,9 @@
         "ui_fmt_sub_csv": "Text Data",
         "ui_fmt_sub_pdf": "Document Report",
         "ui_fmt_sub_json": "Raw Data",
-        "ui_fmt_sub_ods": "OpenDocument Spreadsheet"
+        "ui_fmt_sub_ods": "OpenDocument Spreadsheet",
+        "ui_badge_json_backup": "JSON Backup",
+        "ui_badge_pdf_document": "PDF Document"
 }
     };
 
