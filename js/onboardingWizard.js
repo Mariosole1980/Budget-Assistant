@@ -542,33 +542,51 @@ async function handleHeaderDemoClick() {
 async function onboardingAddDemoData() {
   closeModal('onboarding-modal');
 
-  const getDemoDateISO = (day) => {
-    const y = new Date().getFullYear();
-    const m = String(new Date().getMonth() + 1).padStart(2, '0');
-    const d = String(Math.min(Math.max(1, day), 28)).padStart(2, '0');
-    return `${y}-${m}-${d}T12:00:00Z`;
+  // Demo dates: the last three months, never after today. Each sample row has a
+  // day of the month; in the current month only days up to today are used.
+  const _today = new Date();
+  const D = (day) => day; // the template keeps the day; real dates are set below
+  const isoFor = (y, m, day) => {
+    const last = new Date(y, m + 1, 0).getDate();
+    const d = String(Math.min(Math.max(1, day), last)).padStart(2, '0');
+    return `${y}-${String(m + 1).padStart(2, '0')}-${d}T12:00:00Z`;
   };
 
   const uid = state.currentUser ? state.currentUser.id : 'guest';
 
-  // 15 Realistic Transactions across current month
-  const demoTxs = [
-    { amount: 1850, type: 'income', category: '💼 Μισθοδοσία', subcategory: '', date: getDemoDateISO(1), note: 'Μηνιαίος μισθός', description: 'Τακτική μισθοδοσία', account_from: 'Bank Account', account_to: '' },
-    { amount: 320, type: 'income', category: '💻 Freelance', subcategory: '', date: getDemoDateISO(12), note: 'Πρόσθετο project', description: 'Έξτρα εργασία & συμβουλευτική', account_from: 'Bank Account', account_to: '' },
-    { amount: 450, type: 'expense', category: '🏠 Σπίτι', subcategory: 'Ενοίκιο', date: getDemoDateISO(2), note: 'Μηνιαίο ενοίκιο', description: 'Ενοίκιο κατοικίας', account_from: 'Bank Account', account_to: '' },
-    { amount: 115, type: 'expense', category: '🏠 Σπίτι', subcategory: 'Ρεύμα', date: getDemoDateISO(4), note: 'Εκκαθαριστικός ΔΕΗ', description: 'Λογαριασμός ηλεκτρικού ρεύματος', account_from: 'Card', account_to: '' },
-    { amount: 84.50, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Σουπερμάρκετ', date: getDemoDateISO(5), note: 'Εβδομαδιαία ψώνια', description: 'Σουπερμάρκετ προμήθειες', account_from: 'Card', account_to: '' },
-    { amount: 42.30, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Μανάβικο', date: getDemoDateISO(10), note: 'Μανάβικο & κρεοπωλείο', description: 'Φρέσκα φρούτα και κρέας', account_from: 'Card', account_to: '' },
-    { amount: 18.50, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Delivery', date: getDemoDateISO(14), note: 'Delivery πίτσες', description: 'Παραγγελία έτοιμου φαγητού', account_from: 'Card', account_to: '' },
-    { amount: 60, type: 'expense', category: '🚗 Μεταφορές', subcategory: 'Καύσιμα', date: getDemoDateISO(7), note: 'Βενζίνη', description: 'Γέμισμα ρεζερβουάρ', account_from: 'Card', account_to: '' },
-    { amount: 14, type: 'expense', category: '📦 Διάφορα', subcategory: 'Καφέδες', date: getDemoDateISO(8), note: 'Καφέδες εβδομάδας', description: 'Καθημερινοί καφέδες & σνακ', account_from: 'Cash', account_to: '' },
-    { amount: 28, type: 'expense', category: '🎉 Διασκέδαση', subcategory: 'Σινεμά', date: getDemoDateISO(11), note: 'Εισιτήρια σινεμά', description: 'Έξοδος σινεμά & ποπ κορν', account_from: 'Card', account_to: '' },
-    { amount: 17.98, type: 'expense', category: '📱 Συνδρομές', subcategory: 'Streaming', date: getDemoDateISO(9), note: 'Netflix & Spotify', description: 'Μηνιαίες ψηφιακές συνδρομές', account_from: 'Card', account_to: '' },
-    { amount: 24.50, type: 'expense', category: '💊 Υγεία', subcategory: 'Φαρμακείο', date: getDemoDateISO(13), note: 'Φάρμακα & βιταμίνες', description: 'Εποχιακά φάρμακα', account_from: 'Cash', account_to: '' },
-    { amount: 55, type: 'expense', category: '👕 Αγορές', subcategory: 'Ρούχα', date: getDemoDateISO(16), note: 'Αθλητικά ρούχα', description: 'Αγορά αθλητικού εξοπλισμού', account_from: 'Card', account_to: '' },
-    { amount: 35, type: 'expense', category: '🏋️ Γυμναστήριο', subcategory: 'Συνδρομή', date: getDemoDateISO(3), note: 'Μηνιαία συνδρομή', description: 'Συνδρομή γυμναστηρίου', account_from: 'Card', account_to: '' },
-    { amount: 200, type: 'transfer', category: 'Μεταφορά', subcategory: '', date: getDemoDateISO(18), note: 'Μεταφορά στην Αποταμίευση', description: 'Μηνιαία αποταμίευση', account_from: 'Bank Account', account_to: 'Card' }
+  // Sample month (day of month in `date`).
+  const demoTemplate = [
+    { amount: 1850, type: 'income', category: '💼 Μισθοδοσία', subcategory: '', date: D(1), note: 'Μηνιαίος μισθός', description: 'Τακτική μισθοδοσία', account_from: 'Bank Account', account_to: '' },
+    { amount: 320, type: 'income', category: '💻 Freelance', subcategory: '', date: D(12), note: 'Πρόσθετο project', description: 'Έξτρα εργασία & συμβουλευτική', account_from: 'Bank Account', account_to: '' },
+    { amount: 450, type: 'expense', category: '🏠 Σπίτι', subcategory: 'Ενοίκιο', date: D(2), note: 'Μηνιαίο ενοίκιο', description: 'Ενοίκιο κατοικίας', account_from: 'Bank Account', account_to: '' },
+    { amount: 115, type: 'expense', category: '🏠 Σπίτι', subcategory: 'Ρεύμα', date: D(4), note: 'Εκκαθαριστικός ΔΕΗ', description: 'Λογαριασμός ηλεκτρικού ρεύματος', account_from: 'Card', account_to: '' },
+    { amount: 84.50, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Σουπερμάρκετ', date: D(5), note: 'Εβδομαδιαία ψώνια', description: 'Σουπερμάρκετ προμήθειες', account_from: 'Card', account_to: '' },
+    { amount: 42.30, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Μανάβικο', date: D(10), note: 'Μανάβικο & κρεοπωλείο', description: 'Φρέσκα φρούτα και κρέας', account_from: 'Card', account_to: '' },
+    { amount: 18.50, type: 'expense', category: '🍔 Τρόφιμα', subcategory: 'Delivery', date: D(14), note: 'Delivery πίτσες', description: 'Παραγγελία έτοιμου φαγητού', account_from: 'Card', account_to: '' },
+    { amount: 60, type: 'expense', category: '🚗 Μεταφορές', subcategory: 'Καύσιμα', date: D(7), note: 'Βενζίνη', description: 'Γέμισμα ρεζερβουάρ', account_from: 'Card', account_to: '' },
+    { amount: 14, type: 'expense', category: '📦 Διάφορα', subcategory: 'Καφέδες', date: D(8), note: 'Καφέδες εβδομάδας', description: 'Καθημερινοί καφέδες & σνακ', account_from: 'Cash', account_to: '' },
+    { amount: 28, type: 'expense', category: '🎉 Διασκέδαση', subcategory: 'Σινεμά', date: D(11), note: 'Εισιτήρια σινεμά', description: 'Έξοδος σινεμά & ποπ κορν', account_from: 'Card', account_to: '' },
+    { amount: 17.98, type: 'expense', category: '📱 Συνδρομές', subcategory: 'Streaming', date: D(9), note: 'Netflix & Spotify', description: 'Μηνιαίες ψηφιακές συνδρομές', account_from: 'Card', account_to: '' },
+    { amount: 24.50, type: 'expense', category: '💊 Υγεία', subcategory: 'Φαρμακείο', date: D(13), note: 'Φάρμακα & βιταμίνες', description: 'Εποχιακά φάρμακα', account_from: 'Cash', account_to: '' },
+    { amount: 55, type: 'expense', category: '👕 Αγορές', subcategory: 'Ρούχα', date: D(16), note: 'Αθλητικά ρούχα', description: 'Αγορά αθλητικού εξοπλισμού', account_from: 'Card', account_to: '' },
+    { amount: 35, type: 'expense', category: '🏋️ Γυμναστήριο', subcategory: 'Συνδρομή', date: D(3), note: 'Μηνιαία συνδρομή', description: 'Συνδρομή γυμναστηρίου', account_from: 'Card', account_to: '' },
+    { amount: 200, type: 'transfer', category: 'ΜΕΤΑΦΟΡΑ', subcategory: '', date: D(18), note: 'Μεταφορά στην Αποταμίευση', description: 'Μηνιαία αποταμίευση', account_from: 'Bank Account', account_to: 'Other Bank' }
   ];
+
+  // Small, fixed variations so earlier months don't look identical.
+  const monthFactor = [1, 0.92, 1.07];
+  const demoTxs = [];
+  for (let back = 2; back >= 0; back--) {
+    const ref = new Date(_today.getFullYear(), _today.getMonth() - back, 1);
+    const y = ref.getFullYear(), m = ref.getMonth();
+    demoTemplate.forEach((t, i) => {
+      if (back === 0 && t.date > _today.getDate()) return; // nothing in the future
+      if (back === 1 && t.type === 'income' && t.amount === 320) return; // no side project that month
+      const fixed = t.type !== 'expense' || ['Ενοίκιο', 'Streaming', 'Συνδρομή'].includes(t.subcategory);
+      const amount = fixed ? t.amount : Math.round(t.amount * monthFactor[(i + back) % 3] * 100) / 100;
+      demoTxs.push(Object.assign({}, t, { amount, date: isoFor(y, m, t.date), _i: i }));
+    });
+  }
 
   // Notes/descriptions are shown as-is in the list, so give English users English
   // sample text (categories stay as the canonical stored names; they are translated
@@ -591,8 +609,8 @@ async function onboardingAddDemoData() {
       ['Monthly membership', 'Gym membership'],
       ['Transfer to savings', 'Monthly savings']
     ];
-    demoTxs.forEach((t, i) => {
-      if (enText[i]) { t.note = enText[i][0]; t.description = enText[i][1]; }
+    demoTxs.forEach((t) => {
+      if (enText[t._i]) { t.note = enText[t._i][0]; t.description = enText[t._i][1]; }
     });
   }
 
@@ -663,8 +681,8 @@ async function onboardingAddDemoData() {
     updateHeaderDemoBadge();
 
     const successMsg = state.lang === 'el'
-      ? '⚡ Είσοδος σε Demo Mode! (15 κινήσεις & 5 budgets)'
-      : '⚡ Entered Demo Mode! (15 transactions & 5 budgets)';
+      ? ('⚡ Είσοδος σε Demo Mode! (' + demoTxs.length + ' κινήσεις σε 3 μήνες & 5 budgets)')
+      : ('⚡ Entered Demo Mode! (' + demoTxs.length + ' transactions over 3 months & 5 budgets)');
     if (typeof showToast === 'function') showToast(successMsg, 'success');
   } catch (err) {
     console.error('Failed to pre-populate demo data:', err);
