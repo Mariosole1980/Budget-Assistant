@@ -69,7 +69,6 @@
   if (isIOS) {
     document.body.classList.add('is-ios');
     fixIosHomeScreenGap();
-    try { showIosGapDiagnostics(); } catch (e) { /* diagnostic only */ }
 
     // Global focusout listener to reset layout viewport panning when any input blurs on iOS
     document.addEventListener('focusout', (e) => {
@@ -696,49 +695,6 @@ function fixIosHomeScreenGap() {
   window.addEventListener('orientationchange', () => setTimeout(apply, 300));
   window.addEventListener('pageshow', apply);
 }
-// TEMPORARY diagnostic (iPhone Home Screen app only): shows the viewport numbers
-// under the version line in «Περισσότερα», so a screenshot tells us why the
-// bottom band appears on a given iPhone. Remove once the band is fixed.
-function showIosGapDiagnostics() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (!(window.navigator && window.navigator.standalone === true)) return;
-  const probe = (css) => {
-    const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;visibility:hidden;pointer-events:none;' + css;
-    document.body.appendChild(d);
-    const h = Math.round(d.getBoundingClientRect().height);
-    d.remove();
-    return h;
-  };
-  const render = () => {
-    const row = document.querySelector('.version-info-row');
-    if (!row) return;
-    let box = document.getElementById('ios-gap-diag');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'ios-gap-diag';
-      box.style.cssText = 'padding:4px 16px 12px;font:11px/1.5 ui-monospace,monospace;color:var(--text-muted);word-break:break-all;';
-      row.parentNode.insertBefore(box, row.nextSibling);
-    }
-    const nav = document.querySelector('.bottom-nav');
-    const nr = nav ? nav.getBoundingClientRect() : null;
-    const vv = window.visualViewport;
-    box.textContent = 'diag: scr ' + window.screen.width + 'x' + window.screen.height +
-      ' | inner ' + window.innerWidth + 'x' + window.innerHeight +
-      ' | client ' + document.documentElement.clientHeight +
-      ' | vv ' + (vv ? Math.round(vv.height) + '@' + Math.round(vv.offsetTop) : '-') +
-      ' | dvh ' + probe('height:100dvh') + ' lvh ' + probe('height:100lvh') + ' svh ' + probe('height:100svh') + ' vh ' + probe('height:100vh') +
-      ' | safeB ' + probe('height:env(safe-area-inset-bottom)') + ' safeT ' + probe('height:env(safe-area-inset-top)') +
-      ' | gap ' + (getComputedStyle(document.documentElement).getPropertyValue('--ios-gap') || '-').trim() +
-      ' fix ' + (document.body.classList.contains('ios-gap-fix') ? 1 : 0) +
-      ' | nav ' + (nr ? Math.round(nr.top) + '-' + Math.round(nr.bottom) : '-') +
-      ' | body ' + Math.round(document.body.getBoundingClientRect().height) +
-      ' | dpr ' + window.devicePixelRatio;
-  };
-  render();
-  setInterval(render, 2000);
-}
-
 if (typeof window !== 'undefined') {
   window.measureIosHomeScreenGap = measureIosHomeScreenGap;
 }
