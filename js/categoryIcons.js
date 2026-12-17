@@ -473,6 +473,13 @@
       return { iconClass: EMOJI_TO_FA_MAP[emoji], color, bgGlow: hexToRgba(color, 0.15), rawName };
     }
 
+    // Transfers: never guess from the name ("ΜΕΤΑΦΟΡΑ" would match "Μεταφορές",
+    // the transport category, and show a car). Use the transfer icon.
+    if (transType === 'transfer') {
+      const color = rawColor || '#3b82f6';
+      return { iconClass: 'fa-solid fa-arrow-right-arrow-left', color, bgGlow: hexToRgba(color, 0.15), rawName };
+    }
+
     // 4. Match cleaned category name by keywords
     if (norm) {
       if (norm.includes('σουπερ') || norm.includes('supermarket') || norm.includes('μαρκετ') || norm.includes('παντοπωλ') || norm.includes('μπακαλ')) {

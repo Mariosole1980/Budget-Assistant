@@ -691,7 +691,7 @@ function loadOfflineData() {
     // guest-owned sample data, not another account's private data. Without this, the
     // demo transactions/budgets are wiped the moment loadData() -> loadOfflineData()
     // runs right after they are created, so the Demo Mode appears broken for guests.
-    const isDemoItem = (it) => it && (it.is_demo || (it.id && String(it.id).startsWith('demo_')));
+    const isDemoItem = (it) => it && (it.is_demo || (it.id && String(it.id).startsWith('demo_')) || String(it.recurring_template_id || '').startsWith('demo_tpl_'));
     try {
       const cachedTxs = JSON.parse(localStorage.getItem('offline_transactions') || '[]');
       state.transactions = Array.isArray(cachedTxs) ? cachedTxs.filter(isDemoItem) : [];
@@ -721,7 +721,15 @@ function loadOfflineData() {
       console.warn('Failed to parse guest categories:', e);
       state.categories = getDefaultCategories();
     }
-    state.recurringTemplates = [];
+    // Only the demo fixed costs (no personal data) are kept for a guest.
+    try {
+      const cachedTemps = JSON.parse(localStorage.getItem('recurring_templates') || '[]');
+      state.recurringTemplates = Array.isArray(cachedTemps)
+        ? cachedTemps.filter(t => t && t.is_demo === true && String(t.id || '').startsWith('demo_tpl_'))
+        : [];
+    } catch (e) {
+      state.recurringTemplates = [];
+    }
     state.deletedRecurringDates = [];
     state.trashTransactions = [];
     state.notifications = [];

@@ -861,7 +861,17 @@ function initSupabaseAuth() {
       localStorage.removeItem('cached_user_profile');
       localStorage.removeItem('cached_family_profiles');
       localStorage.removeItem('cached_family_group');
+      // A guest keeps the demo they added (sample data, nothing personal);
+      // otherwise the demo disappeared on every refresh.
+      let keepDemoTxs = [];
+      if (localStorage.getItem('auth_guest_mode') === 'true') {
+        try {
+          const cachedTxs = JSON.parse(localStorage.getItem('offline_transactions') || '[]');
+          if (Array.isArray(cachedTxs)) keepDemoTxs = cachedTxs.filter(t => t && (t.is_demo === true || String(t.id || '').startsWith('demo_')));
+        } catch (e) { keepDemoTxs = []; }
+      }
       localStorage.removeItem('offline_transactions');
+      if (keepDemoTxs.length > 0) localStorage.setItem('offline_transactions', JSON.stringify(keepDemoTxs));
       localStorage.removeItem('offline_accounts');
       localStorage.removeItem('offline_categories');
       localStorage.removeItem('offline_transactions_owner');
