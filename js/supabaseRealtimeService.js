@@ -508,7 +508,7 @@ function handleRealtimeTransactionChange(payload) {
     // 5s debounce below still fires - leaving the reconnect batch re-render
     // UNCOVERED with transitions enabled. _isWithinResumeWindow() covers the full
     // reconnect window. Uses the reference-counted guard so guards never race.
-    const _inResumeWindow = _isWithinResumeWindow(_REALTIME_RESUME_GUARD_MS);
+    const _inResumeWindow = _isWithinResumeWindow(typeof _REALTIME_RESUME_GUARD_MS !== "undefined" ? _REALTIME_RESUME_GUARD_MS : 10000);
     if (_inResumeWindow) pushNoTransition();
     updateUI();
     if (_inResumeWindow) {
@@ -583,7 +583,7 @@ function handleRealtimeCategoryChange(payload) {
   // handleRealtimeTransactionChange (see there for details). Covers the full
   // 5s reconnect debounce window instead of the short-lived _appJustResumed flag.
   // Uses the reference-counted guard so overlapping guards never race.
-  const _inResumeWindow = _isWithinResumeWindow(_REALTIME_RESUME_GUARD_MS);
+  const _inResumeWindow = _isWithinResumeWindow(typeof _REALTIME_RESUME_GUARD_MS !== "undefined" ? _REALTIME_RESUME_GUARD_MS : 10000);
   if (_inResumeWindow) pushNoTransition();
   updateUI();
   if (_inResumeWindow) {

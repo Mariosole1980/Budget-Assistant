@@ -635,9 +635,11 @@ async function loadData() {
 
       if (typeof updateHeaderSyncIcon === 'function') updateHeaderSyncIcon('synced'); else if (typeof window !== 'undefined' && typeof window.updateHeaderSyncIcon === 'function') window.updateHeaderSyncIcon('synced');
       if (typeof calculateInitialBalances === 'function') calculateInitialBalances(); else if (typeof window !== 'undefined' && typeof window.calculateInitialBalances === 'function') window.calculateInitialBalances();
+      // The complete copy is in memory now: recurring occurrences may be
+      // created from here on (see recurringBaselineReady), in this render.
+      window._initialDataLoaded = true;
       pushNoTransition();
       if (typeof updateUI === 'function') updateUI(); else if (typeof window !== 'undefined' && typeof window.updateUI === 'function') window.updateUI();
-      window._initialDataLoaded = true;
       setTimeout(() => {
         popNoTransition();
       }, 1000);
