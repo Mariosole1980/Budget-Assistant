@@ -1036,3 +1036,32 @@ html.web-mode .desktop-sidebar-user-card {
     html.web-mode #trans-screen #ai-check-bar .ai-check-prompt span { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
     html.web-mode #trans-screen #ai-check-bar .ai-check-action { align-self: flex-start !important; margin-left: 46px !important; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Top bar on narrower windows: the content column may shrink, and    */
+/* the header buttons give up their labels step by step instead of   */
+/* running off the right edge.                                        */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+    html.web-mode #app-container,
+    html.web-mode .app-container { grid-template-columns: 250px minmax(0, 1fr) !important; }
+    html.web-mode .app-header .header-actions { min-width: 0 !important; flex-shrink: 1 !important; }
+    html.web-mode .app-header .app-title { flex-shrink: 0 !important; margin-right: 16px !important; }
+    html.web-mode .desktop-topbar-search { min-width: 0 !important; flex-shrink: 1 !important; }
+    html.web-mode .desktop-topbar-search span { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; min-width: 0 !important; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+    html.web-mode .app-header { padding: 0 22px !important; }
+    html.web-mode .desktop-topbar-search kbd { display: none !important; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+    html.web-mode .desktop-topbar-search span,
+    html.web-mode .header-site-btn span,
+    html.web-mode .header-ai-text { display: none !important; }
+    html.web-mode .desktop-topbar-search { padding: 8px 11px !important; }
+    html.web-mode .header-site-btn { padding: 0 9px !important; }
+}
+@media (min-width: 768px) and (max-width: 959px) {
+    html.web-mode .desktop-topbar-add span { display: none !important; }
+    html.web-mode .desktop-topbar-add { padding: 9px 12px !important; }
+}
