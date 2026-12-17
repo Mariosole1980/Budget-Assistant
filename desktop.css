@@ -1082,3 +1082,97 @@ html.web-mode .desktop-sidebar-user-card {
     html.web-mode .desktop-sidebar-logout i { width: 18px; text-align: center; }
 }
 html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
+
+/* ================================================================ */
+/* Web shell redesign (profile menu, sidebar tools, assistant panel,  */
+/* notepad page, overview width). Web only: html.web-mode.            */
+/* ================================================================ */
+@media (min-width: 768px) {
+    /* Header: website lives in the profile menu; uniform controls */
+    html.web-mode #header-site-btn { display: none !important; }
+    html.web-mode .app-header .header-actions { gap: 10px !important; }
+    html.web-mode #header-sync-icon {
+        width: 38px !important; height: 38px !important; border-radius: 10px !important;
+        border: 1px solid var(--border, #2a3140) !important; background: var(--bg-card, #1c2029) !important;
+    }
+    html.web-mode #header-ai-pill-btn {
+        height: 38px !important; border-radius: 10px !important; padding: 0 14px !important;
+        border: 1px solid rgba(129, 140, 248, 0.45) !important; background: rgba(129, 140, 248, 0.12) !important;
+        color: #c7cbff !important; font: 600 13.5px Inter, Commissioner, sans-serif !important;
+    }
+    html.web-mode #header-ai-pill-btn:hover { background: rgba(129, 140, 248, 0.22) !important; }
+    html.web-mode #user-profile-badge { cursor: pointer !important; }
+
+    /* Profile menu */
+    .web-profile-menu {
+        position: fixed; z-index: 12000; width: 264px; padding: 8px;
+        background: var(--bg-card, #1c2029); border: 1px solid var(--border, #2f3a4c); border-radius: 14px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); font-family: Inter, Commissioner, sans-serif;
+        animation: wpmIn .14s ease-out;
+    }
+    @keyframes wpmIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    .web-profile-menu .wpm-head { display: flex; gap: 10px; align-items: center; padding: 8px 8px 12px; border-bottom: 1px solid var(--border, #262c38); margin-bottom: 6px; }
+    .web-profile-menu .wpm-av { width: 36px; height: 36px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font: 700 13px Outfit, sans-serif; color: var(--text-primary, #e8edf5); background: #1f2633; border: 2px solid #4ade80; }
+    .web-profile-menu .wpm-id { min-width: 0; }
+    .web-profile-menu .wpm-id b { display: block; font-size: 13.5px; color: var(--text-primary, #e8edf5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .web-profile-menu .wpm-id small { display: block; font-size: 12px; color: var(--text-muted, #8b95a7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .web-profile-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary, #d7dde8); font: 500 13.5px Inter, Commissioner, sans-serif; cursor: pointer; text-align: left; }
+    .web-profile-menu button:hover { background: rgba(255, 255, 255, 0.06); }
+    .web-profile-menu button svg { width: 18px; height: 18px; flex: none; opacity: .85; }
+    .web-profile-menu .wpm-out { color: #f87171; }
+    .web-profile-menu hr { border: 0; border-top: 1px solid var(--border, #262c38); margin: 6px 0; }
+
+    /* Sidebar tools */
+    html.web-mode .desktop-sidebar-tools { margin: 18px 0 0; display: flex; flex-direction: column; gap: 2px; }
+    html.web-mode .desktop-sidebar-tools .dst-title { margin: 0 14px 6px; font: 700 10.5px Inter, sans-serif; letter-spacing: .1em; color: var(--text-muted, #5d6678); }
+    html.web-mode .desktop-sidebar-tools .dst-item {
+        display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-radius: 12px;
+        background: transparent; color: var(--text-secondary, #9aa4b5); font: 600 14px Inter, Commissioner, sans-serif; cursor: pointer; text-align: left;
+    }
+    html.web-mode .desktop-sidebar-tools .dst-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary, #e8edf5); }
+    html.web-mode .desktop-sidebar-tools .dst-item svg { width: 19px; height: 19px; flex: none; }
+
+    /* Visible sign-out in the user card */
+    html.web-mode .desktop-user-logout {
+        width: 34px; height: 34px; flex: none; border-radius: 9px; cursor: pointer;
+        border: 1px solid var(--border, #2f3a4c); background: rgba(255, 255, 255, 0.03); color: #f87171;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    html.web-mode .desktop-user-logout:hover { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); }
+    html.web-mode .desktop-user-logout svg { width: 17px; height: 17px; }
+
+    /* Assistant: a panel on the right, full height; the page stays visible */
+    html.web-mode #advisor-chat-modal {
+        justify-content: flex-end !important; align-items: stretch !important;
+        background: rgba(0, 0, 0, 0.25) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    html.web-mode #advisor-chat-modal > .modal-content {
+        width: 440px !important; max-width: 92vw !important; height: 100vh !important; max-height: 100vh !important;
+        margin: 0 !important; border-radius: 0 !important; border: 0 !important; border-left: 1px solid var(--border, #2a3140) !important;
+        box-shadow: -20px 0 50px rgba(0, 0, 0, 0.4) !important; transform: translateX(16px) !important;
+    }
+    html.web-mode #advisor-chat-modal.active > .modal-content { transform: none !important; }
+    html.web-mode #advisor-chat-modal .bottom-sheet-drag-handle { display: none !important; }
+
+    /* Notepad: a page over the content area instead of a small card */
+    html.web-mode #notes-manager-modal {
+        justify-content: flex-start !important; align-items: stretch !important;
+        padding: 68px 0 0 250px !important; background: rgba(0, 0, 0, 0.35) !important;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    html.web-mode #notes-manager-modal > .modal-content {
+        width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
+        margin: 0 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
+        transform: none !important; background: var(--app-bg, #181b22) !important;
+    }
+    html.web-mode #notes-manager-modal #notes-manager-list.grid-view,
+    html.web-mode #notes-manager-modal .notes-grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+    }
+
+    /* Overview: use the full width (the right column was cut off) */
+    html.web-mode #accounts-screen .accounts-scroll-content {
+        max-width: none !important;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) !important;
+    }
+}
