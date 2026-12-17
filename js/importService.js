@@ -32,7 +32,7 @@ function populateMappingSelect(selectId, headers, required) {
   sel.innerHTML = '';
   const emptyOpt = document.createElement('option');
   emptyOpt.value = '';
-  emptyOpt.textContent = required ? '— (απαιτείται)' : '—';
+  emptyOpt.textContent = required ? (state.lang === 'en' ? '— (required)' : '— (απαιτείται)') : '—';
   sel.appendChild(emptyOpt);
   headers.forEach((h, idx) => {
     const opt = document.createElement('option');

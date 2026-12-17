@@ -99,10 +99,14 @@
 
       setTimeout(function () {
         if (!document.body) return;
+        var _bounceEn = false;
+        try { _bounceEn = (localStorage.getItem('app_lang') || 'el') === 'en'; } catch (e) { }
         const subtitle = isBankCallback
-          ? 'Η τράπεζα συνδέθηκε και οι συναλλαγές συγχρονίζονται. Επιστρέψτε στην εφαρμογή:'
-          : 'Πατήστε παρακάτω για επιστροφή στην εφαρμογή:';
-        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#181b22;color:#fff;font-family:sans-serif;text-align:center;padding:24px;"><h2 style="color:#4ade80;margin-bottom:12px;">✅ Επιτυχής Σύνδεση!</h2><p style="color:#94a3b8;margin-bottom:28px;">' + subtitle + '</p><a href="' + customSchemeUrl + '" style="background:#4f46e5;color:#fff;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold;font-size:16px;box-shadow:0 4px 12px rgba(79,70,229,0.4);">📲 Άνοιγμα Εφαρμογής</a></div>';
+          ? (_bounceEn ? 'Your bank is connected and transactions are syncing. Return to the app:' : 'Η τράπεζα συνδέθηκε και οι συναλλαγές συγχρονίζονται. Επιστρέψτε στην εφαρμογή:')
+          : (_bounceEn ? 'Tap below to return to the app:' : 'Πατήστε παρακάτω για επιστροφή στην εφαρμογή:');
+        const successTitle = _bounceEn ? '✅ Signed in!' : '✅ Επιτυχής Σύνδεση!';
+        const openAppLabel = _bounceEn ? '📲 Open the app' : '📲 Άνοιγμα Εφαρμογής';
+        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#181b22;color:#fff;font-family:sans-serif;text-align:center;padding:24px;"><h2 style="color:#4ade80;margin-bottom:12px;">' + successTitle + '</h2><p style="color:#94a3b8;margin-bottom:28px;">' + subtitle + '</p><a href="' + customSchemeUrl + '" style="background:#4f46e5;color:#fff;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold;font-size:16px;box-shadow:0 4px 12px rgba(79,70,229,0.4);">' + openAppLabel + '</a></div>';
       }, 1800);
     })();
 
@@ -133,6 +137,15 @@
 
       window.showRecoveryMode = function (reason) {
         if (document.getElementById('recovery-overlay')) return;
+        var _recEn = false;
+        try { _recEn = (localStorage.getItem('app_lang') || 'el') === 'en'; } catch (e) { }
+        var _rec = _recEn ? {
+          title: 'Recovery Mode', err: 'Error:', reload: '🔄 Reload & get update', reset: '🗑️ Clear cache & reset',
+          loading: '⏳ Downloading update...', confirm: 'Are you sure you want to clear the app cache and settings to reset it?'
+        } : {
+          title: 'Λειτουργία Ανάκτησης (Recovery Mode)', err: 'Σφάλμα:', reload: '🔄 Επαναφόρτωση & Λήψη Ενημέρωσης', reset: '🗑️ Καθαρισμός Cache & Επαναφορά',
+          loading: '⏳ Λήψη ενημέρωσης...', confirm: 'Θέλετε σίγουρα να διαγράψετε την cache και τις ρυθμίσεις της εφαρμογής για επαναφορά;'
+        };
 
         // Remove the cold-start splash iframe so it never hides the recovery UI
         const coldStartFrame = document.getElementById('cold-start-frame');
@@ -150,13 +163,13 @@
         div.innerHTML = `
           <div style="max-width:440px;background:#161b22;padding:32px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.6);border:1px solid #30363d;">
             <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
-            <h2 id="recovery-title" onclick="handleRecoveryTitleTap()" style="margin:0 0 12px 0;color:#ff7b72;font-size:20px;font-weight:600;cursor:pointer;user-select:none;">Λειτουργία Ανάκτησης (Recovery Mode)</h2>
+            <h2 id="recovery-title" onclick="handleRecoveryTitleTap()" style="margin:0 0 12px 0;color:#ff7b72;font-size:20px;font-weight:600;cursor:pointer;user-select:none;">${_rec.title}</h2>
             <p style="font-size:14px;color:#8b949e;margin-bottom:24px;line-height:1.5;text-align:left;background:#0d1117;padding:12px;border-radius:6px;border:1px solid #30363d;font-family:monospace;word-break:break-all;">
-              <strong style="color:#ff7b72;">Σφάλμα:</strong> ${reason}
+              <strong style="color:#ff7b72;">${_rec.err}</strong> ${reason}
             </p>
             <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
-              <button id="recovery-reload-btn" onclick="handleRecoveryReload()" style="background:#2188ff;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">🔄 Επαναφόρτωση & Λήψη Ενημέρωσης</button>
-              <button onclick="clearCacheAndReset()" style="background:#da3637;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">🗑️ Καθαρισμός Cache & Επαναφορά</button>
+              <button id="recovery-reload-btn" onclick="handleRecoveryReload()" style="background:#2188ff;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">${_rec.reload}</button>
+              <button onclick="clearCacheAndReset()" style="background:#da3637;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">${_rec.reset}</button>
               ${devButton}
             </div>
             <div style="font-size:11px;color:#8b949e;">
@@ -167,7 +180,7 @@
 
         window.handleRecoveryReload = async function () {
           const btn = document.getElementById('recovery-reload-btn');
-          if (btn) btn.textContent = '⏳ Λήψη ενημέρωσης...';
+          if (btn) btn.textContent = _rec.loading;
           try {
             if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) {
               const manifestRes = await fetch("https://budget-assistant-pwa.pages.dev/version.json?_t=" + Date.now());
@@ -193,7 +206,7 @@
         };
 
         window.clearCacheAndReset = async function () {
-          if (confirm('Θέλετε σίγουρα να διαγράψετε την cache και τις ρυθμίσεις της εφαρμογής για επαναφορά;')) {
+          if (confirm(_rec.confirm)) {
             try {
               if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) {
                 await window.Capacitor.Plugins.CapacitorUpdater.reset();
@@ -960,13 +973,13 @@
         <button class="icon-btn" id="selection-cancel-btn" onclick="exitSelectionMode()">
           <i class="fa-solid fa-xmark"></i>
         </button>
-        <span id="selection-count">0 επιλεγμένα</span>
+        <span data-i18n="ui_selected_zero" id="selection-count">0 επιλεγμένα</span>
       </div>
       <div class="selection-bar-right">
-        <button class="icon-btn" id="selection-select-all-btn" onclick="toggleSelectAll()" title="Επιλογή όλων">
+        <button data-i18n-title="selection_select_all" class="icon-btn" id="selection-select-all-btn" onclick="toggleSelectAll()" title="Επιλογή όλων">
           <i class="fa-solid fa-check-double"></i>
         </button>
-        <button class="icon-btn text-danger" id="selection-delete-btn" onclick="deleteSelectedTransactions()"
+        <button data-i18n-title="selection_delete" class="icon-btn text-danger" id="selection-delete-btn" onclick="deleteSelectedTransactions()"
           title="Διαγραφή" style="color: var(--accent);">
           <i class="fa-solid fa-trash-can"></i>
         </button>
@@ -986,7 +999,7 @@
 
       <div class="header-actions">
         <!-- Compact Glowing Demo Mode Badge -->
-        <div id="header-demo-badge" class="header-demo-badge" onclick="handleHeaderDemoClick()"
+        <div data-i18n-title="ui_demo_exit_title" id="header-demo-badge" class="header-demo-badge" onclick="handleHeaderDemoClick()"
           title="Δοκιμαστική Λειτουργία (Demo) - Πατήστε για έξοδο" style="display: none;">
           <i class="fa-solid fa-bolt" style="font-size: 11px;"></i>
           <span>DEMO</span>
@@ -996,7 +1009,7 @@
           <!-- Initials like MB -->
         </div>
         <!-- Permanent Cloud Sync Status Icon -->
-        <button id="header-sync-icon" class="icon-btn header-sync-btn" onclick="forceSyncNow()"
+        <button data-i18n-title="label_cloud_account" id="header-sync-icon" class="icon-btn header-sync-btn" onclick="forceSyncNow()"
           title="Λογαριασμός Cloud" style="position:relative;">
           <i class="fa-solid fa-cloud" id="header-sync-cloud-icon"></i>
           <span id="header-sync-dot" style="
@@ -1008,7 +1021,7 @@
           "></span>
         </button>
         <!-- Unified AI Assistant Pill (Option 2C: Minimal Message Concierge) -->
-        <button id="header-ai-pill-btn" class="header-ai-pill-btn" onclick="openAdvisorChat()"
+        <button data-i18n-aria="voice_ai_title" data-i18n-title="voice_ai_title" id="header-ai-pill-btn" class="header-ai-pill-btn" onclick="openAdvisorChat()"
           title="Οικονομικός Βοηθός" aria-label="Οικονομικός Βοηθός">
           <svg class="header-ai-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -1020,7 +1033,7 @@
         </button>
         <!-- Hidden Voice AI button fallback for programmatic shortcuts & tests -->
         <button id="header-voice-ai-btn" style="display: none;" aria-hidden="true" onclick="openVoiceAIModal({ autoStart: true })"></button>
-        <button class="icon-btn" onclick="openSupabaseSettings()" title="Λογαριασμός Cloud" id="btn-cloud-settings"
+        <button data-i18n-title="label_cloud_account" class="icon-btn" onclick="openSupabaseSettings()" title="Λογαριασμός Cloud" id="btn-cloud-settings"
           style="display: none;">
           <i class="fa-solid fa-cloud"></i>
         </button>
@@ -1050,14 +1063,14 @@
         <div class="stats-header-bar">
           <div class="month-selector">
             <button class="icon-btn" id="period-prev"><i class="fa-solid fa-chevron-left"></i></button>
-            <span id="current-period-title" style="cursor: pointer; font-size: 15px; font-weight: 700;">Μαΐ 2026</span>
+            <span id="current-period-title" style="cursor: pointer; font-size: 15px; font-weight: 700;"></span>
             <button class="icon-btn" id="period-next"><i class="fa-solid fa-chevron-right"></i></button>
           </div>
           <div style="display: flex; gap: 8px;">
-            <button class="icon-btn" id="trans-calendar-btn" title="Ημερολόγιο Cash Flow" onclick="openCashFlowCalendarModal()">
+            <button data-i18n-title="cash_flow_calendar_title" class="icon-btn" id="trans-calendar-btn" title="Ημερολόγιο Cash Flow" onclick="openCashFlowCalendarModal()">
               <i class="fa-solid fa-calendar-days" style="font-size: 16px; color: var(--accent);"></i>
             </button>
-            <button class="icon-btn" id="trans-search-btn" title="Αναζήτηση" onclick="openSearchOverlay()">
+            <button data-i18n-title="tx_search_category" class="icon-btn" id="trans-search-btn" title="Αναζήτηση" onclick="openSearchOverlay()">
               <i class="fa-solid fa-magnifying-glass" style="font-size: 18px;"></i>
             </button>
           </div>
@@ -1079,7 +1092,7 @@
           </div>
         </div>
         <!-- Safe-to-Spend Smart Status Bar (Option B) -->
-        <div id="ai-check-bar" class="ai-check-bar" onclick="handleStsBarClick()" style="cursor: pointer;" role="button" aria-label="Ημερήσιο Περιθώριο Δαπανών">
+        <div data-i18n-aria="ui_daily_spend_margin" id="ai-check-bar" class="ai-check-bar" onclick="handleStsBarClick()" style="cursor: pointer;" role="button" aria-label="Ημερήσιο Περιθώριο Δαπανών">
           <div class="ai-check-content">
             <div class="ai-check-badge">
               <i class="fa-solid fa-shield-halved"></i>
@@ -1091,7 +1104,7 @@
               </div>
               <div class="ai-check-prompt" id="ai-check-prompt-text">
                 <span id="trans-sts-daily-val" class="trans-sts-daily-amount">€ 0,00</span>
-                <span id="trans-sts-subtitle" class="trans-sts-subtitle-text">• υπολογισμός...</span>
+                <span data-i18n="ui_bullet_calculating" id="trans-sts-subtitle" class="trans-sts-subtitle-text">• υπολογισμός...</span>
               </div>
             </div>
           </div>
@@ -1124,14 +1137,14 @@
         <div class="stats-header-bar">
           <div class="month-selector">
             <button class="icon-btn" id="stats-period-prev"><i class="fa-solid fa-chevron-left"></i></button>
-            <span id="stats-period-title" style="cursor: pointer; font-size: 15px; font-weight: 700;">Μαΐ 2026</span>
+            <span id="stats-period-title" style="cursor: pointer; font-size: 15px; font-weight: 700;"></span>
             <button class="icon-btn" id="stats-period-next"><i class="fa-solid fa-chevron-right"></i></button>
           </div>
 
           <div class="stats-header-controls" style="display: flex; gap: 12px; align-items: center;">
             <div class="stats-period-dropdown-container" style="position: relative;">
               <button class="stats-period-btn" id="stats-period-dropdown-btn">
-                <span class="stats-btn-text">Μηνιαία</span> <i class="fa-solid fa-chevron-down"></i>
+                <span data-i18n="stats_period_monthly" class="stats-btn-text">Μηνιαία</span> <i class="fa-solid fa-chevron-down"></i>
               </button>
               <div class="stats-dropdown-menu" id="stats-period-dropdown-menu">
                 <div class="stats-dropdown-item" data-value="weekly" data-i18n="stats_period_weekly">Εβδομαδιαία</div>
@@ -1234,7 +1247,7 @@
               <div class="chart-wrapper">
                 <canvas id="statsChart"></canvas>
                 <div id="chart-center-val" class="chart-center-val" style="display: none;">
-                  <div id="chart-center-title" class="chart-center-title">Έξοδα</div>
+                  <div data-i18n="summary_expense" id="chart-center-title" class="chart-center-title">Έξοδα</div>
                   <div id="chart-center-amount" class="chart-center-amount">€ 0,00</div>
                 </div>
               </div>
@@ -1317,7 +1330,7 @@
             <div id="multi-currency-net-worth-row"
               style="display: none; border-radius: 14px; border: 1px solid var(--border); padding: 10px 14px; margin-bottom: 2px; background: rgba(16,185,129,0.05);">
               <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Καθαρή Αξία (όλοι οι
+                <span data-i18n="ui_net_worth_all_accounts" style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Καθαρή Αξία (όλοι οι
                   λογαριασμοί)</span>
                 <span id="multi-currency-net-worth-val"
                   style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap;">€
@@ -1335,21 +1348,21 @@
                 </div>
                 <div class="safe-to-spend-amount-group">
                   <span id="sts-daily-val" class="sts-daily-amount">€ 0,00</span>
-                  <span class="sts-daily-suffix">/ ημέρα</span>
+                  <span data-i18n="ui_per_day" class="sts-daily-suffix">/ ημέρα</span>
                 </div>
-                <div class="sts-subtitle" id="sts-subtitle">Υπολογισμός...</div>
+                <div data-i18n="ui_calculating" class="sts-subtitle" id="sts-subtitle">Υπολογισμός...</div>
                 <div class="sts-subs-pill" id="sts-subs-pill" onclick="event.stopPropagation(); openSubscriptionsHubModal();" style="display: none; align-items: center; gap: 5px; margin-top: 5px; font-size: 11px; font-weight: 600; color: #a78bfa; background: rgba(167, 139, 250, 0.12); padding: 2px 8px; border-radius: 8px; border: 1px solid rgba(167, 139, 250, 0.25); width: fit-content;">
                   <i class="fa-solid fa-arrows-rotate" style="font-size: 10px;"></i>
-                  <span id="sts-subs-pill-text">0 Πάγια Εκκρεμούν</span>
+                  <span data-i18n="ui_bills_pending_zero" id="sts-subs-pill-text">0 Πάγια Εκκρεμούν</span>
                   <span style="opacity: 0.7;">➔</span>
                 </div>
               </div>
               <div class="safe-to-spend-right">
                 <div class="sts-meter" id="sts-meter">
-                  <div class="sts-meter-label">Εβδομάδα</div>
+                  <div data-i18n="tx_rec_weekly" class="sts-meter-label">Εβδομάδα</div>
                   <div id="sts-weekly-val" class="sts-weekly-val">€ 0,00</div>
                 </div>
-                <span class="sts-action-link">Ανάλυση & What-If ➔</span>
+                <span data-i18n="ui_analysis_whatif_link" class="sts-action-link">Ανάλυση & What-If ➔</span>
               </div>
             </div>
 
@@ -1364,15 +1377,15 @@
                     <i class="fa-solid fa-shield-heart"></i>
                   </div>
                   <div class="runway-title-text">
-                    <span class="runway-main-title" id="runway-card-title">Στόχος Αποταμίευσης &amp; Μαξιλάρι</span>
-                    <span class="runway-sub-title" id="runway-card-subtitle">Ετήσια Πορεία &amp; Ανεξαρτησία</span>
+                    <span data-i18n="ui_runway_card_title" class="runway-main-title" id="runway-card-title">Στόχος Αποταμίευσης &amp; Μαξιλάρι</span>
+                    <span data-i18n="ui_runway_card_subtitle" class="runway-sub-title" id="runway-card-subtitle">Ετήσια Πορεία &amp; Ανεξαρτησία</span>
                   </div>
                 </div>
 
                 <!-- Financial Health Score Badge (taps open FHS breakdown directly) -->
-                <div class="runway-health-badge" id="runway-health-badge" onclick="event.stopPropagation(); openFinancialHealthModal('breakdown');" title="Ανάλυση Οικονομικής Υγείας">
+                <div data-i18n-title="ui_fin_health_analysis" class="runway-health-badge" id="runway-health-badge" onclick="event.stopPropagation(); openFinancialHealthModal('breakdown');" title="Ανάλυση Οικονομικής Υγείας">
                   <span class="runway-health-dot" id="runway-health-dot"></span>
-                  <span class="runway-health-label" id="runway-health-label">Σκορ:</span>
+                  <span data-i18n="ui_score_label" class="runway-health-label" id="runway-health-label">Σκορ:</span>
                   <span class="runway-health-score" id="runway-health-score-val">--</span>
                   <i class="fa-solid fa-chevron-right" style="font-size: 9px; opacity: 0.6; margin-left: 2px;"></i>
                 </div>
@@ -1384,13 +1397,13 @@
                 <div class="runway-metric-box">
                   <div class="runway-metric-label">
                     <i class="fa-solid fa-umbrella" style="color: #38bdf8;"></i>
-                    <span id="runway-months-label">Μαξιλάρι Ασφαλείας</span>
+                    <span data-i18n="ui_safety_runway" id="runway-months-label">Μαξιλάρι Ασφαλείας</span>
                   </div>
                   <div class="runway-metric-value-wrap">
                     <span class="runway-metric-num" id="runway-months-val">0,0</span>
-                    <span class="runway-metric-unit" id="runway-months-unit">Μήνες</span>
+                    <span data-i18n="ui_months" class="runway-metric-unit" id="runway-months-unit">Μήνες</span>
                   </div>
-                  <div class="runway-metric-subtext" id="runway-months-sub">Βασική επιβίωση χωρίς έσοδα</div>
+                  <div data-i18n="ui_runway_basic_survival" class="runway-metric-subtext" id="runway-months-sub">Βασική επιβίωση χωρίς έσοδα</div>
                 </div>
 
                 <div class="runway-metric-divider"></div>
@@ -1399,13 +1412,13 @@
                 <div class="runway-metric-box">
                   <div class="runway-metric-label">
                     <i class="fa-solid fa-bullseye" style="color: #34d399;"></i>
-                    <span id="runway-goal-label">Αποταμίευση Έτους</span>
+                    <span data-i18n="ui_year_savings" id="runway-goal-label">Αποταμίευση Έτους</span>
                   </div>
                   <div class="runway-metric-value-wrap">
                     <span class="runway-metric-num" id="runway-saved-val">€ 0</span>
                     <span class="runway-metric-target" id="runway-target-val">/ € 0</span>
                   </div>
-                  <div class="runway-metric-subtext" id="runway-target-sub">0% του ετήσιου στόχου</div>
+                  <div data-i18n="ui_annual_target_zero" class="runway-metric-subtext" id="runway-target-sub">0% του ετήσιου στόχου</div>
                 </div>
               </div>
 
@@ -1420,11 +1433,11 @@
               <div class="runway-milestone-footer" id="runway-milestone-footer">
                 <div class="runway-milestone-pill" id="runway-milestone-pill">
                   <span class="milestone-badge-icon" id="runway-milestone-icon">🏆</span>
-                  <span class="milestone-badge-title" id="runway-milestone-title">Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)</span>
-                  <span class="milestone-badge-status" id="runway-milestone-status">Σε εξέλιξη</span>
+                  <span data-i18n="ui_milestone1_title" class="milestone-badge-title" id="runway-milestone-title">Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)</span>
+                  <span data-i18n="ui_in_progress" class="milestone-badge-status" id="runway-milestone-status">Σε εξέλιξη</span>
                 </div>
                 <div class="runway-details-cta">
-                  <span>Ανάλυση</span>
+                  <span data-i18n="sts_bar_action">Ανάλυση</span>
                   <i class="fa-solid fa-arrow-right" style="font-size: 10px;"></i>
                 </div>
               </div>
@@ -1529,7 +1542,7 @@
               <span id="profile-avatar-letters">MA</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0;">
-              <span id="profile-user-name"
+              <span data-i18n="ui_user" id="profile-user-name"
                 style="font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary);">Χρήστης</span>
               <span id="profile-user-email"
                 style="font-size: 12.5px; color: var(--text-secondary); word-break: break-all;">email@example.com</span>
@@ -1552,10 +1565,10 @@
                   <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;">
                     <span class="settings-item-label" data-i18n="settings_premium_title"
                       style="font-weight:800; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-main);">Budget Assistant PRO</span>
-                    <span id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">Για όλο το σπίτι · ετήσιο ή εφάπαξ</span>
+                    <span data-i18n="ui_premium_household_sub" id="hub-premium-subtitle" style="font-size:12px;color:var(--text-secondary);">Για όλο το σπίτι · ετήσιο ή εφάπαξ</span>
                   </div>
                 </div>
-                <span id="hub-premium-badge"
+                <span data-i18n="btn_upgrade_pro" id="hub-premium-badge"
                   style="font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;background:rgba(var(--accent-rgb),0.15);color:var(--accent);border:1px solid rgba(var(--accent-rgb),0.35);flex-shrink:0;">Αναβάθμισε</span>
                 <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;margin-left:4px;"></i>
               </div>
@@ -1652,9 +1665,9 @@
                     <i class="fa-solid fa-calendar-days" style="color:#6366f1;font-size:16px;"></i>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;">
-                    <span class="settings-item-label"
+                    <span data-i18n="cash_flow_calendar_title" class="settings-item-label"
                       style="font-weight:700; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-primary);">Ημερολόγιο Cash Flow</span>
-                    <span style="font-size:12px;color:var(--text-secondary);">Πρόβλεψη υπολοίπου, λογαριασμοί &amp; ημερήσια ροή</span>
+                    <span data-i18n="ui_cashflow_menu_desc" style="font-size:12px;color:var(--text-secondary);">Πρόβλεψη υπολοίπου, λογαριασμοί &amp; ημερήσια ροή</span>
                   </div>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;"></i>
@@ -1841,7 +1854,7 @@
       </button>
 
       <!-- Floating Action Button for Quick Notepad -->
-      <button class="fab-note" id="fab-note-btn" title="Σημειωματάριο" style="display: none;">
+      <button data-i18n-title="ui_notepad" class="fab-note" id="fab-note-btn" title="Σημειωματάριο" style="display: none;">
         <i class="fa-solid fa-note-sticky"></i>
       </button>
 
@@ -1890,7 +1903,7 @@
                 class="fa-solid fa-xmark"></i></button>
             <h3 class="modal-title" id="modal-trans-title" data-i18n="tx_title_new">Νέα κίνηση</h3>
             <div class="modal-header-actions txv2-header-actions">
-              <button type="button" id="trans-delete-btn" class="icon-btn txv2-icon-btn txv2-icon-danger" style="display: none;"
+              <button data-i18n-title="selection_delete" type="button" id="trans-delete-btn" class="icon-btn txv2-icon-btn txv2-icon-danger" style="display: none;"
                 title="Διαγραφή" aria-label="Delete"><i class="fa-solid fa-trash-can"></i></button>
               <button type="button" id="trans-ai-scan-btn" class="icon-btn txv2-icon-btn txv2-icon-ai"
                 onclick="triggerReceiptAIScan(event)" data-i18n-title="tx_ai_scan" title="Σάρωση απόδειξης με AI" aria-label="AI receipt scan"><i
@@ -1939,7 +1952,7 @@
               <div class="form-row-value-container txv2-amount-inner">
                 <span class="currency-symbol currency-symbol-tappable txv2-currency"
                   onclick="event.stopPropagation(); openCurrencyPickerModal();"></span>
-                <input type="text" id="trans-amount" class="form-row-input txv2-amount-input" placeholder="0,00" readonly
+                <input data-i18n-aria="row_amount" type="text" id="trans-amount" class="form-row-input txv2-amount-input" placeholder="0,00" readonly
                   inputmode="none" onfocus="this.blur()" aria-label="Ποσό">
               </div>
             </div>
@@ -2001,7 +2014,7 @@
                         επιλογή</span>
                     </div>
                   </div>
-                  <input type="text" id="trans-subcategory-custom" class="form-row-input"
+                  <input data-i18n-placeholder="placeholder_type_new_sub" type="text" id="trans-subcategory-custom" class="form-row-input"
                     placeholder="Πληκτρολογήστε νέα υποκατηγορία" style="display: none; flex: 1;">
                   <button type="button" id="btn-cancel-custom-sub" class="icon-btn"
                     style="display: none; font-size: 14px; margin-left: 8px;" onclick="hideSubcategorySelect()"><i
@@ -2062,7 +2075,7 @@
               <div class="txv2-field-main">
                 <label class="form-row-label" data-i18n="tx_row_repeat">Επανάληψη / Δόσεις</label>
                 <div class="form-row-value-container">
-                  <button type="button" id="btn-rep-inst" class="txv2-repeat-value">Μία φορά</button>
+                  <button data-i18n="tx_rec_once" type="button" id="btn-rep-inst" class="txv2-repeat-value">Μία φορά</button>
                 </div>
               </div>
               <i class="fa-solid fa-chevron-right txv2-chevron"></i>
@@ -2195,12 +2208,12 @@
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: 8px;">
-            <button type="button" class="icon-btn" id="notes-view-toggle-btn" onclick="toggleNotesViewMode()"
+            <button data-i18n-title="ui_toggle_view" type="button" class="icon-btn" id="notes-view-toggle-btn" onclick="toggleNotesViewMode()"
               style="font-size: 14px; color: var(--text-secondary); background: var(--overlay-050); border: 1px solid var(--border); border-radius: 8px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer;"
               title="Εναλλαγή προβολής">
               <i class="fa-solid fa-border-all"></i>
             </button>
-            <button type="button" class="icon-btn" onclick="openNotesTrashModal()"
+            <button data-i18n-title="notes_trash_title" type="button" class="icon-btn" onclick="openNotesTrashModal()"
               style="position: relative; font-size: 14px; color: var(--text-secondary); background: var(--overlay-050); border: 1px solid var(--border); border-radius: 8px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer;"
               title="Κάδος Σημειώσεων">
               <i class="fa-solid fa-trash-can"></i>
@@ -2321,7 +2334,7 @@
               style="padding: 5px 12px; font-size: 12px; border-radius: 8px; font-weight: 600; display: flex; align-items: center; gap: 5px; background: var(--overlay-060); border: 1px solid var(--border); cursor: pointer;">
               <i class="fa-solid fa-globe"></i> <span id="user-guide-lang-label">EN</span>
             </button>
-            <button onclick="closeModal('user-guide-modal')"
+            <button data-i18n-title="btn_close" onclick="closeModal('user-guide-modal')"
               style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;"
               title="Κλείσιμο">✕</button>
           </div>
@@ -2487,15 +2500,15 @@
               <i id="settings-subscreen-icon" class="fa-solid fa-palette"></i>
             </div>
             <div style="min-width:0; flex:1;">
-              <div id="settings-subscreen-title"
+              <div data-i18n="settings_pref_title" id="settings-subscreen-title"
                 style="font-size:15px; font-weight:800; color:var(--text-primary); font-family:'Outfit',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 Προτιμήσεις Εφαρμογής</div>
-              <div id="settings-subscreen-subtitle"
+              <div data-i18n="settings_pref_desc" id="settings-subscreen-subtitle"
                 style="font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 Θέμα, κύριο νόμισμα &amp; έξυπνη συμπλήρωση</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('settings-subscreen-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('settings-subscreen-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -2596,7 +2609,7 @@
                   </div>
                   <div
                     style="display:flex; align-items:center; gap:8px; background:rgba(var(--accent-rgb,124,106,247),0.12); border:1px solid rgba(var(--accent-rgb,124,106,247),0.3); padding:7px 14px; border-radius:20px;">
-                    <span id="settings-font-size-display"
+                    <span data-i18n="ui_font_normal" id="settings-font-size-display"
                       style="font-size:13px; font-weight:800; color:var(--accent);">Κανονικό</span>
                     <i class="fa-solid fa-chevron-right" style="color:var(--accent); font-size:11px;"></i>
                   </div>
@@ -2656,7 +2669,7 @@
                   </div>
                   <div
                     style="display:flex; align-items:center; gap:8px; background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.25); padding:7px 14px; border-radius:20px;">
-                    <span id="settings-week-start-display"
+                    <span data-i18n="pref_week_start_mon" id="settings-week-start-display"
                       style="font-size:13px; font-weight:800; color:#10b981;">Δευτέρα</span>
                     <i class="fa-solid fa-chevron-right" style="color:#10b981; font-size:11px;"></i>
                   </div>
@@ -2690,9 +2703,9 @@
                 <div class="settings-list-item" onclick="openQuickStartModal(1)"
                   style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border, rgba(255,255,255,0.05)); margin:0; cursor:pointer;">
                   <div style="display:flex; flex-direction:column; gap:3px; flex:1; padding-right:12px;">
-                    <span class="settings-item-label"
+                    <span data-i18n="ui_qs_settings_title" class="settings-item-label"
                       style="font-weight:700; font-size:14px; color:var(--text-primary);">Ρύθμιση εισοδήματος &amp; παγίων</span>
-                    <span style="font-size:12px; color:var(--text-muted);">Υπολογισμός ημερήσιου ορίου εξόδων σε 1 λεπτό</span>
+                    <span data-i18n="ui_qs_settings_desc" style="font-size:12px; color:var(--text-muted);">Υπολογισμός ημερήσιου ορίου εξόδων σε 1 λεπτό</span>
                   </div>
                   <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
                 </div>
@@ -2753,9 +2766,9 @@
                 <div class="settings-list-item"
                   style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; margin:0; border-top:1px solid var(--border, rgba(255,255,255,0.05));">
                   <div style="display:flex; flex-direction:column; gap:3px; flex:1; padding-right:12px;">
-                    <span class="settings-item-label"
+                    <span data-i18n="ui_haptics_title" class="settings-item-label"
                       style="font-weight:700; font-size:14px; color:var(--text-primary);">Απτική Ανάδραση (Haptic Feedback)</span>
-                    <span style="font-size:12px; color:var(--text-muted);">Δονήσεις κατά το πάτημα κουμπιών, καρτελών και αποθήκευση</span>
+                    <span data-i18n="ui_haptics_desc" style="font-size:12px; color:var(--text-muted);">Δονήσεις κατά το πάτημα κουμπιών, καρτελών και αποθήκευση</span>
                   </div>
                   <label class="switch switch-amber">
                     <input type="checkbox" id="setting-haptic-toggle"
@@ -2873,7 +2886,7 @@
                     <div id="bank-notif-status" class="bank-notif-status" hidden>
                       <span id="bank-notif-status-pill" class="bank-notif-pill"></span>
                       <span id="bank-notif-status-meta" class="bank-notif-meta"></span>
-                      <button type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
+                      <button data-i18n="ui_enable" type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
                         onclick="openBankNotificationAccess()">Ενεργοποίηση</button>
                     </div>
                   </div>
@@ -3002,7 +3015,7 @@
               <div style="display:flex; flex-direction:column; flex:1;">
                 <span class="settings-item-label" style="font-weight:700; font-size:14px;"
                   data-i18n="item_sync_status">Κατάσταση Συγχρονισμού</span>
-                <span class="settings-item-value" id="sync-status-label"
+                <span data-i18n="sync_status_offline" class="settings-item-value" id="sync-status-label"
                   style="font-size:11.5px; margin-top:4px; color:var(--accent);">Τοπική Αποθήκευση</span>
               </div>
               <div id="sync-now-row" onclick="forceSyncNow()"
@@ -3147,7 +3160,7 @@
                       <span class="settings-item-label"
                         style="font-weight:700; font-size:14px; color:var(--text-primary);"
                         data-i18n="item_change_email">Αλλαγή Email</span>
-                      <span id="security-current-email-text"
+                      <span data-i18n="ui_manage_email" id="security-current-email-text"
                         style="font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Διαχείριση
                         διεύθυνσης email</span>
                     </div>
@@ -3256,7 +3269,7 @@
                   </div>
                   <div
                     style="display:flex; align-items:center; gap:8px; background:rgba(239,68,68,0.10); border:1px solid rgba(239,68,68,0.25); padding:7px 14px; border-radius:20px;">
-                    <span id="settings-auto-lock-display"
+                    <span data-i18n="ui_disabled" id="settings-auto-lock-display"
                       style="font-size:13px; font-weight:800; color:#ef4444;">Απενεργοποιημένο</span>
                     <i class="fa-solid fa-chevron-right" style="color:#ef4444; font-size:11px;"></i>
                   </div>
@@ -3468,7 +3481,7 @@
                   style="width:34px; height:34px; border-radius:10px; background:rgba(99,102,241,0.15); display:flex; align-items:center; justify-content:center;">
                   <i class="fa-solid fa-gauge-high" style="color:var(--primary); font-size:15px;"></i>
                 </div>
-                <span class="settings-item-label" style="color:var(--primary); font-weight:600; font-size:14px;">Πίνακας
+                <span data-i18n="ui_dashboard" class="settings-item-label" style="color:var(--primary); font-weight:600; font-size:14px;">Πίνακας
                   Ελέγχου</span>
               </div>
               <i class="fa-solid fa-chevron-right" style="color:var(--primary); font-size:12px;"></i>
@@ -3592,9 +3605,9 @@
         <div class="modal-body" style="padding: 16px 14px; box-sizing: border-box; overflow-x: hidden;">
           <!-- Big Daily Display -->
           <div style="text-align: center; padding: 16px 12px; background: linear-gradient(145deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.6) 100%); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 18px; margin-bottom: 14px; box-sizing: border-box;">
-            <div style="font-size: 11.5px; font-weight: 700; color: #a7f3d0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Ασφαλες για Ξοδεμα Σημερα</div>
+            <div data-i18n="ui_safe_to_spend_today" style="font-size: 11.5px; font-weight: 700; color: #a7f3d0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Ασφαλες για Ξοδεμα Σημερα</div>
             <div id="modal-sts-daily-val" style="font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px; word-break: break-word;">€ 0,00</div>
-            <div id="modal-sts-weekly-val" style="font-size: 12.5px; font-weight: 600; color: #34d399; margin-top: 2px; word-break: break-word;">ή € 0,00 για αυτή την εβδομάδα</div>
+            <div data-i18n="ui_or_zero_this_week" id="modal-sts-weekly-val" style="font-size: 12.5px; font-weight: 600; color: #34d399; margin-top: 2px; word-break: break-word;">ή € 0,00 για αυτή την εβδομάδα</div>
           </div>
 
           <!-- Mathematical Breakdown -->
@@ -3604,17 +3617,17 @@
               <span id="modal-sts-balance" style="font-weight: 700; color: #fff; flex-shrink: 0;">€ 0,00</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; color: #f87171; gap: 6px;">
-              <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">- Επερχόμενες Πάγιες Εντολές Μήνα:</span>
+              <span data-i18n="ui_sts_upcoming_bills" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">- Επερχόμενες Πάγιες Εντολές Μήνα:</span>
               <span id="modal-sts-bills" style="font-weight: 700; flex-shrink: 0;">- € 0,00</span>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; color: #60a5fa; cursor: pointer; padding: 4px 6px; border-radius: 8px; transition: background 0.15s; gap: 6px;" onclick="toggleStsSavingsGoalEditor()" title="Κλικ για ορισμό ή αλλαγή στόχου αποταμίευσης" onmouseover="this.style.background='rgba(96, 165, 250, 0.08)'" onmouseout="this.style.background='transparent'">
+            <div data-i18n-title="ui_sts_set_goal_title" style="display: flex; justify-content: space-between; align-items: center; color: #60a5fa; cursor: pointer; padding: 4px 6px; border-radius: 8px; transition: background 0.15s; gap: 6px;" onclick="toggleStsSavingsGoalEditor()" title="Κλικ για ορισμό ή αλλαγή στόχου αποταμίευσης" onmouseover="this.style.background='rgba(96, 165, 250, 0.08)'" onmouseout="this.style.background='transparent'">
               <div style="display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;">
                 <span id="modal-sts-savings-label" data-i18n="sts_savings_goal_row_label" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Στόχος Αποταμίευσης (Μηνιαία δόση):</span>
                 <i class="fa-solid fa-pen-to-square" style="font-size: 11px; opacity: 0.75; flex-shrink: 0;"></i>
               </div>
               <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                 <span id="modal-sts-savings" style="font-weight: 700;">- € 0,00</span>
-                <span id="modal-sts-savings-btn" style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(96, 165, 250, 0.18); border: 1px solid rgba(96, 165, 250, 0.35); color: #93c5fd; transition: all 0.2s; white-space: nowrap;">Ορισμός</span>
+                <span data-i18n="sts_savings_set_btn" id="modal-sts-savings-btn" style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(96, 165, 250, 0.18); border: 1px solid rgba(96, 165, 250, 0.35); color: #93c5fd; transition: all 0.2s; white-space: nowrap;">Ορισμός</span>
               </div>
             </div>
             <div id="modal-sts-savings-progress" style="display: none; margin: 0 6px; padding: 6px 8px; border-radius: 8px; background: rgba(96, 165, 250, 0.07); border: 1px dashed rgba(96, 165, 250, 0.22); font-size: 10.5px; line-height: 1.4; color: #93c5fd;"></div>
@@ -3643,7 +3656,7 @@
               </div>
               <!-- Quick Preset Chips -->
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <span style="font-size: 10px; color: var(--text-muted); font-weight: 600;">Προτάσεις:</span>
+                <span data-i18n="ui_suggestions" style="font-size: 10px; color: var(--text-muted); font-weight: 600;">Προτάσεις:</span>
                 <button type="button" onclick="setStsSavingsInputValue(0)" style="padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 600; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; cursor: pointer;">0€</button>
                 <button type="button" onclick="setStsSavingsInputValue(50)" style="padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 600; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; cursor: pointer;">50€</button>
                 <button type="button" onclick="setStsSavingsInputValue(100)" style="padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 600; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; cursor: pointer;">100€</button>
@@ -3653,16 +3666,16 @@
               </div>
               <div id="sts-savings-annual-hint" style="font-size: 11px; color: #93c5fd; margin-top: 8px; display: flex; align-items: center; gap: 5px; opacity: 0.95;">
                 <i class="fa-solid fa-arrows-rotate" style="font-size: 10px;"></i>
-                <span id="sts-savings-annual-hint-text">Συγχρονίζεται αυτόματα με τον Στόχο Έτους στην Επισκόπηση</span>
+                <span data-i18n="ui_sts_annual_sync_hint" id="sts-savings-annual-hint-text">Συγχρονίζεται αυτόματα με τον Στόχο Έτους στην Επισκόπηση</span>
               </div>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-weight: 800; gap: 6px;">
-              <span style="color: #fff; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">= Ελεύθερο Ποσό για Έξοδα:</span>
+              <span data-i18n="ui_sts_free_amount" style="color: #fff; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">= Ελεύθερο Ποσό για Έξοδα:</span>
               <span id="modal-sts-pool" style="color: #34d399; flex-shrink: 0;">€ 0,00</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); margin-top: 2px; gap: 6px;">
-              <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Ημέρες που απομένουν στον μήνα:</span>
-              <span id="modal-sts-days" style="flex-shrink: 0;">0 ημέρες</span>
+              <span data-i18n="ui_sts_days_left_month" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Ημέρες που απομένουν στον μήνα:</span>
+              <span data-i18n="ui_zero_days" id="modal-sts-days" style="flex-shrink: 0;">0 ημέρες</span>
             </div>
           </div>
 
@@ -3671,17 +3684,17 @@
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
               <div style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: #fbbf24;">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Προσομοιωτής Αγορών (What-If)</span>
+                <span data-i18n="ui_whatif_title">Προσομοιωτής Αγορών (What-If)</span>
               </div>
               <span id="sts-sim-pro-badge" style="font-size: 9.5px; font-weight: 800; background: #fbbf24; color: #0f172a; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; transition: all 0.2s;">PRO</span>
             </div>
-            <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.4;">
+            <div data-i18n="ui_whatif_desc" style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.4;">
               Θέλετε να αγοράσετε κάτι; Δείτε αν σας παίρνει πριν το πληρώσετε:
             </div>
             <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
-              <input type="number" id="sts-sim-amount" placeholder="Ποσό π.χ. 300" onkeydown="if(event.key==='Enter'){event.preventDefault();runWhatIfSimulation();}"
+              <input data-i18n-placeholder="ui_whatif_placeholder" type="number" id="sts-sim-amount" placeholder="Ποσό π.χ. 300" onkeydown="if(event.key==='Enter'){event.preventDefault();runWhatIfSimulation();}"
                 style="flex: 1; min-width: 0; padding: 10px 12px; font-size: 13.5px; font-weight: 700; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 12px; color: #fff; outline: none; box-sizing: border-box;">
-              <button type="button" onclick="runWhatIfSimulation()"
+              <button data-i18n="ai_check_btn" type="button" onclick="runWhatIfSimulation()"
                 style="padding: 10px 16px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; border: none; border-radius: 12px; cursor: pointer; flex-shrink: 0; white-space: nowrap; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);">
                 <i class="fa-solid fa-calculator" style="margin-right: 5px;"></i>Έλεγχος
               </button>
@@ -3705,7 +3718,7 @@
           <!-- Bottom CTA for Premium (dynamically toggled if user already has PRO) -->
           <button id="sts-premium-cta-btn" type="button" onclick="closeModal('safe-to-spend-modal'); openPremiumModal('safetospend');" style="width: 100%; padding: 12px 10px; border-radius: 14px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none; font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3); box-sizing: border-box; text-align: center; line-height: 1.3;">
             <i class="fa-solid fa-crown" style="flex-shrink: 0;"></i>
-            <span style="white-space: normal;">Ξεκλείδωσε την πλήρη πρόβλεψη με το PRO (€14,99)</span>
+            <span data-i18n="ui_sts_unlock_pro" style="white-space: normal;">Ξεκλείδωσε την πλήρη πρόβλεψη με το PRO (€14,99)</span>
           </button>
         </div>
       </div>
@@ -3724,7 +3737,7 @@
               <i class="fa-solid fa-building-columns"></i>
             </div>
             <div>
-              <div style="font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px;">Αυτοματη Καταγραφη</div>
+              <div data-i18n="ui_auto_record" style="font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px;">Αυτοματη Καταγραφη</div>
               <h3 id="bank-tx-review-bank" style="margin: 0; font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 800; color: #fff;">Eurobank</h3>
             </div>
           </div>
@@ -3736,31 +3749,31 @@
         <div class="modal-body" style="padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; text-align: center;">
           <!-- Amount Display -->
           <div>
-            <div style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px;">Ποσό Συναλλαγής</div>
+            <div data-i18n="ui_tx_amount" style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px;">Ποσό Συναλλαγής</div>
             <div id="bank-tx-review-amount" style="font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 900; color: #f87171; letter-spacing: -0.5px;">- € 0,00</div>
           </div>
 
           <!-- Merchant / Note Card -->
           <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: var(--text-secondary);">Έμπορος:</span>
+              <span data-i18n="ui_merchant" style="font-size: 12px; color: var(--text-secondary);">Έμπορος:</span>
               <span id="bank-tx-review-merchant" style="font-size: 13px; font-weight: 700; color: #fff;">MIKEL</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: var(--text-secondary);">Προτεινόμενη Κατηγορία:</span>
-              <span id="bank-tx-review-category" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">Καφές / Έξω</span>
+              <span data-i18n="ui_suggested_category" style="font-size: 12px; color: var(--text-secondary);">Προτεινόμενη Κατηγορία:</span>
+              <span id="bank-tx-review-category" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);"></span>
             </div>
-            <div id="bank-tx-review-card" style="font-size: 11px; color: var(--text-muted); text-align: right; display: none;">Κάρτα: ...1234</div>
+            <div id="bank-tx-review-card" style="font-size: 11px; color: var(--text-muted); text-align: right; display: none;"></div>
           </div>
 
           <!-- Action Buttons -->
           <div style="display: flex; gap: 10px; margin-top: 4px;">
-            <button type="button" onclick="BankNotificationService.dismissTransaction()" style="flex: 1; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
+            <button data-i18n="ui_dismiss" type="button" onclick="BankNotificationService.dismissTransaction()" style="flex: 1; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
               Απόρριψη
             </button>
             <button type="button" onclick="BankNotificationService.acceptTransaction()" style="flex: 1.5; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, #0284c7, #0ea5e9); border: none; color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);">
               <i class="fa-solid fa-check"></i>
-              <span>Καταχώρηση</span>
+              <span data-i18n="ui_record">Καταχώρηση</span>
             </button>
           </div>
         </div>
@@ -3785,10 +3798,10 @@
         <div class="su-head">
           <div class="su-head-ic"><i class="fa-solid fa-scale-balanced"></i></div>
           <div style="flex:1;min-width:0;">
-            <div class="su-head-t">Ποιος χρωστάει σε ποιον</div>
-            <div class="su-head-s">Μόνο τα κοινά έξοδα</div>
+            <div data-i18n="ui_who_owes_whom" class="su-head-t">Ποιος χρωστάει σε ποιον</div>
+            <div data-i18n="ui_shared_expenses_only" class="su-head-s">Μόνο τα κοινά έξοδα</div>
           </div>
-          <button type="button" class="su-close" onclick="closeModal('settle-up-modal')" aria-label="Κλείσιμο">✕</button>
+          <button data-i18n-aria="btn_close" type="button" class="su-close" onclick="closeModal('settle-up-modal')" aria-label="Κλείσιμο">✕</button>
         </div>
         <div class="modal-body su-body" id="settle-up-root"></div>
       </div>
@@ -3881,7 +3894,7 @@
                 Προγραμματισμένα έξοδα, έσοδα &amp; πάγιες εντολές</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('recurring-templates-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('recurring-templates-modal')"
             style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-light); color: var(--text-muted); width: 32px; height: 32px; border-radius: 10px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -3919,7 +3932,7 @@
                 Ιστορικό κινήσεων &amp; όνομα επανάληψης</div>
             </div>
           </div>
-          <button type="button" onclick="closeRecurringDetailsModal()"
+          <button data-i18n-title="btn_close" type="button" onclick="closeRecurringDetailsModal()"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -3981,7 +3994,7 @@
                 Προγραμματισμός &amp; συχνότητα</div>
             </div>
           </div>
-          <button type="button" onclick="closeRecurringEditModal()"
+          <button data-i18n-title="btn_close" type="button" onclick="closeRecurringEditModal()"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -4005,7 +4018,7 @@
               style="display: flex; align-items: center; justify-content: space-between; padding: 14px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border-light, rgba(255,255,255,0.08)); cursor: pointer; transition: all 0.2s; margin-top: 6px;">
               <div style="display: flex; align-items: center; gap: 10px;">
                 <i class="fa-regular fa-calendar-days" style="color: var(--accent); font-size: 16px;"></i>
-                <span id="recurring-edit-start-label"
+                <span data-i18n="select_date" id="recurring-edit-start-label"
                   style="font-size: 14.5px; font-weight: 600; color: var(--text-primary); font-family: 'Outfit', sans-serif;">Επιλογή
                   ημερομηνίας...</span>
               </div>
@@ -4062,7 +4075,7 @@
                 style="display: flex; align-items: center; justify-content: space-between; padding: 14px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border-light, rgba(255,255,255,0.08)); cursor: pointer; transition: all 0.2s;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                   <i class="fa-regular fa-calendar-days" style="color: var(--accent); font-size: 16px;"></i>
-                  <span id="recurring-edit-end-label"
+                  <span data-i18n="select_date" id="recurring-edit-end-label"
                     style="font-size: 14.5px; font-weight: 600; color: var(--text-primary); font-family: 'Outfit', sans-serif;">Επιλογή
                     ημερομηνίας...</span>
                 </div>
@@ -4076,7 +4089,7 @@
           <div id="recurring-edit-summary"
             style="background: rgba(var(--accent-rgb), 0.08); border: 1px dashed rgba(var(--accent-rgb), 0.3); border-radius: 12px; padding: 12px; margin-top: 4px; font-size: 13px; color: var(--text-primary); text-align: center; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Outfit', sans-serif;">
             <i class="fa-solid fa-circle-info" style="color: var(--accent);"></i>
-            <span id="recurring-edit-summary-text">Θα δημιουργούνται: Κάθε μήνα για πάντα</span>
+            <span data-i18n="ui_recurring_summary_default" id="recurring-edit-summary-text">Θα δημιουργούνται: Κάθε μήνα για πάντα</span>
           </div>
         </div>
         <div class="modal-footer"
@@ -4113,7 +4126,7 @@
                 Επαναφορά ή οριστική διαγραφή συναλλαγών</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('trash-bin-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('trash-bin-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -4225,7 +4238,7 @@
 
               <!-- Import Progress Section -->
               <div id="import-progress-section" style="display:none; margin-top:18px;">
-                <div id="import-phase-label"
+                <div data-i18n="ui_preparing" id="import-phase-label"
                   style="font-size:13px; font-weight:700; color:var(--accent); margin-bottom:8px; text-align:center;">
                   Προετοιμασία...</div>
                 <div
@@ -4316,7 +4329,7 @@
           <span class="search-overlay-title" data-i18n="label_search" style="margin-left: 0;">Αναζήτηση</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <button class="icon-btn search-select-mode-btn" id="search-select-mode-btn" onclick="toggleSearchSelectMode()"
+          <button data-i18n="btn_select" class="icon-btn search-select-mode-btn" id="search-select-mode-btn" onclick="toggleSearchSelectMode()"
             style="font-size: 13px; font-weight: 600; color: var(--text-secondary); background: none; border: 1px solid var(--border); border-radius: 12px; padding: 6px 12px; cursor: pointer; min-height: 32px; max-height: 32px; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">Επιλογή</button>
           <button class="icon-btn search-settings-btn-modern" id="search-toggle-btn"
             onclick="toggleSearchFiltersPanel()"><i class="fa-solid fa-sliders"></i></button>
@@ -4328,19 +4341,19 @@
         <!-- Hidden inputs for backend compatibility -->
         <div style="display: none;">
           <select id="search-filter-type" onchange="handleSearchChange()">
-            <option value="">Όλοι οι τύποι</option>
-            <option value="expense">Έξοδο</option>
-            <option value="income">Έσοδο</option>
-            <option value="transfer">Μεταφορά</option>
+            <option data-i18n="search_all_types" value="">Όλοι οι τύποι</option>
+            <option data-i18n="type_tab_expense" value="expense">Έξοδο</option>
+            <option data-i18n="type_tab_income" value="income">Έσοδο</option>
+            <option data-i18n="type_tab_transfer" value="transfer">Μεταφορά</option>
           </select>
           <select id="search-filter-account" onchange="handleSearchChange()">
-            <option value="">Όλοι οι τρόποι πληρωμής</option>
+            <option data-i18n="ui_all_payment_methods" value="">Όλοι οι τρόποι πληρωμής</option>
           </select>
           <select id="search-filter-category" onchange="handleSearchChange()">
-            <option value="">Όλες οι κατηγορίες</option>
+            <option data-i18n="label_all_categories" value="">Όλες οι κατηγορίες</option>
           </select>
           <select id="search-filter-subcategory" onchange="handleSearchChange()">
-            <option value="">Όλες</option>
+            <option data-i18n="notes_filter_all" value="">Όλες</option>
           </select>
           <input type="number" id="search-filter-amount-min" step="0.01" oninput="debouncedSearchChange()">
           <input type="number" id="search-filter-amount-max" step="0.01" oninput="debouncedSearchChange()">
@@ -4348,9 +4361,9 @@
           <input type="date" id="search-filter-date-end" onchange="handleSearchChange()">
           <input type="hidden" id="search-filter-member" onchange="handleSearchChange()" value="">
           <select id="search-filter-photo" onchange="handleSearchChange()">
-            <option value="">Όλες οι συναλλαγές</option>
-            <option value="has_photo">Με απόδειξη</option>
-            <option value="no_photo">Χωρίς απόδειξη</option>
+            <option data-i18n="photo_all" value="">Όλες οι συναλλαγές</option>
+            <option data-i18n="photo_with" value="has_photo">Με απόδειξη</option>
+            <option data-i18n="photo_without" value="no_photo">Χωρίς απόδειξη</option>
           </select>
         </div>
 
@@ -4359,7 +4372,7 @@
           <i class="fa-solid fa-magnifying-glass search-input-icon-modern"></i>
           <input type="text" id="search-input" placeholder="Search Expenses, Accounts, or date..."
             data-i18n-placeholder="search_placeholder" oninput="debouncedSearchChange()">
-          <button class="search-clear-btn-modern" id="search-clear-btn" onclick="clearSearchInput()" title="Καθαρισμός">
+          <button data-i18n-title="btn_clear_all" class="search-clear-btn-modern" id="search-clear-btn" onclick="clearSearchInput()" title="Καθαρισμός">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -4415,7 +4428,7 @@
               <span class="filter-row-label"><i class="fa-regular fa-calendar-days row-icon"></i> <span
                   data-i18n="period_label">Period</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-period" class="filter-row-value">Όλη η περίοδος</span>
+                <span data-i18n="stats_period_all" id="search-val-period" class="filter-row-value">Όλη η περίοδος</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4424,7 +4437,7 @@
               <span class="filter-row-label"><i class="fa-solid fa-filter row-icon"></i> <span
                   data-i18n="search_title_type">Type</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-type" class="filter-row-value">Όλοι οι τύποι</span>
+                <span data-i18n="search_all_types" id="search-val-type" class="filter-row-value">Όλοι οι τύποι</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4433,7 +4446,7 @@
               <span class="filter-row-label"><i class="fa-solid fa-wallet row-icon"></i> <span
                   data-i18n="row_account_from">Τρόπος Πληρωμής</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-account" class="filter-row-value">Όλοι</span>
+                <span data-i18n="ui_all_masc" id="search-val-account" class="filter-row-value">Όλοι</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4442,7 +4455,7 @@
               <span class="filter-row-label"><i class="fa-solid fa-tags row-icon"></i> <span
                   data-i18n="row_category">Category</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-category" class="filter-row-value">Όλες</span>
+                <span data-i18n="notes_filter_all" id="search-val-category" class="filter-row-value">Όλες</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4451,7 +4464,7 @@
               <span class="filter-row-label"><i class="fa-solid fa-user-group row-icon"></i> <span
                   data-i18n="search_chip_member">Member</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-member" class="filter-row-value">Όλα τα μέλη</span>
+                <span data-i18n="ui_all_members" id="search-val-member" class="filter-row-value">Όλα τα μέλη</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4460,7 +4473,7 @@
               <span class="filter-row-label"><i class="fa-solid fa-receipt row-icon"></i> <span
                   data-i18n="search_chip_photo">Receipt</span></span>
               <div class="filter-row-value-wrapper">
-                <span id="search-val-photo" class="filter-row-value">Όλες</span>
+                <span data-i18n="notes_filter_all" id="search-val-photo" class="filter-row-value">Όλες</span>
                 <i class="fa-solid fa-chevron-right filter-row-chevron"></i>
               </div>
             </div>
@@ -4508,12 +4521,12 @@
       <!-- Search Bulk Action Panel -->
       <div id="search-bulk-actions-panel"
         style="position: absolute; bottom: 0; left: 0; right: 0; background: var(--bg-card); border-top: 1px solid var(--border); padding: 12px 16px; display: none; align-items: center; justify-content: space-between; z-index: 1001; box-shadow: 0 -4px 12px rgba(0,0,0,0.15); box-sizing: border-box; width: 100%;">
-        <span id="search-selected-count" style="font-size: 14.5px; font-weight: 700; color: var(--text-primary);">0
+        <span data-i18n="ui_selected_zero_f" id="search-selected-count" style="font-size: 14.5px; font-weight: 700; color: var(--text-primary);">0
           επιλεγμένες</span>
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" onclick="clearSearchSelection()"
+          <button data-i18n="photo_picker_cancel" class="btn btn-secondary" onclick="clearSearchSelection()"
             style="padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; background: var(--overlay-050); border: 1px solid var(--border); color: var(--text-main); cursor: pointer;">Ακύρωση</button>
-          <button class="btn btn-danger" onclick="deleteSelectedSearchTransactions()"
+          <button data-i18n="selection_delete" class="btn btn-danger" onclick="deleteSelectedSearchTransactions()"
             style="padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; background: var(--danger); color: white; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;">
             <i class="fa-solid fa-trash"></i> Διαγραφή
           </button>
@@ -4838,7 +4851,7 @@
                 -</div>
             </div>
           </div>
-          <span id="export-step2-count-badge"
+          <span data-i18n="ui_tx_count_zero" id="export-step2-count-badge"
             style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: var(--accent, #10b981); color: #ffffff; white-space: nowrap; flex-shrink: 0;">
             0 συναλλαγές
           </span>
@@ -4861,7 +4874,7 @@
             </div>
             <div class="export-format-info">
               <div class="export-format-title">XLSX</div>
-              <div class="export-format-sub">Excel Spreadsheet</div>
+              <div class="export-format-sub" data-i18n="ui_fmt_sub_xlsx">Υπολογιστικό φύλλο Excel</div>
             </div>
             <i class="fa-solid fa-circle-check export-format-check"></i>
           </div>
@@ -4872,7 +4885,7 @@
             </div>
             <div class="export-format-info">
               <div class="export-format-title">CSV</div>
-              <div class="export-format-sub">Text Data</div>
+              <div class="export-format-sub" data-i18n="ui_fmt_sub_csv">Δεδομένα κειμένου</div>
             </div>
             <i class="fa-solid fa-circle-check export-format-check"></i>
           </div>
@@ -4883,7 +4896,7 @@
             </div>
             <div class="export-format-info">
               <div class="export-format-title">PDF</div>
-              <div class="export-format-sub">Document Report</div>
+              <div class="export-format-sub" data-i18n="ui_fmt_sub_pdf">Αναφορά σε έγγραφο</div>
             </div>
             <i class="fa-solid fa-circle-check export-format-check"></i>
           </div>
@@ -4894,7 +4907,7 @@
             </div>
             <div class="export-format-info">
               <div class="export-format-title">JSON</div>
-              <div class="export-format-sub">Raw Data</div>
+              <div class="export-format-sub" data-i18n="ui_fmt_sub_json">Ακατέργαστα δεδομένα</div>
             </div>
             <i class="fa-solid fa-circle-check export-format-check"></i>
           </div>
@@ -4906,7 +4919,7 @@
             </div>
             <div class="export-format-info">
               <div class="export-format-title">ODS</div>
-              <div class="export-format-sub">OpenDocument Spreadsheet</div>
+              <div class="export-format-sub" data-i18n="ui_fmt_sub_ods">Υπολογιστικό φύλλο OpenDocument</div>
             </div>
             <i class="fa-solid fa-circle-check export-format-check"></i>
           </div>
@@ -4942,17 +4955,17 @@
         <div class="report-no-print" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-light, #e2e8f0); background: var(--bg-card-secondary, #f8fafc);">
           <div style="display: flex; align-items: center; gap: 10px;">
             <i class="fa-solid fa-file-invoice" style="font-size: 18px; color: var(--color-primary, #6366f1);"></i>
-            <span style="font-weight: 700; font-size: 15px; color: var(--text-primary, #0f172a);">Οικονομική Αναφορά</span>
+            <span data-i18n="ui_financial_report" style="font-weight: 700; font-size: 15px; color: var(--text-primary, #0f172a);">Οικονομική Αναφορά</span>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
             <button type="button" class="btn btn-primary" onclick="window.printFinancialReport()" style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 8px;">
               <i class="fa-solid fa-print"></i>
-              <span>Εκτύπωση / PDF</span>
+              <span data-i18n="ui_print_pdf">Εκτύπωση / PDF</span>
             </button>
-            <button type="button" class="btn" onclick="window.downloadDirectPdfFromReport()" style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 13px; font-weight: 500; border-radius: 8px; background: var(--overlay-060, #f1f5f9); color: var(--text-primary, #334155); border: 1px solid var(--border-light, #cbd5e1);" title="Άμεση λήψη αρχείου PDF">
+            <button data-i18n-title="ui_download_pdf_title" type="button" class="btn" onclick="window.downloadDirectPdfFromReport()" style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 13px; font-weight: 500; border-radius: 8px; background: var(--overlay-060, #f1f5f9); color: var(--text-primary, #334155); border: 1px solid var(--border-light, #cbd5e1);" title="Άμεση λήψη αρχείου PDF">
               <i class="fa-solid fa-download"></i>
             </button>
-            <button type="button" class="btn-close" onclick="closeModal('financial-report-modal')" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted, #64748b); padding: 4px 8px; border-radius: 6px;" aria-label="Κλείσιμο">
+            <button data-i18n-aria="btn_close" type="button" class="btn-close" onclick="closeModal('financial-report-modal')" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted, #64748b); padding: 4px 8px; border-radius: 6px;" aria-label="Κλείσιμο">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -4966,27 +4979,27 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 2px solid #0f172a; margin-bottom: 16px;">
               <div>
                 <h2 style="margin: 0 0 4px 0; font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;">Budget Assistant</h2>
-                <div style="font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Επίσημη Οικονομική Αναφορά</div>
-                <div id="report-header-period" style="font-size: 13px; font-weight: 600; color: #334155; margin-top: 6px;">Περίοδος: -</div>
+                <div data-i18n="ui_official_report" style="font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Επίσημη Οικονομική Αναφορά</div>
+                <div data-i18n="ui_report_period_empty" id="report-header-period" style="font-size: 13px; font-weight: 600; color: #334155; margin-top: 6px;">Περίοδος: -</div>
               </div>
               <div style="text-align: right; font-size: 11px; color: #64748b; line-height: 1.5;">
-                <div>Ημ/νία Έκδοσης: <strong id="report-header-date" style="color: #0f172a;">-</strong></div>
-                <div>Σύνολο Εγγραφών: <strong id="report-header-count" style="color: #0f172a;">0</strong></div>
+                <div data-i18n="ui_report_issue_date">Ημ/νία Έκδοσης: <strong id="report-header-date" style="color: #0f172a;">-</strong></div>
+                <div data-i18n="ui_report_total_entries">Σύνολο Εγγραφών: <strong id="report-header-count" style="color: #0f172a;">0</strong></div>
               </div>
             </div>
 
             <!-- KPI Summary Cards -->
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
               <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px;">
-                <div style="font-size: 11px; font-weight: 600; color: #166534; text-transform: uppercase;">Συνολικά Έσοδα</div>
+                <div data-i18n="ui_total_income" style="font-size: 11px; font-weight: 600; color: #166534; text-transform: uppercase;">Συνολικά Έσοδα</div>
                 <div id="report-kpi-income" style="font-size: 16px; font-weight: 700; color: #15803d; margin-top: 2px;">+0,00 €</div>
               </div>
               <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 14px;">
-                <div style="font-size: 11px; font-weight: 600; color: #991b1b; text-transform: uppercase;">Συνολικά Έξοδα</div>
+                <div data-i18n="ui_total_expenses" style="font-size: 11px; font-weight: 600; color: #991b1b; text-transform: uppercase;">Συνολικά Έξοδα</div>
                 <div id="report-kpi-expense" style="font-size: 16px; font-weight: 700; color: #b91c1c; margin-top: 2px;">-0,00 €</div>
               </div>
               <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px;">
-                <div style="font-size: 11px; font-weight: 600; color: #334155; text-transform: uppercase;">Καθαρό Υπόλοιπο</div>
+                <div data-i18n="ui_net_balance" style="font-size: 11px; font-weight: 600; color: #334155; text-transform: uppercase;">Καθαρό Υπόλοιπο</div>
                 <div id="report-kpi-net" style="font-size: 16px; font-weight: 700; color: #0f172a; margin-top: 2px;">0,00 €</div>
               </div>
             </div>
@@ -4995,23 +5008,23 @@
             <table class="report-table" style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
               <thead>
                 <tr style="border-bottom: 2px solid #cbd5e1; background: #f1f5f9; color: #475569; font-size: 11px; text-transform: uppercase;">
-                  <th style="padding: 8px 6px;">Ημ/νία</th>
-                  <th style="padding: 8px 6px;">Τύπος</th>
-                  <th style="padding: 8px 6px;">Κατηγορία</th>
-                  <th style="padding: 8px 6px;">Λογαριασμός</th>
-                  <th style="padding: 8px 6px;">Σημείωση</th>
-                  <th style="padding: 8px 6px; text-align: right;">Ποσό</th>
+                  <th data-i18n="ui_date_short" style="padding: 8px 6px;">Ημ/νία</th>
+                  <th data-i18n="search_chip_type" style="padding: 8px 6px;">Τύπος</th>
+                  <th data-i18n="row_category" style="padding: 8px 6px;">Κατηγορία</th>
+                  <th data-i18n="ui_account" style="padding: 8px 6px;">Λογαριασμός</th>
+                  <th data-i18n="note_type_text" style="padding: 8px 6px;">Σημείωση</th>
+                  <th data-i18n="row_amount" style="padding: 8px 6px; text-align: right;">Ποσό</th>
                 </tr>
               </thead>
               <tbody id="report-table-body">
-                <tr><td colspan="6" style="text-align:center; padding: 20px; color: #94a3b8;">Δεν υπάρχουν δεδομένα</td></tr>
+                <tr><td data-i18n="ui_no_data" colspan="6" style="text-align:center; padding: 20px; color: #94a3b8;">Δεν υπάρχουν δεδομένα</td></tr>
               </tbody>
             </table>
 
             <!-- Report Footer -->
             <div style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #94a3b8;">
-              <span>Budget Assistant · Προσωπική Οικονομική Διαχείριση</span>
-              <span>Σελίδα 1 από 1</span>
+              <span data-i18n="ui_report_footer">Budget Assistant · Προσωπική Οικονομική Διαχείριση</span>
+              <span data-i18n="ui_page_1_of_1">Σελίδα 1 από 1</span>
             </div>
           </div>
         </div>
@@ -5062,9 +5075,9 @@
           <i class="fa-solid fa-lock" style="color: var(--accent, #ef4444); font-size: 22px;"></i>
         </div>
 
-        <h3 class="modal-title" id="pin-modal-title"
+        <h3 data-i18n="modal_pin_title" class="modal-title" id="pin-modal-title"
           style="margin-bottom: 6px; font-weight: 800; font-size: 18px; color: var(--text-primary);">Ορισμός PIN</h3>
-        <p style="margin: 0 0 16px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45;"
+        <p data-i18n="modal_pin_desc" style="margin: 0 0 16px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45;"
           id="pin-modal-desc">
           Εισάγετε ένα 4ψήφιο PIN για το κλείδωμα της εφαρμογής.
         </p>
@@ -5077,11 +5090,11 @@
         </div>
 
         <div class="modal-buttons" style="display: flex; gap: 10px;">
-          <button type="button" class="btn btn-secondary" onclick="closePinModal()"
+          <button data-i18n="photo_picker_cancel" type="button" class="btn btn-secondary" onclick="closePinModal()"
             style="flex: 1; padding: 12px; font-size: 14px; font-weight: 600; border-radius: 10px; background: var(--overlay-060); color: var(--text-primary); border: 1px solid var(--border-light);">
             Ακύρωση
           </button>
-          <button type="button" class="btn btn-primary" id="btn-pin-submit" onclick="submitPinSetup()"
+          <button data-i18n="export_btn_next" type="button" class="btn btn-primary" id="btn-pin-submit" onclick="submitPinSetup()"
             style="flex: 1.2; padding: 12px; font-size: 14px; font-weight: 700; border-radius: 10px;">
             Επόμενο
           </button>
@@ -5100,10 +5113,10 @@
           <i class="fa-solid fa-shield-halved" style="color: var(--accent, #ef4444); font-size: 22px;"></i>
         </div>
 
-        <h3 class="modal-title"
+        <h3 data-i18n="ui_disable_lock" class="modal-title"
           style="margin-bottom: 6px; font-weight: 800; font-size: 18px; color: var(--text-primary);">Απενεργοποίηση
           Κλειδώματος</h3>
-        <p style="margin: 0 0 16px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45;">
+        <p data-i18n="ui_disable_lock_desc" style="margin: 0 0 16px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45;">
           Εισάγετε το τρέχον PIN σας για να απενεργοποιήσετε το κλείδωμα της εφαρμογής:
         </p>
 
@@ -5115,11 +5128,11 @@
         </div>
 
         <div class="modal-buttons" style="display: flex; gap: 10px;">
-          <button type="button" class="btn btn-secondary" onclick="closePinVerifyModal()"
+          <button data-i18n="photo_picker_cancel" type="button" class="btn btn-secondary" onclick="closePinVerifyModal()"
             style="flex: 1; padding: 12px; font-size: 14px; font-weight: 600; border-radius: 10px; background: var(--overlay-060); color: var(--text-primary); border: 1px solid var(--border-light);">
             Ακύρωση
           </button>
-          <button type="button" class="btn btn-primary" onclick="submitPinVerification()"
+          <button data-i18n="btn_confirm" type="button" class="btn btn-primary" onclick="submitPinVerification()"
             style="flex: 1.2; padding: 12px; font-size: 14px; font-weight: 700; border-radius: 10px;">
             Επιβεβαίωση
           </button>
@@ -5131,8 +5144,8 @@
     <div id="lock-screen" class="lock-screen-overlay">
       <div class="lock-header">
         <div class="lock-logo"><i class="fa-solid fa-shield-halved"></i></div>
-        <div class="lock-title" id="lock-title">Εισάγετε PIN</div>
-        <div class="lock-subtitle" id="lock-subtitle">Κλειδωμένο</div>
+        <div data-i18n="ui_enter_pin" class="lock-title" id="lock-title">Εισάγετε PIN</div>
+        <div data-i18n="ui_locked" class="lock-subtitle" id="lock-subtitle">Κλειδωμένο</div>
       </div>
       <div class="lock-dots">
         <div class="lock-dot" id="dot-0"></div>
@@ -5234,7 +5247,7 @@
                 Αναζήτηση &amp; επιλογή νομίσματος</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('currency-picker-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('currency-picker-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -5257,7 +5270,7 @@
       <div class="modal-content"
         style="max-height: 85vh; display: flex; flex-direction: column; max-width: 360px; border-radius: 20px; overflow: hidden;">
         <div class="modal-header">
-          <h3 class="modal-title" id="settings-picker-title">Επιλογή</h3>
+          <h3 data-i18n="btn_select" class="modal-title" id="settings-picker-title">Επιλογή</h3>
           <span class="modal-close" onclick="closeModal('settings-picker-modal')">&times;</span>
         </div>
         <div class="modal-body" style="padding: 16px; flex: 1; overflow-y: auto;">
@@ -5294,7 +5307,7 @@
               style="display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 5px 12px; border-radius: 12px; background: var(--overlay-050); border: 1px solid var(--overlay-080);"
               onclick="event.stopPropagation(); openCustomDatePickerBS(false)">
               <span id="custom-date-picker-month-large-label"
-                style="font-size: 18px; font-weight: 800; color: #ffffff; text-transform: uppercase; font-family: 'Outfit', sans-serif;">ΙΟΥΝ</span>
+                style="font-size: 18px; font-weight: 800; color: #ffffff; text-transform: uppercase; font-family: 'Outfit', sans-serif;"></span>
               <span id="custom-date-picker-year-large-label"
                 style="font-size: 18px; font-weight: 800; color: var(--picker-accent, #f59e0b); font-family: 'Outfit', sans-serif;">2026</span>
               <i class="fa-solid fa-chevron-down" id="custom-date-picker-header-chevron"
@@ -5320,8 +5333,8 @@
             <!-- Weekday initials -->
             <div id="custom-date-picker-weekdays"
               style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); font-family: 'Outfit', sans-serif;">
-              <span>Δε</span><span>Τρ</span><span>Τε</span><span>Πε</span><span>Πα</span><span
-                style="color: #3b82f6;">Σα</span><span style="color: #ef4444;">Κυ</span>
+              <span data-i18n="ui_wd_mo">Δε</span><span data-i18n="ui_wd_tu">Τρ</span><span data-i18n="ui_wd_we">Τε</span><span data-i18n="ui_wd_th">Πε</span><span data-i18n="ui_wd_fr">Πα</span><span data-i18n="ui_wd_sa"
+                style="color: #3b82f6;">Σα</span><span data-i18n="ui_wd_su" style="color: #ef4444;">Κυ</span>
             </div>
             <!-- Days grid -->
             <div id="custom-date-picker-days-grid"
@@ -5342,7 +5355,7 @@
                 <button type="button" id="toggle-time-input-mode" class="btn"
                   style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; background: var(--overlay-060); border: 1px solid var(--overlay-100); color: var(--text-secondary); cursor: pointer;"
                   onclick="toggleTimeInputMode()" aria-label="Toggle Keyboard Input"><i class="fa-regular fa-keyboard"></i></button>
-                <button type="button" class="btn" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; background: var(--overlay-060); border: 1px solid var(--overlay-100); color: var(--text-secondary); cursor: pointer;" onclick="setCustomDatePickerNowTime()">ΤΩΡΑ</button>
+                <button data-i18n="ui_now_caps" type="button" class="btn" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; background: var(--overlay-060); border: 1px solid var(--overlay-100); color: var(--text-secondary); cursor: pointer;" onclick="setCustomDatePickerNowTime()">ΤΩΡΑ</button>
               </div>
             </div>
 
@@ -5498,7 +5511,7 @@
               <div id="recurring-custom-end-date-container" style="display: none; flex-direction: column; gap: 6px;">
                 <div id="recurring-end-date-picker-trigger" class="rec-date-trigger" onclick="openCustomDatePicker('recurring-end-date')">
                   <i class="fa-regular fa-calendar-days"></i>
-                  <span id="recurring-end-date-label">Επιλογή ημερομηνίας...</span>
+                  <span data-i18n="select_date" id="recurring-end-date-label">Επιλογή ημερομηνίας...</span>
                   <i class="fa-solid fa-chevron-right rec-date-chevron"></i>
                 </div>
                 <input type="hidden" id="recurring-end-date" value="">
@@ -5622,7 +5635,7 @@
               style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;" data-i18n="budget_modal_limit">Μηνιαίο
               Όριο (€)</span>
             <div style="position: relative; margin-top: 6px;">
-              <input type="number" step="0.01" min="0" id="budget-modal-amount" placeholder="π.χ. 300"
+              <input data-i18n-placeholder="ui_eg_300" type="number" step="0.01" min="0" id="budget-modal-amount" placeholder="π.χ. 300"
                 style="width: 100%; padding: 14px 16px; border-radius: 14px; background: var(--overlay-040); color: var(--text-primary); border: 1px solid var(--border); font-size: 18px; font-weight: 700; outline: none; box-sizing: border-box;">
               <span
                 style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--primary); font-weight: 800; font-size: 16px;">€</span>
@@ -5731,7 +5744,7 @@
                 Κατηγορίες &amp; υποκατηγορίες</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('category-manager-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('category-manager-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -5750,7 +5763,7 @@
 
           <!-- Add Category Row -->
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 13px; color: var(--text-muted); font-weight: 500; font-family:'Outfit',sans-serif;"
+            <span data-i18n="ui_loading" style="font-size: 13px; color: var(--text-muted); font-weight: 500; font-family:'Outfit',sans-serif;"
               id="cat-mgr-count-label">Φορτώνει...</span>
             <button type="button" class="btn btn-primary" id="cat-mgr-add-btn"
               style="padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 10px; display: flex; align-items: center; gap: 6px;"
@@ -5777,9 +5790,9 @@
             <div style="width: 32px; height: 32px; border-radius: 8px; background: #f59e0b; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px;">
               <i class="fa-solid fa-shapes"></i>
             </div>
-            <h3 class="modal-title" id="new-cat-dialog-title" style="font-size: 15px; font-weight: 800; color: var(--text-primary); margin: 0;">Νέα Κατηγορία</h3>
+            <h3 data-i18n="new_category_label" class="modal-title" id="new-cat-dialog-title" style="font-size: 15px; font-weight: 800; color: var(--text-primary); margin: 0;">Νέα Κατηγορία</h3>
           </div>
-          <button type="button" class="modal-close" onclick="closeNewCategoryDialog()"
+          <button data-i18n-title="btn_close" type="button" class="modal-close" onclick="closeNewCategoryDialog()"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 30px; height: 30px; border-radius: 8px; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -5868,7 +5881,7 @@
                 Τράπεζες, Κάρτες, Μετρητά &amp; Επενδύσεις</div>
             </div>
           </div>
-          <button type="button" onclick="closeModal('account-manager-modal')"
+          <button data-i18n-title="btn_close" type="button" onclick="closeModal('account-manager-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -5876,7 +5889,7 @@
           style="padding: 16px 18px 24px 18px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;">
           <!-- Top summary / Add button bar -->
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 13px; color: var(--text-muted); font-weight: 500; font-family:'Outfit',sans-serif;"
+            <span data-i18n="ui_loading" style="font-size: 13px; color: var(--text-muted); font-weight: 500; font-family:'Outfit',sans-serif;"
               id="acc-mgr-count-label">Φόρτωση...</span>
             <button type="button" class="btn btn-primary" id="acc-mgr-add-btn"
               style="padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 10px; display: flex; align-items: center; gap: 6px; background: #3b82f6;"
@@ -5909,7 +5922,7 @@
               style="font-size: 15px; font-weight: 800; color: var(--text-primary); margin: 0;"
               data-i18n="accounts_add_account">Νέο Πορτοφόλι</h3>
           </div>
-          <button type="button" class="modal-close" onclick="closeModal('account-editor-modal')"
+          <button data-i18n-title="btn_close" type="button" class="modal-close" onclick="closeModal('account-editor-modal')"
             style="background: var(--overlay-060); border: 1px solid var(--border); color: var(--text-muted); width: 30px; height: 30px; border-radius: 8px; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center;"
             title="Κλείσιμο">✕</button>
         </div>
@@ -5931,7 +5944,7 @@
 
           <!-- Account Type Selector (Cash, Bank, Card, Investment) -->
           <div>
-            <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; display: block; margin-bottom: 6px;">Τύπος</label>
+            <label data-i18n="search_chip_type" style="font-size: 11px; color: var(--text-muted); font-weight: 600; display: block; margin-bottom: 6px;">Τύπος</label>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;" id="acc-editor-type-group">
               <button type="button" class="acc-type-pill active" data-type="bank" onclick="selectAccountEditorType('bank')"
                 style="padding: 10px 8px; border-radius: 10px; border: 1px solid #3b82f6; background: rgba(59,130,246,0.15); color: var(--text-primary); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;">
@@ -5998,7 +6011,7 @@
 
         <!-- Seamless Header Bar -->
         <div class="note-seamless-header">
-          <button type="button" class="note-header-icon-btn" onclick="closeNoteEditor()" title="Πίσω & Αποθήκευση">
+          <button data-i18n-title="ui_back_and_save" type="button" class="note-header-icon-btn" onclick="closeNoteEditor()" title="Πίσω & Αποθήκευση">
             <i class="fa-solid fa-arrow-left"></i>
           </button>
 
@@ -6008,25 +6021,25 @@
 
           <div class="note-header-tools">
             <!-- Pin Toggle Icon -->
-            <button type="button" id="note-editor-pin-btn" class="note-header-icon-btn" onclick="toggleNoteEditorPin()"
+            <button data-i18n-title="ui_pin_note" type="button" id="note-editor-pin-btn" class="note-header-icon-btn" onclick="toggleNoteEditorPin()"
               title="Καρφίτσωμα">
               <i class="fa-solid fa-thumbtack"></i>
             </button>
 
             <!-- Reminder Toggle Icon -->
-            <button type="button" id="note-editor-reminder-toggle-btn" class="note-header-icon-btn"
+            <button data-i18n-title="note_reminder_title" type="button" id="note-editor-reminder-toggle-btn" class="note-header-icon-btn"
               onclick="toggleNoteEditorReminderTools()" title="Υπενθύμιση">
               <i class="fa-regular fa-bell"></i>
             </button>
 
             <!-- Color Palette Toggle -->
-            <button type="button" id="note-editor-color-toggle-btn" class="note-header-icon-btn"
+            <button data-i18n-title="note_color_title" type="button" id="note-editor-color-toggle-btn" class="note-header-icon-btn"
               onclick="toggleNoteEditorColorPalette()" title="Χρώμα σημείωσης">
               <i class="fa-solid fa-palette"></i>
             </button>
 
             <!-- Delete (Trash) Icon -->
-            <button type="button" id="note-editor-delete-btn" class="note-header-icon-btn danger"
+            <button data-i18n-title="selection_delete" type="button" id="note-editor-delete-btn" class="note-header-icon-btn danger"
               onclick="deleteNoteFromEditor()" style="display: none;" title="Διαγραφή">
               <i class="fa-solid fa-trash-can"></i>
             </button>
@@ -6072,8 +6085,8 @@
           <!-- Active Reminder Pill (visible when reminder is set) -->
           <div id="note-active-reminder-pill" class="note-active-reminder-pill" style="display: none;">
             <i class="fa-solid fa-bell"></i>
-            <span id="note-active-reminder-text">15 Αυγ, 20:00</span>
-            <button type="button" onclick="clearNoteEditorReminder()" title="Διαγραφή υπενθύμισης">✕</button>
+            <span id="note-active-reminder-text"></span>
+            <button data-i18n-title="ui_delete_reminder" type="button" onclick="clearNoteEditorReminder()" title="Διαγραφή υπενθύμισης">✕</button>
           </div>
 
           <!-- Hidden actual datetime-local input triggered on custom -->
@@ -6134,8 +6147,8 @@
             <i class="fa-regular fa-note-sticky"></i>
           </div>
           <div class="note-context-info">
-            <h4 id="note-context-title">Σημείωση</h4>
-            <span id="note-context-subtitle">15 Αυγούστου</span>
+            <h4 data-i18n="note_type_text" id="note-context-title">Σημείωση</h4>
+            <span id="note-context-subtitle"></span>
           </div>
           <button type="button" class="note-context-close-btn"
             onclick="closeModal('note-context-menu-modal')">&times;</button>
@@ -6143,7 +6156,7 @@
 
         <!-- Quick Color Palette Strip -->
         <div class="note-context-colors-wrap">
-          <div class="note-context-section-label">Χρώμα</div>
+          <div data-i18n="ui_color" class="note-context-section-label">Χρώμα</div>
           <div class="note-color-picker-container" id="note-context-color-palette"></div>
         </div>
 
@@ -6151,24 +6164,24 @@
         <div class="note-context-actions-list">
           <button type="button" class="note-context-action-btn" id="note-context-pin-btn" onclick="triggerContextPin()">
             <i class="fa-solid fa-thumbtack"></i>
-            <span id="note-context-pin-text">Καρφίτσωμα</span>
+            <span data-i18n="ui_pin_note" id="note-context-pin-text">Καρφίτσωμα</span>
           </button>
           <button type="button" class="note-context-action-btn" onclick="triggerContextEdit()">
             <i class="fa-solid fa-pen"></i>
-            <span>Άνοιγμα & Επεξεργασία</span>
+            <span data-i18n="ui_open_edit">Άνοιγμα & Επεξεργασία</span>
           </button>
           <button type="button" class="note-context-action-btn" onclick="triggerContextCopy()">
             <i class="fa-regular fa-copy"></i>
-            <span>Αντιγραφή Κειμένου</span>
+            <span data-i18n="ui_copy_text">Αντιγραφή Κειμένου</span>
           </button>
           <button type="button" class="note-context-action-btn" onclick="triggerContextReminder()">
             <i class="fa-regular fa-bell"></i>
-            <span>Υπενθύμιση</span>
+            <span data-i18n="note_reminder_title">Υπενθύμιση</span>
           </button>
           <div class="note-context-divider"></div>
           <button type="button" class="note-context-action-btn danger" onclick="triggerContextDelete()">
             <i class="fa-solid fa-trash-can"></i>
-            <span>Διαγραφή στον Κάδο</span>
+            <span data-i18n="ui_move_to_trash">Διαγραφή στον Κάδο</span>
           </button>
         </div>
       </div>
@@ -6355,7 +6368,7 @@
           <!-- Hero Card: Avatar, Name, Email, Role -->
           <div class="profile-hero-card">
             <div class="profile-avatar-container">
-              <div id="profile-sheet-avatar-preview" class="profile-sheet-avatar" onclick="openAvatarViewerModal()" style="cursor: pointer;" title="Προβολή φωτογραφίας"></div>
+              <div data-i18n-title="ui_view_photo" id="profile-sheet-avatar-preview" class="profile-sheet-avatar" onclick="openAvatarViewerModal()" style="cursor: pointer;" title="Προβολή φωτογραφίας"></div>
               <div class="profile-avatar-edit-badge" onclick="event.stopPropagation(); openProfilePhotoSourcePicker(event)"
                 data-i18n-title="profile_change_photo" title="Αλλαγή φωτογραφίας">
                 <i class="fa-solid fa-camera"></i>
@@ -6432,7 +6445,7 @@
                 <i class="fa-solid fa-users"></i>
               </div>
               <div class="profile-stat-info">
-                <div class="profile-stat-value" id="profile-stat-group">Ατομικό</div>
+                <div data-i18n="profile_stat_personal" class="profile-stat-value" id="profile-stat-group">Ατομικό</div>
                 <div class="profile-stat-label" data-i18n="label_group">Ομάδα</div>
               </div>
             </div>
@@ -6485,7 +6498,7 @@
           <div class="profile-presets-section">
             <div class="profile-presets-title" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
               <span data-i18n="profile_select_avatar">Επιλογή Avatar</span>
-              <span style="font-size:11px; color:var(--text-muted); font-weight:600;">24 Επιλογές</span>
+              <span data-i18n="ui_24_options" style="font-size:11px; color:var(--text-muted); font-weight:600;">24 Επιλογές</span>
             </div>
             <div class="profile-presets-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(44px, 1fr)); gap:10px; max-height:220px; overflow-y:auto; padding:4px 2px;">
               <div class="preset-avatar-option preset-custom-trigger" onclick="openProfilePhotoSourcePicker(event)"
@@ -6750,7 +6763,7 @@
             <div style="flex: 1; min-width: 0;">
               <div style="font-family: 'Poppins', 'Outfit', sans-serif; font-weight: 600; font-size: 14.5px; color: #fff; display: flex; align-items: center; gap: 7px; margin-bottom: 2px;">
                 <span data-i18n="photo_picker_ai_scan">Σάρωση απόδειξης με AI</span>
-                <span class="badge" id="ai-scan-badge-quota"
+                <span data-i18n="ui_scan_quota_default" class="badge" id="ai-scan-badge-quota"
                   style="font-family: 'Inter', sans-serif; font-weight: 600; font-size: 10px; color: #fff; background: var(--overlay-220); padding: 3px 8px; border-radius: 20px; white-space: nowrap;">5/5 δωρεάν</span>
               </div>
               <div style="font-family: 'Inter', sans-serif; font-weight: 400; font-size: 11.5px; color: rgba(255,255,255,0.78); line-height: 1.35;"
@@ -6906,7 +6919,7 @@
           <div class="modal-content" style="max-height: 85vh; display: flex; flex-direction: column;">
             <div class="modal-header">
               <div class="stats-tx-header">
-                <h3 class="modal-title" id="stats-transactions-title">Κινήσεις</h3>
+                <h3 data-i18n="nav_trans" class="modal-title" id="stats-transactions-title">Κινήσεις</h3>
                 <div class="stats-tx-subtitle" id="stats-transactions-subtitle"></div>
               </div>
               <span class="modal-close" onclick="closeStatsTransactionsModal()">&times;</span>
@@ -6958,7 +6971,7 @@
                   style="width: 76px; height: 76px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 12px; background: linear-gradient(135deg, var(--accent) 0%, rgba(var(--accent-rgb), 0.4) 100%); border: none; box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.3); gap: 1px;">
                   <span id="fhs-modal-score-val-text" style="line-height: 1;">88%</span>
                 </div>
-                <div id="fhs-modal-score-label"
+                <div data-i18n="ui_fhs_excellent" id="fhs-modal-score-label"
                   style="font-weight: 800; font-size: 14px; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px;">
                   Εξαιρετική Οικονομική Υγεία</div>
 
@@ -6979,8 +6992,7 @@
                         style="height: 100%; border-radius: 10px; background: var(--accent); width: 85%;"></div>
                     </div>
                     <div id="fhs-breakdown-savings-desc"
-                      style="font-size: 10.5px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;">Τρέχων
-                      ρυθμός αποταμίευσης: 24.2% (Στόχος: >20%)</div>
+                      style="font-size: 10.5px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;"></div>
                   </div>
 
                   <!-- Emergency Fund -->
@@ -7000,8 +7012,7 @@
                     </div>
                     <div id="fhs-breakdown-emergency-desc"
                       style="font-size: 10.5px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;">
-                      Καλύπτει
-                      4.5 μήνες εξόδων (Στόχος: 6+ μήνες)</div>
+                      </div>
                   </div>
 
                   <!-- Expense Trend -->
@@ -7021,9 +7032,7 @@
                       </div>
                     </div>
                     <div id="fhs-breakdown-trend-desc"
-                      style="font-size: 10.5px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;">Τα
-                      έξοδα
-                      αυξήθηκαν κατά 2% από τον προηγούμενο μήνα.</div>
+                      style="font-size: 10.5px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;"></div>
                   </div>
                 </div>
 
@@ -7052,7 +7061,7 @@
                       <div
                         style="display: flex; justify-content: space-between; font-weight: bold; color: var(--blue-positive);">
                         <span data-i18n="fhs_explain_survival_title">🛡️ Βασική Επιβίωση:</span>
-                        <span id="fhs-explain-survival-months">11.4 μήνες</span>
+                        <span id="fhs-explain-survival-months">—</span>
                       </div>
                       <div style="font-size: 11px; color: var(--text-secondary); font-family: 'Inter', sans-serif;"
                         data-i18n="fhs_explain_survival_desc">
@@ -7065,7 +7074,7 @@
                       <div
                         style="display: flex; justify-content: space-between; font-weight: bold; color: var(--accent);">
                         <span data-i18n="fhs_explain_lifestyle_title">🛒 Τρέχουσα Ζωή:</span>
-                        <span id="fhs-explain-lifestyle-months">3.9 μήνες</span>
+                        <span id="fhs-explain-lifestyle-months">—</span>
                       </div>
                       <div style="font-size: 11px; color: var(--text-secondary); font-family: 'Inter', sans-serif;"
                         data-i18n="fhs_explain_lifestyle_desc">
@@ -7187,7 +7196,7 @@
               <!-- 4 Milestones Ladder -->
               <div
                 style="background: var(--overlay-020); padding: 16px; border-radius: 16px; border: 1px solid var(--overlay-060); display: flex; flex-direction: column; gap: 10px;">
-                <h4
+                <h4 data-i18n="ui_4_safety_steps"
                   style="margin: 0; font-size: 13px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;">
                   🏆 ΤΑ 4 ΣΚΑΛΟΠΑΤΙΑ ΑΣΦΑΛΕΙΑΣ
                 </h4>
@@ -7197,8 +7206,8 @@
                     <div style="display: flex; align-items: center; gap: 10px;">
                       <span style="font-size: 18px;" id="milestone-step-1-icon">🚨</span>
                       <div>
-                        <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 1: Ταμείο Ανάγκης</div>
-                        <div style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-1-desc">3 Μήνες Βασικών Εξόδων</div>
+                        <div data-i18n="ui_level1" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 1: Ταμείο Ανάγκης</div>
+                        <div data-i18n="ui_level1_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-1-desc">3 Μήνες Βασικών Εξόδων</div>
                       </div>
                     </div>
                     <span class="milestone-step-badge" id="milestone-step-1-badge">--</span>
@@ -7209,8 +7218,8 @@
                     <div style="display: flex; align-items: center; gap: 10px;">
                       <span style="font-size: 18px;" id="milestone-step-2-icon">🛡️</span>
                       <div>
-                        <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 2: Ισχυρό Μαξιλάρι</div>
-                        <div style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-2-desc">6 Μήνες Τρέχουσας Ζωής</div>
+                        <div data-i18n="ui_level2" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 2: Ισχυρό Μαξιλάρι</div>
+                        <div data-i18n="ui_level2_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-2-desc">6 Μήνες Τρέχουσας Ζωής</div>
                       </div>
                     </div>
                     <span class="milestone-step-badge" id="milestone-step-2-badge">--</span>
@@ -7221,8 +7230,8 @@
                     <div style="display: flex; align-items: center; gap: 10px;">
                       <span style="font-size: 18px;" id="milestone-step-3-icon">🚀</span>
                       <div>
-                        <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 3: 1 Έτος Ελευθερίας</div>
-                        <div style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-3-desc">12 Μήνες Ανεξαρτησίας</div>
+                        <div data-i18n="ui_level3" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 3: 1 Έτος Ελευθερίας</div>
+                        <div data-i18n="ui_level3_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-3-desc">12 Μήνες Ανεξαρτησίας</div>
                       </div>
                     </div>
                     <span class="milestone-step-badge" id="milestone-step-3-badge">--</span>
@@ -7233,8 +7242,8 @@
                     <div style="display: flex; align-items: center; gap: 10px;">
                       <span style="font-size: 18px;" id="milestone-step-4-icon">👑</span>
                       <div>
-                        <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 4: Πλήρης Αυτονομία</div>
-                        <div style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-4-desc">&gt; 12 Μήνες &amp; Παθητική Κάλυψη</div>
+                        <div data-i18n="ui_level4" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 4: Πλήρης Αυτονομία</div>
+                        <div data-i18n="ui_level4_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-4-desc">&gt; 12 Μήνες &amp; Παθητική Κάλυψη</div>
                       </div>
                     </div>
                     <span class="milestone-step-badge" id="milestone-step-4-badge">--</span>
@@ -7313,7 +7322,7 @@
 
             <div class="modal-header ai-copilot-header">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <button type="button" id="advisor-chat-back-btn" onclick="showAdvisorConversationList()"
+                <button data-i18n-title="btn_back" type="button" id="advisor-chat-back-btn" onclick="showAdvisorConversationList()"
                   class="ai-header-btn" style="display: none;" title="Πίσω">
                   <i class="fa-solid fa-arrow-left"></i>
                 </button>
@@ -7328,18 +7337,18 @@
                   </div>
                   <div class="advisor-status-pill">
                     <span class="ai-status-pulse-dot"></span>
-                    <span style="font-size: 11px; color: var(--text-secondary);">Προσωπική καθοδήγηση</span>
+                    <span data-i18n="ui_personal_guidance" style="font-size: 11px; color: var(--text-secondary);">Προσωπική καθοδήγηση</span>
                   </div>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
-                <button type="button" id="advisor-chat-history-btn" onclick="toggleAdvisorHistory()" class="ai-header-btn" title="Ιστορικό συνομιλιών" aria-label="Ιστορικό συνομιλιών">
+                <button data-i18n-aria="ui_chat_history" data-i18n-title="ui_chat_history" type="button" id="advisor-chat-history-btn" onclick="toggleAdvisorHistory()" class="ai-header-btn" title="Ιστορικό συνομιλιών" aria-label="Ιστορικό συνομιλιών">
                   <i class="fa-solid fa-clock-rotate-left"></i>
                 </button>
-                <button type="button" id="advisor-chat-new-btn" onclick="startNewAdvisorConversation()" class="ai-header-btn" title="Νέα συνομιλία" aria-label="Νέα συνομιλία">
+                <button data-i18n-aria="ui_new_chat" data-i18n-title="ui_new_chat" type="button" id="advisor-chat-new-btn" onclick="startNewAdvisorConversation()" class="ai-header-btn" title="Νέα συνομιλία" aria-label="Νέα συνομιλία">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button type="button" class="ai-header-btn" onclick="closeAdvisorChat()" title="Κλείσιμο" aria-label="Κλείσιμο">
+                <button data-i18n-aria="btn_close" data-i18n-title="btn_close" type="button" class="ai-header-btn" onclick="closeAdvisorChat()" title="Κλείσιμο" aria-label="Κλείσιμο">
                   <i class="fa-solid fa-xmark"></i>
                 </button>
               </div>
@@ -7362,19 +7371,19 @@
               <div id="advisor-chat-suggestions" class="advisor-chips-scroll">
                 <button type="button" class="advisor-suggestion-chip" onclick="submitCoachQuery('overspending')">
                   <i class="fa-solid fa-chart-pie" style="color:var(--accent);"></i>
-                  <span>Πού ξοδεύω υπερβολικά;</span>
+                  <span data-i18n="ui_ai_chip_overspend">Πού ξοδεύω υπερβολικά;</span>
                 </button>
                 <button type="button" class="advisor-suggestion-chip" onclick="submitCoachQuery('savings')">
                   <i class="fa-solid fa-piggy-bank" style="color:#10b981;"></i>
-                  <span>Πώς να αποταμιεύσω;</span>
+                  <span data-i18n="ui_ai_chip_save">Πώς να αποταμιεύσω;</span>
                 </button>
                 <button type="button" class="advisor-suggestion-chip" onclick="submitCoachQuery('forecast_5y')">
                   <i class="fa-solid fa-arrow-trend-up" style="color:#38bdf8;"></i>
-                  <span>Πρόβλεψη 5ετίας</span>
+                  <span data-i18n="ui_ai_chip_5y">Πρόβλεψη 5ετίας</span>
                 </button>
                 <button type="button" class="advisor-suggestion-chip" onclick="submitCoachQuery('milestone_50k')">
                   <i class="fa-solid fa-bullseye" style="color:#f59e0b;"></i>
-                  <span>Στόχος 50.000€</span>
+                  <span data-i18n="ui_ai_chip_goal">Στόχος 50.000€</span>
                 </button>
               </div>
             </div>
@@ -7386,11 +7395,11 @@
                 spellcheck="false" autocorrect="off" autocapitalize="sentences"
                 oninput="handleAdvisorChatInput(this)" onkeydown="handleAdvisorChatKeydown(event)"
                 oncontextmenu="if(typeof handleAdvisorInputContextMenu==='function'){return handleAdvisorInputContextMenu(event);} else { event.preventDefault(); return false; }"></textarea>
-              <button type="button" id="advisor-chat-paste-btn" class="advisor-input-action-btn advisor-paste-btn" onclick="pasteToAdvisorInput()"
+              <button data-i18n-aria="advisor_chat_paste" type="button" id="advisor-chat-paste-btn" class="advisor-input-action-btn advisor-paste-btn" onclick="pasteToAdvisorInput()"
                 title="Επικόλληση" aria-label="Επικόλληση" data-i18n-title="advisor_chat_paste"><i class="fa-solid fa-paste"></i></button>
-              <button type="button" id="advisor-chat-mic-btn" class="advisor-input-action-btn advisor-mic-btn" onclick="openVoiceAIModal({ autoStart: true, target: 'advisor' })"
+              <button data-i18n-aria="ui_voice_question" data-i18n-title="ui_voice_question" type="button" id="advisor-chat-mic-btn" class="advisor-input-action-btn advisor-mic-btn" onclick="openVoiceAIModal({ autoStart: true, target: 'advisor' })"
                 title="Φωνητική ερώτηση" aria-label="Φωνητική ερώτηση"><i class="fa-solid fa-microphone"></i></button>
-              <button type="button" id="advisor-chat-send-btn" class="advisor-input-action-btn advisor-send-btn" onclick="submitCoachInput()"
+              <button data-i18n-aria="ui_send" data-i18n-title="ui_send" type="button" id="advisor-chat-send-btn" class="advisor-input-action-btn advisor-send-btn" onclick="submitCoachInput()"
                 title="Αποστολή" aria-label="Αποστολή"><i class="fa-solid fa-arrow-up"></i></button>
             </div>
           </div>
@@ -7415,10 +7424,10 @@
             </div>
             <div style="text-align: left;">
               <h3 style="margin: 0; font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary);" data-i18n="voice_ai_title">Οικονομικός Βοηθός</h3>
-              <span id="voice-ai-status-badge" style="font-size: 11px; color: var(--accent); font-weight: 600;">Έτοιμο για ακρόαση</span>
+              <span data-i18n="ui_voice_ready" id="voice-ai-status-badge" style="font-size: 11px; color: var(--accent); font-weight: 600;">Έτοιμο για ακρόαση</span>
             </div>
           </div>
-          <button type="button" class="icon-btn" onclick="closeVoiceAIModal()" title="Κλείσιμο" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-primary);">
+          <button data-i18n-title="btn_close" type="button" class="icon-btn" onclick="closeVoiceAIModal()" title="Κλείσιμο" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-primary);">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -7440,7 +7449,7 @@
 
         <!-- Real-time Live Transcript Box -->
         <div id="voice-ai-transcript-box" style="width: 100%; min-height: 72px; max-height: 120px; overflow-y: auto; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 16px; text-align: left; font-size: 14.5px; color: var(--text-primary); font-family: 'Outfit', sans-serif; line-height: 1.45; box-sizing: border-box; margin-bottom: 14px;">
-          <span id="voice-ai-transcript-text" style="opacity: 0.6; font-style: italic;">Περιμένω να μιλήσετε...</span>
+          <span data-i18n="ui_voice_waiting" id="voice-ai-transcript-text" style="opacity: 0.6; font-style: italic;">Περιμένω να μιλήσετε...</span>
         </div>
 
         <!-- Fallback/Edit manual input -->
@@ -7456,9 +7465,9 @@
           <button type="button" onclick="closeVoiceAIModal()" style="flex: 1; height: 46px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); font-weight: 700; font-size: 14px; cursor: pointer;" data-i18n="voice_ai_btn_cancel">
             Ακύρωση
           </button>
-          <button type="button" id="voice-ai-action-btn" onclick="finishVoiceAIInput()" style="flex: 2; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #6366f1, #8b5cf6); border: none; color: white; font-weight: 800; font-size: 14.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 16px rgba(99,102,241,0.4);" data-i18n="voice_ai_btn_done">
+          <button type="button" id="voice-ai-action-btn" onclick="finishVoiceAIInput()" style="flex: 2; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #6366f1, #8b5cf6); border: none; color: white; font-weight: 800; font-size: 14.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 16px rgba(99,102,241,0.4);">
             <i class="fa-solid fa-check"></i>
-            <span>Ολοκλήρωση</span>
+            <span data-i18n="voice_ai_btn_done">Ολοκλήρωση</span>
           </button>
         </div>
 
@@ -7580,17 +7589,17 @@
               style="background: linear-gradient(135deg, var(--accent), #2073fa); color: white; width: 70px; height: 70px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 20px;">
               <i class="fa-solid fa-right-to-bracket"></i>
             </div>
-            <h2 class="auth-title" style="margin-bottom: 10px;">Σύνδεση Επιτυχής!</h2>
-            <p class="auth-subtitle"
+            <h2 data-i18n="ui_signin_success" class="auth-title" style="margin-bottom: 10px;">Σύνδεση Επιτυχής!</h2>
+            <p data-i18n="ui_signin_success_desc" class="auth-subtitle"
               style="color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin-bottom: 25px;">
               Η ταυτοποίηση ολοκληρώθηκε. Πατήστε το παρακάτω κουμπί για να επιστρέψετε στην εφαρμογή σας.
             </p>
           </div>
-          <button id="app-redirect-btn" class="btn btn-primary"
+          <button data-i18n="ui_back_to_app" id="app-redirect-btn" class="btn btn-primary"
             style="width: 100%; padding: 14px; font-weight: 700; font-size: 15px; border-radius: 12px; border: none; background: var(--accent); color: var(--bg-primary); cursor: pointer;">
             🚀 Επιστροφή στην Εφαρμογή
           </button>
-          <p style="font-size: 12px; color: var(--text-secondary); margin-top: 15px;">
+          <p data-i18n="ui_back_to_app_hint" style="font-size: 12px; color: var(--text-secondary); margin-top: 15px;">
             Αν η εφαρμογή δεν ανοίξει αυτόματα, πατήστε το κουμπί.
           </p>
         </div>
@@ -7721,7 +7730,7 @@
         <div class="modal-content"
           style="max-width: 340px; text-align: center; border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 24px;">
           <div id="type-confirm-icon" style="font-size: 40px; margin-bottom: 16px;">⚠️</div>
-          <h4 id="type-confirm-title"
+          <h4 data-i18n="btn_confirm" id="type-confirm-title"
             style="font-weight: 700; margin-bottom: 8px; color: var(--text-main); font-size: 16px;">Επιβεβαίωση</h4>
           <p id="type-confirm-message"
             style="font-size: 13.5px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px; word-break: break-word;">
@@ -7731,9 +7740,9 @@
           <div id="type-confirm-hint"
             style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.4;"></div>
           <div class="custom-dialog-buttons" style="display: flex; gap: 12px; justify-content: center; width: 100%;">
-            <button id="type-confirm-btn-cancel" class="btn btn-secondary"
+            <button data-i18n="photo_picker_cancel" id="type-confirm-btn-cancel" class="btn btn-secondary"
               style="flex: 1; padding: 12px; font-weight: 700; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-main); font-size: 13px;">Ακύρωση</button>
-            <button id="type-confirm-btn-ok" class="btn btn-primary"
+            <button data-i18n="selection_delete" id="type-confirm-btn-ok" class="btn btn-primary"
               style="flex: 1; padding: 12px; font-weight: 700; border-radius: 12px; font-size: 13px; background-color: var(--red-negative, #ef4444); color: white; border: none;">Διαγραφή</button>
           </div>
         </div>
@@ -7744,7 +7753,7 @@
         <div class="modal-content"
           style="max-width: 320px; text-align: center; border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 24px;">
           <div id="pin-prompt-icon" style="font-size: 40px; margin-bottom: 16px;">🔒</div>
-          <h4 id="pin-prompt-title"
+          <h4 data-i18n="ui_pin_entry" id="pin-prompt-title"
             style="font-weight: 700; margin-bottom: 8px; color: var(--text-main); font-size: 16px;">Εισαγωγή PIN</h4>
           <p id="pin-prompt-message"
             style="font-size: 13.5px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px; word-break: break-word;">
@@ -7752,9 +7761,9 @@
           <input type="password" id="pin-prompt-input" pattern="[0-9]*" inputmode="numeric" maxlength="4"
             style="font-size: 24px; text-align: center; letter-spacing: 12px; width: 150px; padding: 8px; margin: 0 auto 16px auto; display: block; background: var(--bg-input, #000000); border: 1px solid var(--border); color: var(--text-main); border-radius: 8px; outline: none;">
           <div class="custom-dialog-buttons" style="display: flex; gap: 12px; justify-content: center; width: 100%;">
-            <button id="pin-prompt-btn-cancel" class="btn btn-secondary"
+            <button data-i18n="photo_picker_cancel" id="pin-prompt-btn-cancel" class="btn btn-secondary"
               style="flex: 1; padding: 12px; font-weight: 700; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-main); font-size: 13px;">Ακύρωση</button>
-            <button id="pin-prompt-btn-ok" class="btn btn-primary"
+            <button data-i18n="btn_confirm" id="pin-prompt-btn-ok" class="btn btn-primary"
               style="flex: 1; padding: 12px; font-weight: 700; border-radius: 12px; font-size: 13px;">Επιβεβαίωση</button>
           </div>
         </div>
@@ -7766,11 +7775,11 @@
           <div id="custom-dialog-icon-wrapper" class="custom-dialog-badge badge-cyan">
             <span id="custom-dialog-icon"><i class="fa-solid fa-trash-can"></i></span>
           </div>
-          <h4 id="custom-dialog-title">Επιβεβαίωση</h4>
+          <h4 data-i18n="btn_confirm" id="custom-dialog-title">Επιβεβαίωση</h4>
           <p id="custom-dialog-message"></p>
           <div class="custom-dialog-buttons">
-            <button id="custom-dialog-btn-cancel" class="btn btn-secondary">Ακύρωση</button>
-            <button id="custom-dialog-btn-ok" class="btn btn-primary btn-tone-cyan">Διαγραφή</button>
+            <button data-i18n="photo_picker_cancel" id="custom-dialog-btn-cancel" class="btn btn-secondary">Ακύρωση</button>
+            <button data-i18n="selection_delete" id="custom-dialog-btn-ok" class="btn btn-primary btn-tone-cyan">Διαγραφή</button>
           </div>
         </div>
       </div>
@@ -7826,8 +7835,8 @@
                 data-i18n="modal_cancel">Ακύρωση</button>
               <button type="submit" id="forgot-modal-submit-btn" class="btn btn-primary"
                 style="flex: 2; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                data-i18n="forgot_password_modal_submit">
-                <i class="fa-solid fa-paper-plane"></i> <span>Αποστολή Συνδέσμου</span>
+                >
+                <i class="fa-solid fa-paper-plane"></i> <span data-i18n="forgot_password_modal_submit">Αποστολή Συνδέσμου</span>
               </button>
             </div>
           </form>
@@ -7846,7 +7855,7 @@
               <span data-i18n="admin_dash_title">Πίνακας Ελέγχου Διαχειριστή</span>
             </h3>
             <div style="display:flex; align-items:center; gap:10px;">
-              <button type="button" onclick="refreshAdminDashboard()" title="Ανανέωση"
+              <button data-i18n-title="ui_refresh" type="button" onclick="refreshAdminDashboard()" title="Ανανέωση"
                 style="background: var(--overlay-060); border:1px solid var(--border); color:var(--text-secondary); width:34px; height:34px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                 <i class="fa-solid fa-rotate-right"></i>
               </button>
@@ -7879,10 +7888,10 @@
               </div>
               <div>
                 <h3 style="margin: 0; font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary);" data-i18n="cash_flow_calendar_title">Ημερολόγιο Cash Flow</h3>
-                <span style="font-size: 11px; color: var(--text-muted);">Ροή εσόδων, εξόδων &amp; προβλέψεις</span>
+                <span data-i18n="cash_flow_calendar_desc" style="font-size: 11px; color: var(--text-muted);">Ροή εσόδων, εξόδων &amp; προβλέψεις</span>
               </div>
             </div>
-            <button type="button" class="icon-btn" onclick="closeCashFlowCalendarModal()" title="Κλείσιμο" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-primary);">
+            <button data-i18n-title="btn_close" type="button" class="icon-btn" onclick="closeCashFlowCalendarModal()" title="Κλείσιμο" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-primary);">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -7892,11 +7901,11 @@
 
             <!-- Month Navigation Bar -->
             <div class="cf-month-nav-bar">
-              <button type="button" class="cf-nav-btn" onclick="navCashFlowMonth(-1)" aria-label="Προηγούμενος μήνας">
+              <button data-i18n-aria="ui_prev_month" type="button" class="cf-nav-btn" onclick="navCashFlowMonth(-1)" aria-label="Προηγούμενος μήνας">
                 <i class="fa-solid fa-chevron-left"></i>
               </button>
-              <div id="cash-flow-month-title" class="cf-month-title">Μάιος 2026</div>
-              <button type="button" class="cf-nav-btn" onclick="navCashFlowMonth(1)" aria-label="Επόμενος μήνας">
+              <div id="cash-flow-month-title" class="cf-month-title"></div>
+              <button data-i18n-aria="ui_next_month" type="button" class="cf-nav-btn" onclick="navCashFlowMonth(1)" aria-label="Επόμενος μήνας">
                 <i class="fa-solid fa-chevron-right"></i>
               </button>
             </div>
@@ -7904,19 +7913,19 @@
             <!-- Month Summary Ribbon -->
             <div class="cf-summary-ribbon">
               <div class="cf-summary-card">
-                <span class="cf-summary-lbl">Έσοδα</span>
+                <span data-i18n="summary_income" class="cf-summary-lbl">Έσοδα</span>
                 <span id="cf-summary-income" class="cf-summary-val positive">+0,00 €</span>
               </div>
               <div class="cf-summary-card">
-                <span class="cf-summary-lbl">Έξοδα</span>
+                <span data-i18n="summary_expense" class="cf-summary-lbl">Έξοδα</span>
                 <span id="cf-summary-expense" class="cf-summary-val negative">-0,00 €</span>
               </div>
               <div class="cf-summary-card">
-                <span class="cf-summary-lbl">Υποχρεώσεις</span>
+                <span data-i18n="ui_obligations" class="cf-summary-lbl">Υποχρεώσεις</span>
                 <span id="cf-summary-remaining-bills" class="cf-summary-val warning">0,00 €</span>
               </div>
               <div class="cf-summary-card highlight">
-                <span class="cf-summary-lbl">Πρόβλεψη Τέλους</span>
+                <span data-i18n="ui_end_forecast" class="cf-summary-lbl">Πρόβλεψη Τέλους</span>
                 <span id="cf-summary-net" class="cf-summary-val positive">+0,00 €</span>
               </div>
             </div>

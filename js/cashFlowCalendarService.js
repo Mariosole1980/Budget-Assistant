@@ -49,6 +49,12 @@
   var GREEK_WEEKDAYS_SHORT = ['Δε', 'Τρ', 'Τε', 'Πε', 'Πα', 'Σα', 'Κυ'];
   var ENGLISH_WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+  // Greek or English variant for the current UI language.
+  function _L(el, en) {
+    var st = (typeof state !== 'undefined' && state) ? state : (typeof window !== 'undefined' ? window.state : null);
+    return (st && st.lang === 'en') ? en : el;
+  }
+
   function padZero(n) {
     return n < 10 ? '0' + n : String(n);
   }
@@ -176,8 +182,8 @@
           if (!isPaid) {
             upcomingBills.push({
               id: tpl.id,
-              note: tpl.note || tpl.category || 'Πάγια Υποχρέωση',
-              category: tpl.category || 'Λογαριασμοί',
+              note: tpl.note || tpl.category || _L('Πάγια Υποχρέωση', 'Recurring bill'),
+              category: tpl.category || _L('Λογαριασμοί', 'Bills'),
               amount: billAmount,
               currency: tpl.currency || 'EUR',
               day: dayNum,
@@ -325,9 +331,9 @@
         }
 
         var dotsHtml = '';
-        if (d.hasIncome) dotsHtml += '<span class="cf-dot income" title="Έσοδο"></span>';
-        if (d.hasExpense) dotsHtml += '<span class="cf-dot expense" title="Έξοδο"></span>';
-        if (d.hasUpcomingBill) dotsHtml += '<span class="cf-dot bill" title="Πάγια Υποχρέωση"></span>';
+        if (d.hasIncome) dotsHtml += '<span class="cf-dot income" title="' + _L('Έσοδο', 'Income') + '"></span>';
+        if (d.hasExpense) dotsHtml += '<span class="cf-dot expense" title="' + _L('Έξοδο', 'Expense') + '"></span>';
+        if (d.hasUpcomingBill) dotsHtml += '<span class="cf-dot bill" title="' + _L('Πάγια Υποχρέωση', 'Recurring bill') + '"></span>';
 
         cell.innerHTML =
           '<div class="cf-day-top">' +
@@ -445,7 +451,7 @@
         var isTransfer = t.type === 'transfer';
         var amtClass = isIncome ? 'pos' : (isTransfer ? 'transfer' : 'neg');
         var sign = isIncome ? '+' : (isTransfer ? '⇄ ' : '-');
-        var catName = t.category || (isTransfer ? 'Μεταφορά' : 'Γενικά');
+        var catName = t.category || (isTransfer ? _L('Μεταφορά', 'Transfer') : _L('Γενικά', 'General'));
 
         html +=
           '<div class="cf-tx-card" onclick="if(typeof openEditTransactionModal===\'function\'){closeModal(\'cash-flow-calendar-modal\');openEditTransactionModal(\'' + t.id + '\');}">' +
@@ -482,7 +488,7 @@
         type: 'expense',
         amount: parseFloat(tpl.amount) || 0,
         category: tpl.category || 'Λογαριασμοί',
-        note: tpl.note || 'Πάγια Υποχρέωση',
+        note: tpl.note || _L('Πάγια Υποχρέωση', 'Recurring bill'),
         date: dateStr || new Date().toISOString().split('T')[0],
         recurring_template_id: tpl.id,
         is_recurring: true

@@ -782,7 +782,7 @@ function ensureChatSelectionBar() {
   closeBtn.type = 'button';
   closeBtn.className = 'chat-selection-bar-btn icon';
   closeBtn.setAttribute('data-chat-selection-action', 'close');
-  closeBtn.setAttribute('aria-label', 'Κλείσιμο');
+  closeBtn.setAttribute('aria-label', _chatSelectionLabel('btn_close', 'Κλείσιμο', 'Close'));
   closeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
 
   bar.appendChild(copyBtn);
@@ -1713,6 +1713,11 @@ function runCoachOverspendingAnalysis() {
 
   overspentCats.slice(0, 3).forEach(item => {
     const dispCat = getCategoryDisplayName(item.cat);
+    if (state.lang === 'en') {
+      const pctStrEn = item.avgPrev > 0 ? ` (+${item.pct}%)` : ' (new expense)';
+      html += `• **${dispCat}**: You spent **${formatCurrency(item.currAmt)}** this month, while your previous average was **${formatCurrency(item.avgPrev)}**.<br>&nbsp;&nbsp;&nbsp;&nbsp;📈 Increase: **+${formatCurrency(item.diff)}**${pctStrEn}.<br>`;
+      return;
+    }
     const pctStr = item.avgPrev > 0 ? ` (+${item.pct}%)` : ' (νέο έξοδο)';
     html += `• **${dispCat}**: Ξόδεψες **${formatCurrency(item.currAmt)}** αυτόν τον μήνα, ενώ ο προηγούμενος μέσος όρος σου ήταν **${formatCurrency(item.avgPrev)}**.<br>&nbsp;&nbsp;&nbsp;&nbsp;📈 Αύξηση: **+${formatCurrency(item.diff)}**${pctStr}.<br>`;
   });
@@ -2516,7 +2521,7 @@ function processCoachQuery(queryText) {
       stopWords.push(normalizeGreekString(detectedAccount));
     }
     const words = noteText.split(/\s+/).filter(w => w.length > 1 && !stopWords.includes(normalizeGreekString(w)));
-    const cleanNote = words.join(' ') || (detectedType === 'income' ? 'Έσοδο' : 'Έξοδο');
+    const cleanNote = words.join(' ') || (state.lang === 'en' ? (detectedType === 'income' ? 'Income' : 'Expense') : (detectedType === 'income' ? 'Έσοδο' : 'Έξοδο'));
 
     // Distinguish between sum search "ποσα ξοδεψα" and action "ξοδεψα 40"
     if (!normQuery.includes('ποσα') && !normQuery.includes('ποσο') && !normQuery.includes('how much') && !normQuery.includes('τι ')) {

@@ -116,7 +116,7 @@ async function submitForgotPasswordModal(e) {
 
   if (!email) {
     if (statusBox) {
-      statusBox.textContent = (TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['auth_email_label']) + ': ' + 'Παρακαλώ εισάγετε email.';
+      statusBox.textContent = (TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['auth_email_label']) + ': ' + (state.lang === 'en' ? 'Please enter your email.' : 'Παρακαλώ εισάγετε email.');
       statusBox.className = 'auth-status-box';
       statusBox.style.display = 'block';
     }

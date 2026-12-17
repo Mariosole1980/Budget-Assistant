@@ -281,6 +281,27 @@ function confirmExcelExport() {
   exportToExcel(startStr, endStr);
 }
 
+// Greek or English variant for the current UI language.
+function _exL(el, en) {
+  return (typeof state !== 'undefined' && state && state.lang === 'en') ? en : el;
+}
+
+// Column headers of exported files follow the UI language.
+function _exportRow(t) {
+  const en = typeof state !== 'undefined' && state && state.lang === 'en';
+  const typeVal = t.type === 'expense' ? 'Expense' : (t.type === 'income' ? 'Income' : 'Transfer');
+  if (en) {
+    return {
+      'Date': t.date, 'Type': typeVal, 'Amount': t.amount, 'Category': t.category,
+      'Subcategory': t.subcategory || '', 'Account': t.account_from, 'Note': t.note || ''
+    };
+  }
+  return {
+    'Ημερομηνία': t.date, 'Τύπος': typeVal, 'Ποσό': t.amount, 'Κατηγορία': t.category,
+    'Υποκατηγορία': t.subcategory || '', 'Λογαριασμός': t.account_from, 'Σημείωση': t.note || ''
+  };
+}
+
 function exportToExcel(startDate = null, endDate = null) {
   if (!state.transactions.length) {
     const msg = state.lang === 'en' ? 'No transactions to export!' : 'Δεν υπάρχουν συναλλαγές!';
@@ -305,11 +326,7 @@ function exportToExcel(startDate = null, endDate = null) {
     return;
   }
 
-  const rows = transactionsToExport.map(t => ({
-    'Ημερομηνία': t.date, 'Τύπος': t.type === 'expense' ? 'Expense' : (t.type === 'income' ? 'Income' : 'Transfer'),
-    'Ποσό': t.amount, 'Κατηγορία': t.category, 'Υποκατηγορία': t.subcategory || '',
-    'Λογαριασμός': t.account_from, 'Σημείωση': t.note || '',
-  }));
+  const rows = transactionsToExport.map(_exportRow);
 
   const format = selectedExportFormat || 'xlsx';
   const baseName = `Budget_Assistant_Export_${new Date().toISOString().split('T')[0]}`;
@@ -365,7 +382,7 @@ function exportToExcel(startDate = null, endDate = null) {
   try {
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Συναλλαγές');
+    XLSX.utils.book_append_sheet(wb, ws, _exL('Συναλλαγές', 'Transactions'));
     // Generate the file as a Blob instead of using XLSX.writeFile, because
     // writeFile relies on an <a>.click() download which silently fails inside
     // the Capacitor/Android WebView. We route the Blob through downloadBlob()
@@ -784,30 +801,32 @@ function openFinancialReportModal(transactions, baseName, startDate, endDate) {
   const netBalance = totalIncome - totalExpense;
 
   // 2. Format Period Label
-  let periodDisplay = 'Όλες οι συναλλαγές';
+  const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const isEnReport = typeof state !== 'undefined' && state && state.lang === 'en';
+  let periodDisplay = _exL('Όλες οι συναλλαγές', 'All transactions');
   if (selectedExportPeriod === 'current-month') {
     const now = new Date();
     const monthNamesEl = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
-    periodDisplay = `${monthNamesEl[now.getMonth()]} ${now.getFullYear()}`;
+    periodDisplay = `${(isEnReport ? monthNamesEn : monthNamesEl)[now.getMonth()]} ${now.getFullYear()}`;
   } else if (selectedExportPeriod === 'prev-month') {
     const now = new Date();
     const prevM = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const monthNamesEl = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
-    periodDisplay = `${monthNamesEl[prevM.getMonth()]} ${prevM.getFullYear()}`;
+    periodDisplay = `${(isEnReport ? monthNamesEn : monthNamesEl)[prevM.getMonth()]} ${prevM.getFullYear()}`;
   } else if (selectedExportPeriod === 'current-year') {
-    periodDisplay = `Έτος ${new Date().getFullYear()}`;
+    periodDisplay = `${_exL('Έτος', 'Year')} ${new Date().getFullYear()}`;
   } else if (selectedExportPeriod === 'prev-year') {
-    periodDisplay = `Έτος ${new Date().getFullYear() - 1}`;
+    periodDisplay = `${_exL('Έτος', 'Year')} ${new Date().getFullYear() - 1}`;
   } else if (startDate || endDate) {
-    periodDisplay = `${startDate || 'Αρχή'} έως ${endDate || 'Σήμερα'}`;
+    periodDisplay = `${startDate || _exL('Αρχή', 'Start')} ${_exL('έως', 'to')} ${endDate || _exL('Σήμερα', 'Today')}`;
   }
 
   // 3. Update Header & KPI elements
   const periodEl = document.getElementById('report-header-period');
-  if (periodEl) periodEl.textContent = `Περίοδος: ${periodDisplay}`;
+  if (periodEl) periodEl.textContent = `${_exL('Περίοδος', 'Period')}: ${periodDisplay}`;
 
   const dateEl = document.getElementById('report-header-date');
-  if (dateEl) dateEl.textContent = new Date().toLocaleDateString('el-GR');
+  if (dateEl) dateEl.textContent = new Date().toLocaleDateString(isEnReport ? 'en-GB' : 'el-GR');
 
   const countEl = document.getElementById('report-header-count');
   if (countEl) countEl.textContent = String(_currentReportTransactions.length);
@@ -829,17 +848,17 @@ function openFinancialReportModal(transactions, baseName, startDate, endDate) {
   const tbody = document.getElementById('report-table-body');
   if (tbody) {
     if (!_currentReportTransactions.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">Δεν υπάρχουν κινήσεις για τη συγκεκριμένη περίοδο.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">' + _exL('Δεν υπάρχουν κινήσεις για τη συγκεκριμένη περίοδο.', 'No transactions for this period.') + '</td></tr>';
     } else {
       let rowsHtml = '';
       _currentReportTransactions.forEach(t => {
         const isIncome = t.type === 'income';
         const isTransfer = t.type === 'transfer';
         const typeBadge = isIncome
-          ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">Έσοδο</span>'
+          ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">' + _exL('Έσοδο', 'Income') + '</span>'
           : (isTransfer
-            ? '<span style="background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">Μεταφορά</span>'
-            : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">Έξοδο</span>');
+            ? '<span style="background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">' + _exL('Μεταφορά', 'Transfer') + '</span>'
+            : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">' + _exL('Έξοδο', 'Expense') + '</span>');
 
         const amtColor = isIncome ? '#15803d' : (isTransfer ? '#0284c7' : '#b91c1c');
         const amtSign = isIncome ? '+' : (isTransfer ? '' : '-');
@@ -848,7 +867,7 @@ function openFinancialReportModal(transactions, baseName, startDate, endDate) {
 
         const rawDate = t.date ? String(t.date).split('T')[0].split(' ')[0] : '-';
         const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
-        const catStr = esc(t.category || 'Διάφορα');
+        const catStr = esc(t.category || _exL('Διάφορα', 'Other'));
         const subStr = t.subcategory ? `<span style="color:#64748b; font-size:10px;"> · ${esc(t.subcategory)}</span>` : '';
         const accStr = esc(t.account_from || t.account || '-');
         const noteStr = esc(t.note || '-');
@@ -881,19 +900,11 @@ function printFinancialReport() {
 function downloadDirectPdfFromReport() {
   if (!_currentReportTransactions || !_currentReportTransactions.length) {
     if (typeof window.showAlert === 'function') {
-      window.showAlert('Δεν υπάρχουν συναλλαγές για λήψη!');
+      window.showAlert(_exL('Δεν υπάρχουν συναλλαγές για λήψη!', 'No transactions to download!'));
     }
     return;
   }
-  const rows = _currentReportTransactions.map(t => ({
-    'Ημερομηνία': t.date,
-    'Τύπος': t.type === 'expense' ? 'Expense' : (t.type === 'income' ? 'Income' : 'Transfer'),
-    'Ποσό': t.amount,
-    'Κατηγορία': t.category,
-    'Υποκατηγορία': t.subcategory || '',
-    'Λογαριασμός': t.account_from,
-    'Σημείωση': t.note || ''
-  }));
+  const rows = _currentReportTransactions.map(_exportRow);
   const blob = generatePdfBlob(rows, _currentReportBaseName);
   downloadBlob(blob, `${_currentReportBaseName}.pdf`);
 }

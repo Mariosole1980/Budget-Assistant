@@ -79,7 +79,7 @@
         '<div class="wi-arrow"><i class="fa-solid fa-arrow-down"></i></div>' +
         '<div class="wi-notif wi-ok"><div class="wi-nic wi-check"><i class="fa-solid fa-wand-magic-sparkles"></i></div><div><b>' + L('Το AI τη συμπλήρωσε', 'AI filled it in') + '</b><small>🛒 ' + L('Σούπερ μάρκετ · €18,40', 'Groceries · €18.40') + '</small></div></div></div>';
     }
-    return '<div class="wi-card wi-family"><div class="wi-fam-top"><div class="wi-avs"><span class="wi-av a">Μ</span><span class="wi-av b">Β</span></div>' +
+    return '<div class="wi-card wi-family"><div class="wi-fam-top"><div class="wi-avs"><span class="wi-av a">' + L('Μ', 'M') + '</span><span class="wi-av b">' + L('Β', 'V') + '</span></div>' +
       '<div><b>' + L('Κοινό ταμείο', 'Shared household') + '</b><small>' + L('Συγχρονισμός σε πραγματικό χρόνο', 'Real-time sync') + '</small></div></div>' +
       '<div class="wi-tx"><span class="wi-tic">☕</span><div><b>' + L('Καφές', 'Coffee') + '</b><small>' + L('Βάσω · μόλις τώρα', 'Vaso · just now') + '</small></div><em>−€4,50</em></div>' +
       '<div class="wi-tx"><span class="wi-tic">⛽</span><div><b>' + L('Βενζίνη', 'Fuel') + '</b><small>' + L('Μάριος · 10:12', 'Marios · 10:12') + '</small></div><em>−€40,00</em></div>' +

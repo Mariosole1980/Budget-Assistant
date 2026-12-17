@@ -75,7 +75,7 @@ const path = require('path');
 
 test('every data-i18n key used in index.html exists in both el and en', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-    const attrs = ['data-i18n', 'data-i18n-html', 'data-i18n-title', 'data-i18n-placeholder'];
+    const attrs = ['data-i18n', 'data-i18n-html', 'data-i18n-title', 'data-i18n-placeholder', 'data-i18n-aria'];
     const used = new Set();
     attrs.forEach(attr => {
         const re = new RegExp(`${attr}="([^"]+)"`, 'g');

@@ -23,6 +23,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
+    // UI language of the running app ('el' default). The engine stays pure: it only
+    // reads the global app state when present (browser), never requires it.
+    function _L(el, en) {
+        var g = typeof globalThis !== 'undefined' ? globalThis : {};
+        var st = typeof state !== 'undefined' ? state : g.state;
+        return (st && st.lang === 'en') ? en : el;
+    }
+
     /**
      * Helpers for date and calendar calculations.
      */
@@ -274,14 +282,18 @@
         if (!isAffordable || causesCashDeficit) {
             verdict = 'unaffordable';
             recommendation = installments === 1 && amount > 150
-                ? 'Η άμεση αγορά θα σας οδηγήσει σε έλλειμμα. Εξετάστε αγορά με 3+ άτοκες δόσεις ή αναμονή για τον επόμενο μισθό.'
-                : 'Η αγορά αυτή θα δημιουργήσει έλλειμμα στον προϋπολογισμό σας. Συνιστάται αναβολή.';
+                ? _L('Η άμεση αγορά θα σας οδηγήσει σε έλλειμμα. Εξετάστε αγορά με 3+ άτοκες δόσεις ή αναμονή για τον επόμενο μισθό.',
+                    'Paying now would push you into a deficit. Consider 3+ interest-free instalments or waiting for your next pay.')
+                : _L('Η αγορά αυτή θα δημιουργήσει έλλειμμα στον προϋπολογισμό σας. Συνιστάται αναβολή.',
+                    'This purchase would put your budget into deficit. Better to postpone it.');
         } else if (newDaily < 12) {
             verdict = 'tight';
-            recommendation = 'Εφικτή αγορά, αλλά το ημερήσιο όριό σας θα μειωθεί σημαντικά. Απαιτείται προσοχή στα έξοδα.';
+            recommendation = _L('Εφικτή αγορά, αλλά το ημερήσιο όριό σας θα μειωθεί σημαντικά. Απαιτείται προσοχή στα έξοδα.',
+                'Affordable, but your daily limit will drop a lot. Keep an eye on spending.');
         } else {
             verdict = 'comfortable';
-            recommendation = 'Απόλυτα βιώσιμη αγορά! Το Safe-to-Spend σας παραμένει σε υγιές επίπεδο.';
+            recommendation = _L('Απόλυτα βιώσιμη αγορά! Το Safe-to-Spend σας παραμένει σε υγιές επίπεδο.',
+                'Fully affordable! Your Safe-to-Spend stays at a healthy level.');
         }
 
         return {
@@ -314,8 +326,8 @@
         transactions = Array.isArray(transactions) ? transactions : [];
         members = Array.isArray(members) ? members : [];
 
-        var member1 = members[0] || { id: 'user_1', name: 'Μέλος 1' };
-        var member2 = members[1] || { id: 'user_2', name: 'Μέλος 2' };
+        var member1 = members[0] || { id: 'user_1', name: _L('Μέλος 1', 'Member 1') };
+        var member2 = members[1] || { id: 'user_2', name: _L('Μέλος 2', 'Member 2') };
 
         var ratio1 = (splitRatio && typeof splitRatio[member1.id] === 'number') ? splitRatio[member1.id] : 0.5;
         var ratio2 = (splitRatio && typeof splitRatio[member2.id] === 'number') ? splitRatio[member2.id] : 0.5;
@@ -359,14 +371,14 @@
                     from: member2,
                     to: member1,
                     amount: Math.round(net1 * 100) / 100,
-                    message: member2.name + ' χρωστάει ' + (Math.round(net1 * 100) / 100).toFixed(2) + '€ σε ' + member1.name
+                    message: member2.name + _L(' χρωστάει ', ' owes ') + (Math.round(net1 * 100) / 100).toFixed(2) + _L('€ σε ', '€ to ') + member1.name
                 };
             } else {
                 settlement = {
                     from: member1,
                     to: member2,
                     amount: Math.round(Math.abs(net1) * 100) / 100,
-                    message: member1.name + ' χρωστάει ' + (Math.round(Math.abs(net1) * 100) / 100).toFixed(2) + '€ σε ' + member2.name
+                    message: member1.name + _L(' χρωστάει ', ' owes ') + (Math.round(Math.abs(net1) * 100) / 100).toFixed(2) + _L('€ σε ', '€ to ') + member2.name
                 };
             }
         } else {
@@ -374,7 +386,7 @@
                 from: null,
                 to: null,
                 amount: 0,
-                message: 'Τα κοινά έξοδα είναι απόλυτα ισοσκελισμένα (50-50).'
+                message: _L('Τα κοινά έξοδα είναι απόλυτα ισοσκελισμένα (50-50).', 'Shared expenses are perfectly balanced (50-50).')
             };
         }
 

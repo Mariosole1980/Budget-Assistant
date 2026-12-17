@@ -662,7 +662,7 @@ async function loadData() {
       if (typeof updateUI === 'function') updateUI(); else if (typeof window !== 'undefined' && typeof window.updateUI === 'function') window.updateUI();
       if (err && typeof showSyncToast === 'function') {
         const errorMsg = err.message || (typeof err === 'string' ? err : JSON.stringify(err));
-        showSyncToast('⚠️ Σφάλμα συγχρονισμού: ' + errorMsg, 8000);
+        showSyncToast((state.lang === 'en' ? '⚠️ Sync error: ' : '⚠️ Σφάλμα συγχρονισμού: ') + errorMsg, 8000);
       }
     }
   } else {

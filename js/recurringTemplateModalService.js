@@ -788,7 +788,7 @@
     if (fracRegex.test(note)) {
       return note.replace(fracRegex, `${index}/${total}`);
     }
-    return note ? `${note} (${index}/${total})` : `Δόση ${index}/${total}`;
+    return note ? `${note} (${index}/${total})` : (getState().lang === 'en' ? `Instalment ${index}/${total}` : `Δόση ${index}/${total}`);
   }
 
   // Regenerate all recurring transactions for a single template across all months

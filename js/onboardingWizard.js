@@ -20,6 +20,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Greek or English variant for the current UI language.
+  function L(el, en) {
+    return (typeof state !== 'undefined' && state && state.lang === 'en') ? en : el;
+  }
+
   var rootObj = (typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : {})));
   var window = rootObj;
   var windowObj = rootObj;
@@ -144,18 +149,18 @@ function renderQuickStartStep(step) {
           <i class="fa-solid fa-calculator"></i>
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0; line-height: 1.3;">Ξέρεις πόσα σου μένουν για ξόδεμα;</h3>
-          <p style="font-size: 13.5px; color: var(--text-secondary); margin: 0; line-height: 1.5;">Βάλε τα έσοδα και τα πάγια έξοδά σου. Σε ένα λεπτό θα έχεις ένα καθαρό ημερήσιο όριο για να μην ξεμένεις ποτέ.</p>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0; line-height: 1.3;">${L('Ξέρεις πόσα σου μένουν για ξόδεμα;', 'Do you know how much you have left to spend?')}</h3>
+          <p style="font-size: 13.5px; color: var(--text-secondary); margin: 0; line-height: 1.5;">${L('Βάλε τα έσοδα και τα πάγια έξοδά σου. Σε ένα λεπτό θα έχεις ένα καθαρό ημερήσιο όριο για να μην ξεμένεις ποτέ.', 'Enter your income and fixed bills. In one minute you\'ll have a clear daily limit so you never run short.')}</p>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 10px;">
           <button type="button" onclick="openQuickStartModal(1)" style="width: 100%; padding: 14px 20px; border-radius: 14px; background: linear-gradient(135deg, var(--accent, #6366f1) 0%, #4f46e5 100%); border: none; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);">
-            Υπολογισμός σε 1′
+            ${L('Υπολογισμός σε 1′', 'Work it out in 1′')}
           </button>
           <button type="button" onclick="closeQuickStartModal(); onboardingAddDemoData();" style="width: 100%; padding: 13px 20px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer;">
-            Δες πώς λειτουργεί (Demo)
+            ${L('Δες πώς λειτουργεί (Demo)', 'See how it works (Demo)')}
           </button>
           <button type="button" onclick="closeQuickStartModal(true)" style="background: transparent; border: none; color: var(--text-muted); font-size: 13px; cursor: pointer; padding: 6px; text-decoration: underline;">
-            Όχι τώρα
+            ${L('Όχι τώρα', 'Not now')}
           </button>
         </div>
       </div>
@@ -169,13 +174,13 @@ function renderQuickStartStep(step) {
     body.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: 18px; padding: 4px 2px;">
         <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">1 από 3</span>
+          <span style="font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">${L('1 από 3', '1 of 3')}</span>
           <span onclick="closeQuickStartModal(true)" style="cursor: pointer; font-size: 20px; color: var(--text-muted); line-height: 1;">&times;</span>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 4px;">
-          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">Πόσα χρήματα μπαίνουν κάθε μήνα;</h3>
-          <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Ο καθαρός μισθός σου ή το κοινό εισόδημα του σπιτιού.</p>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">${L('Πόσα χρήματα μπαίνουν κάθε μήνα;', 'How much money comes in each month?')}</h3>
+          <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">${L('Ο καθαρός μισθός σου ή το κοινό εισόδημα του σπιτιού.', 'Your take-home pay or the household’s combined income.')}</p>
         </div>
 
         <div style="display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 18px; padding: 16px 20px; gap: 8px;">
@@ -193,11 +198,11 @@ function renderQuickStartStep(step) {
 
         <label style="display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 12px 14px; cursor: pointer;">
           <input type="checkbox" id="qs-household-toggle" ${_qsDraft.is_household ? 'checked' : ''} onchange="_qsDraft.is_household = this.checked" style="width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;">
-          <span style="font-size: 13.5px; font-weight: 600; color: var(--text-primary);">Κοινό ταμείο με σύντροφο</span>
+          <span style="font-size: 13.5px; font-weight: 600; color: var(--text-primary);">${L('Κοινό ταμείο με σύντροφο', 'Shared budget with a partner')}</span>
         </label>
 
         <button type="button" onclick="nextQsStepFromIncome()" style="width: 100%; padding: 14px 20px; border-radius: 14px; background: linear-gradient(135deg, var(--accent, #6366f1) 0%, #4f46e5 100%); border: none; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);">
-          Συνέχεια
+          ${L('Συνέχεια', 'Continue')}
         </button>
       </div>
     `;
@@ -210,19 +215,19 @@ function renderQuickStartStep(step) {
     body.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: 15px; padding: 4px 2px;">
         <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">2 από 3</span>
+          <span style="font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">${L('2 από 3', '2 of 3')}</span>
           <span onclick="closeQuickStartModal(true)" style="cursor: pointer; font-size: 20px; color: var(--text-muted); line-height: 1;">&times;</span>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 4px;">
-          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">Ποια είναι τα σταθερά σου έξοδα;</h3>
-          <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Όσα πληρώνεις στάνταρ κάθε μήνα.</p>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">${L('Ποια είναι τα σταθερά σου έξοδα;', 'What are your fixed expenses?')}</h3>
+          <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">${L('Όσα πληρώνεις στάνταρ κάθε μήνα.', 'What you pay every month without fail.')}</p>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 9px;">
           <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px;">
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-primary); font-weight: 600;">
-              <span>🏠</span> <span>Ενοίκιο ή δόση</span>
+              <span>🏠</span> <span>${L('Ενοίκιο ή δόση', 'Rent or mortgage')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
               <input id="qs-rent" type="number" step="10" min="0" value="${_qsDraft.rent}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
@@ -232,7 +237,7 @@ function renderQuickStartStep(step) {
 
           <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px;">
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-primary); font-weight: 600;">
-              <span>⚡</span> <span>Ρεύμα &amp; λογαριασμοί</span>
+              <span>⚡</span> <span>${L('Ρεύμα &amp; λογαριασμοί', 'Electricity &amp; bills')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
               <input id="qs-utilities" type="number" step="5" min="0" value="${_qsDraft.utilities}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
@@ -242,7 +247,7 @@ function renderQuickStartStep(step) {
 
           <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px;">
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-primary); font-weight: 600;">
-              <span>🚗</span> <span>Μετακίνηση</span>
+              <span>🚗</span> <span>${L('Μετακίνηση', 'Transport')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
               <input id="qs-transport" type="number" step="5" min="0" value="${_qsDraft.transport}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
@@ -252,7 +257,7 @@ function renderQuickStartStep(step) {
 
           <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px;">
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-primary); font-weight: 600;">
-              <span>📱</span> <span>Συνδρομές (Netflix κ.ά.)</span>
+              <span>📱</span> <span>${L('Συνδρομές (Netflix κ.ά.)', 'Subscriptions (Netflix etc.)')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
               <input id="qs-subs" type="number" step="5" min="0" value="${_qsDraft.subscriptions}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
@@ -262,7 +267,7 @@ function renderQuickStartStep(step) {
 
           <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(52, 211, 153, 0.06); border: 1px solid rgba(52, 211, 153, 0.2); border-radius: 12px; padding: 10px 14px;">
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #a7f3d0; font-weight: 600;">
-              <span>🎯</span> <span>Στόχος αποταμίευσης</span>
+              <span>🎯</span> <span>${L('Στόχος αποταμίευσης', 'Savings goal')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
               <input id="qs-savings" type="number" step="10" min="0" value="${_qsDraft.target_savings}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(52, 211, 153, 0.3); color: #34d399; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
@@ -272,16 +277,16 @@ function renderQuickStartStep(step) {
         </div>
 
         <div style="padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
-          <span style="color: var(--text-secondary);">Σύνολο δεσμευμένων:</span>
+          <span style="color: var(--text-secondary);">${L('Σύνολο δεσμευμένων:', 'Total committed:')}</span>
           <span id="qs-fixed-total-val" style="font-family: 'Outfit', sans-serif; font-weight: 800; color: #fff; font-size: 15px;">${formatDisplayAmount(fixedTotal)} €</span>
         </div>
 
         <div style="display: flex; gap: 10px; margin-top: 2px;">
           <button type="button" onclick="openQuickStartModal(1)" style="flex: 1; padding: 13px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer;">
-            Πίσω
+            ${L('Πίσω', 'Back')}
           </button>
           <button type="button" onclick="nextQsStepFromFixed()" style="flex: 2; padding: 13px; border-radius: 12px; background: linear-gradient(135deg, var(--accent, #6366f1) 0%, #4f46e5 100%); border: none; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);">
-            Συνέχεια
+            ${L('Συνέχεια', 'Continue')}
           </button>
         </div>
       </div>
@@ -305,46 +310,46 @@ function renderQuickStartStep(step) {
     body.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: 16px; text-align: center; padding: 4px 2px;">
         <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 12px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px;">3 από 3</span>
+          <span style="font-size: 12px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px;">${L('3 από 3', '3 of 3')}</span>
           <span onclick="closeQuickStartModal(true)" style="cursor: pointer; font-size: 20px; color: var(--text-muted); line-height: 1;">&times;</span>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 4px;">
-          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">Αυτό είναι το ημερήσιο όριό σου</h3>
-          <p style="font-size: 13px; color: var(--text-secondary); margin: 0; line-height: 1.4;">Αν μένεις σε αυτό το ποσό, καλύπτεις όλα τα πάγια του μήνα και σου μένουν και στην άκρη.</p>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: #fff; margin: 0;">${L('Αυτό είναι το ημερήσιο όριό σου', 'This is your daily limit')}</h3>
+          <p style="font-size: 13px; color: var(--text-secondary); margin: 0; line-height: 1.4;">${L('Αν μένεις σε αυτό το ποσό, καλύπτεις όλα τα πάγια του μήνα και σου μένουν και στην άκρη.', 'Stay within this amount and all of this month’s bills are covered, with savings left over.')}</p>
         </div>
 
         <div style="padding: 18px 16px; border-radius: 20px; background: linear-gradient(145deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.7) 100%); border: 1px solid rgba(16, 185, 129, 0.3); display: flex; flex-direction: column; align-items: center; gap: 6px;">
           <div style="font-family: 'Outfit', sans-serif; font-size: 36px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px;">
-            ${formatDisplayAmount(dailySafe)} € <span style="font-size: 16px; font-weight: 600; color: #a7f3d0;">/ μέρα</span>
+            ${formatDisplayAmount(dailySafe)} € <span style="font-size: 16px; font-weight: 600; color: #a7f3d0;">${L('/ μέρα', '/ day')}</span>
           </div>
           <div style="font-size: 13px; font-weight: 600; color: #34d399;">
-            ή ${formatDisplayAmount(weeklySafe)} € αυτή την εβδομάδα
+            ${L(`ή ${formatDisplayAmount(weeklySafe)} € αυτή την εβδομάδα`, `or ${formatDisplayAmount(weeklySafe)} € this week`)}
           </div>
         </div>
 
         <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; text-align: left;">
           <div style="display: flex; justify-content: space-between;">
-            <span style="color: var(--text-secondary);">Μηνιαίο εισόδημα:</span>
+            <span style="color: var(--text-secondary);">${L('Μηνιαίο εισόδημα:', 'Monthly income:')}</span>
             <span style="font-weight: 700; color: #34d399;">+${formatDisplayAmount(income)} €</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
-            <span style="color: var(--text-secondary);">Σταθερά πάγια:</span>
+            <span style="color: var(--text-secondary);">${L('Σταθερά πάγια:', 'Fixed bills:')}</span>
             <span style="font-weight: 700; color: #f87171;">-${formatDisplayAmount(fixedSum)} €</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
-            <span style="color: var(--text-secondary);">Στόχος αποταμίευσης:</span>
+            <span style="color: var(--text-secondary);">${L('Στόχος αποταμίευσης:', 'Savings goal:')}</span>
             <span style="font-weight: 700; color: #fbbf24;">-${formatDisplayAmount(savings)} €</span>
           </div>
           <div style="height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0;"></div>
           <div style="display: flex; justify-content: space-between;">
-            <span style="color: #fff; font-weight: 600;">Ελεύθερο για τον μήνα:</span>
+            <span style="color: #fff; font-weight: 600;">${L('Ελεύθερο για τον μήνα:', 'Free to spend this month:')}</span>
             <span style="font-weight: 800; color: #fff;">${formatDisplayAmount(pool)} €</span>
           </div>
         </div>
 
         <button type="button" onclick="applyQuickStartProfile()" style="width: 100%; padding: 15px 20px; border-radius: 14px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: none; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);">
-          Πάμε στην εφαρμογή
+          ${L('Πάμε στην εφαρμογή', 'Go to the app')}
         </button>
       </div>
     `;
@@ -379,8 +384,8 @@ function applyQuickStartProfile() {
   if (_qsDraft.rent > 0) {
     state.recurringTemplates.push({
       id: 'qs_tpl_rent_' + Date.now(),
-      name: 'Ενοίκιο',
-      title: 'Ενοίκιο',
+      name: L('Ενοίκιο', 'Rent'),
+      title: L('Ενοίκιο', 'Rent'),
       category: '🏠 Σπίτι',
       subcategory: 'Ενοίκιο',
       amount: _qsDraft.rent,
@@ -399,8 +404,8 @@ function applyQuickStartProfile() {
   if (_qsDraft.utilities > 0) {
     state.recurringTemplates.push({
       id: 'qs_tpl_util_' + Date.now(),
-      name: 'Ρεύμα & λογαριασμοί',
-      title: 'Ρεύμα & λογαριασμοί',
+      name: L('Ρεύμα & λογαριασμοί', 'Electricity & bills'),
+      title: L('Ρεύμα & λογαριασμοί', 'Electricity & bills'),
       category: '🏠 Σπίτι',
       subcategory: 'Ρεύμα',
       amount: _qsDraft.utilities,
@@ -419,8 +424,8 @@ function applyQuickStartProfile() {
   if (_qsDraft.transport > 0) {
     state.recurringTemplates.push({
       id: 'qs_tpl_trans_' + Date.now(),
-      name: 'Μετακίνηση',
-      title: 'Μετακίνηση',
+      name: L('Μετακίνηση', 'Transport'),
+      title: L('Μετακίνηση', 'Transport'),
       category: '🚗 Μεταφορές',
       subcategory: 'Καύσιμα',
       amount: _qsDraft.transport,
@@ -439,8 +444,8 @@ function applyQuickStartProfile() {
   if (_qsDraft.subscriptions > 0) {
     state.recurringTemplates.push({
       id: 'qs_tpl_subs_' + Date.now(),
-      name: 'Συνδρομές',
-      title: 'Συνδρομές',
+      name: L('Συνδρομές', 'Subscriptions'),
+      title: L('Συνδρομές', 'Subscriptions'),
       category: '📱 Συνδρομές',
       subcategory: 'Streaming',
       amount: _qsDraft.subscriptions,
@@ -564,6 +569,32 @@ async function onboardingAddDemoData() {
     { amount: 35, type: 'expense', category: '🏋️ Γυμναστήριο', subcategory: 'Συνδρομή', date: getDemoDateISO(3), note: 'Μηνιαία συνδρομή', description: 'Συνδρομή γυμναστηρίου', account_from: 'Card', account_to: '' },
     { amount: 200, type: 'transfer', category: 'Μεταφορά', subcategory: '', date: getDemoDateISO(18), note: 'Μεταφορά στην Αποταμίευση', description: 'Μηνιαία αποταμίευση', account_from: 'Bank Account', account_to: 'Card' }
   ];
+
+  // Notes/descriptions are shown as-is in the list, so give English users English
+  // sample text (categories stay as the canonical stored names; they are translated
+  // at display time).
+  if (state.lang === 'en') {
+    const enText = [
+      ['Monthly salary', 'Regular payroll'],
+      ['Side project', 'Extra work & consulting'],
+      ['Monthly rent', 'Home rent'],
+      ['Electricity bill', 'Electricity bill'],
+      ['Weekly groceries', 'Supermarket shopping'],
+      ['Greengrocer & butcher', 'Fresh fruit and meat'],
+      ['Pizza delivery', 'Takeaway order'],
+      ['Fuel', 'Filling up the tank'],
+      ['Coffees this week', 'Daily coffees & snacks'],
+      ['Cinema tickets', 'Cinema & popcorn'],
+      ['Netflix & Spotify', 'Monthly digital subscriptions'],
+      ['Medicine & vitamins', 'Seasonal medicine'],
+      ['Sportswear', 'Sports gear'],
+      ['Monthly membership', 'Gym membership'],
+      ['Transfer to savings', 'Monthly savings']
+    ];
+    demoTxs.forEach((t, i) => {
+      if (enText[i]) { t.note = enText[i][0]; t.description = enText[i][1]; }
+    });
+  }
 
   // 5 Realistic Category Budgets
   const demoBudgets = [

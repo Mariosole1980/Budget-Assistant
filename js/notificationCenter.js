@@ -752,9 +752,9 @@ async function sendPartnerPushNotification(transaction, partnerUserId, options =
     const category = transaction.category || '';
 
     const edited = !!(options && options.edited);
-    const typeGen = transaction.type === 'income' ? 'εσόδου' : 'εξόδου';
+    const typeGenEl = transaction.type === 'income' ? 'εσόδου' : 'εξόδου';
     const title = edited
-      ? (state.lang === 'el' ? `✏️ Διόρθωση ${typeGen} από ${senderName}` : `✏️ ${senderName} edited an ${typeLabel}`)
+      ? (state.lang === 'el' ? `✏️ Διόρθωση ${typeGenEl} από ${senderName}` : `✏️ ${senderName} edited an ${typeLabel}`)
       : (state.lang === 'el' ? `👥 Νέο ${typeLabel} από ${senderName}` : `👥 New ${typeLabel} from ${senderName}`);
     const body = `${category ? category + ' — ' : ''}${amountStr}${transaction.notes ? ' (' + transaction.notes + ')' : ''}`;
 

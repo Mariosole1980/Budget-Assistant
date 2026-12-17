@@ -517,7 +517,7 @@
           if (installmentsCount && autoNumber) {
             const fmtInstNote = (typeof formatInstallmentNote === 'function')
               ? formatInstallmentNote
-              : (typeof window !== 'undefined' && typeof window.formatInstallmentNote === 'function' ? window.formatInstallmentNote : (n, i, total) => (n ? `${n} (${i}/${total})` : `Δόση ${i}/${total}`));
+              : (typeof window !== 'undefined' && typeof window.formatInstallmentNote === 'function' ? window.formatInstallmentNote : (n, i, total) => (n ? `${n} (${i}/${total})` : (state.lang === 'en' ? `Instalment ${i}/${total}` : `Δόση ${i}/${total}`)));
             existingTx.note = fmtInstNote(noteVal, 1, installmentsCount);
           } else {
             existingTx.note = noteVal;
@@ -764,7 +764,7 @@
       console.error('[CurrencySymbol] openCurrencyPickerModal failed:', err);
       try {
         if (typeof showSyncToast === 'function') {
-          showSyncToast('Σφάλμα νομίσματος: ' + (err && err.message ? err.message : err), 3000);
+          showSyncToast((state.lang === 'en' ? 'Currency error: ' : 'Σφάλμα νομίσματος: ') + (err && err.message ? err.message : err), 3000);
         }
       } catch (_) { /* ignore */ }
       return false;

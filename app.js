@@ -628,7 +628,7 @@ function getActiveBuildLabel() {
     return I18nService.getActiveBuildLabel();
   }
   var build = (typeof CURRENT_BUILD !== 'undefined') ? CURRENT_BUILD : null;
-  return ('Έκδοση 1.0.0 (build v' + (build != null ? build : '?') + ')');
+  return ((state.lang === 'en' ? 'Version' : 'Έκδοση') + ' 1.0.0 (build v' + (build != null ? build : '?') + ')');
 }
 function applyLanguage(lang) { return I18nService.applyLanguage(lang); }
 function updateOTADiagnostic() { return I18nService.updateOTADiagnostic(); }
@@ -1394,7 +1394,7 @@ function processRecurringTemplates() {
                   if (fracRegex.test(template.note || '')) {
                     return (template.note || '').replace(fracRegex, `${idx}/${template.installmentsCount}`);
                   }
-                  return template.note ? `${template.note} (${idx}/${template.installmentsCount})` : `Δόση ${idx}/${template.installmentsCount}`;
+                  return template.note ? `${template.note} (${idx}/${template.installmentsCount})` : (state.lang === 'en' ? `Instalment ${idx}/${template.installmentsCount}` : `Δόση ${idx}/${template.installmentsCount}`);
                 }
               }
               return template.note;
@@ -1792,7 +1792,9 @@ function promiseTimeout(promise, ms) {
   let timeout = new Promise((resolve, reject) => {
     let id = setTimeout(() => {
       clearTimeout(id);
-      reject(new Error('Διακοπή λόγω καθυστέρησης (Timeout - Η υπηρεσία Cloud καθυστερεί να απαντήσει)'));
+      reject(new Error(state.lang === 'en'
+        ? 'Timed out (the cloud service is taking too long to respond)'
+        : 'Διακοπή λόγω καθυστέρησης (Timeout - Η υπηρεσία Cloud καθυστερεί να απαντήσει)'));
     }, ms);
   });
   return Promise.race([promise, timeout]);

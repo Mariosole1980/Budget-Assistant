@@ -100,7 +100,7 @@
     if (label && build != null) {
       label = label.replace(/v\d+/, 'v' + build);
     }
-    return label || ('Έκδοση 1.0.0 (build v' + (build != null ? build : '?') + ')');
+    return label || ((appState.lang === 'en' ? 'Version' : 'Έκδοση') + ' 1.0.0 (build v' + (build != null ? build : '?') + ')');
   }
 
   function applyLanguage(lang) {
@@ -159,6 +159,13 @@
       const key = el.getAttribute('data-i18n-placeholder');
       const translation = trans[lang] ? trans[lang][key] : null;
       if (translation) el.placeholder = translation;
+    });
+
+    // Update elements with data-i18n-aria (aria-label)
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria');
+      const translation = trans[lang] ? trans[lang][key] : null;
+      if (translation) el.setAttribute('aria-label', translation);
     });
 
     // Update settings subscreen title and subtitle if active
