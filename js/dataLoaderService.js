@@ -501,7 +501,12 @@ async function loadData() {
           ? window.compareTransactions
           : (a, b) => new Date((b && b.date) || 0) - new Date((a && a.date) || 0));
 
-      const mergedTransactions = mergeFn(allTransactions, [...pendingLocal, ...safeCachedMissingFromCloud]);
+      let cachedToKeep = safeCachedMissingFromCloud;
+      const dropDeleted = (typeof dropCachedRowsDeletedInCloud === 'function')
+        ? dropCachedRowsDeletedInCloud
+        : ((typeof window !== 'undefined' && typeof window.dropCachedRowsDeletedInCloud === 'function') ? window.dropCachedRowsDeletedInCloud : null);
+      if (dropDeleted && cachedToKeep.length > 0) cachedToKeep = await dropDeleted(cachedToKeep);
+      const mergedTransactions = mergeFn(allTransactions, [...pendingLocal, ...cachedToKeep]);
       mergedTransactions.sort(compareFn);
       state.transactions = mergedTransactions;
 

@@ -147,7 +147,7 @@ function makeSupabaseMock() {
                 },
                 select: () => {
                     const q = Promise.resolve({ data: [], error: null });
-                    q.in = async (col, ids) => ({ data: ids.filter(id => cloud.transactions.has(String(id))).map(id => ({ id })), error: null });
+                    q.in = async (col, ids) => ({ data: ids.filter(id => cloud.transactions.has(String(id))).map(id => ({ id, status: (cloud.transactions.get(String(id)) || {}).status || 'active' })), error: null });
                     return q;
                 }
             };
@@ -183,6 +183,7 @@ global.mapTransactionToDb = (t) => {
     return db;
 };
 global.promiseTimeout = (p) => Promise.resolve(p);
+global._promiseTimeout = (p) => Promise.resolve(p); // module-local in dataIntegrityService.js
 global.writeSyncTombstones = async (table, ids) => {
     cloud.tombstones.push({ table, ids });
     return { error: null };
@@ -223,6 +224,7 @@ eval([
     'purgePermanentlyDeletedTxIds',
     'isOwnOrUnowned',
     'fetchExistingTxIds',
+    'dropCachedRowsDeletedInCloud',
     'autoSyncMissingTransactionsToCloud',
     'mergeAndDeduplicateTransactions',
     'readSyncQueueForMerge',
@@ -624,4 +626,40 @@ test('H: partner row and rows deleted on another device are not re-uploaded', as
     const uploadedIds = cloud.upserted.map(r => String(r.id));
     assert.deepStrictEqual(uploadedIds, [fresh]);
     assert.deepStrictEqual(missing.map(t => String(t.id)), [fresh]);
+});
+
+// ===========================================================================
+// TEST I: a row deleted on another device WITHOUT a sync tombstone must leave
+// this device too. Seen 2026-12-17: an 18,36 EUR expense deleted on the phone
+// on 13/12 still counted on the web, so the balances differed (2.148 vs 2.130).
+// ===========================================================================
+test('I1: incremental sync removes a row the cloud now has as deleted', () => {
+    seedLocalStorage({});
+    state.transactions = [makeTx('gone-1'), makeTx('keep-3')];
+    state.currentUser = { id: 'user-1' };
+    _deletingTxIds = new Set();
+
+    applyIncrementalTransactions([makeTx('gone-1', { status: 'deleted' }), makeTx('new-2')], []);
+
+    const ids = state.transactions.map(t => String(t.id));
+    assert.ok(!ids.includes('gone-1'), 'deleted elsewhere is removed');
+    assert.ok(ids.includes('keep-3'), 'untouched row stays');
+    assert.ok(ids.includes('new-2'), 'new active row is added');
+});
+
+test('I2: cached rows deleted in the cloud are dropped; never-uploaded rows are kept', async () => {
+    cloud.reset();
+    const deletedElsewhere = '66666666-6666-6666-6666-666666666666';
+    const neverUploaded = '77777777-7777-7777-7777-777777777777';
+    cloud.transactions.set(deletedElsewhere, { id: deletedElsewhere, status: 'deleted' });
+    state.supabaseClient = makeSupabaseMock();
+    const kept = await dropCachedRowsDeletedInCloud([makeTx(deletedElsewhere), makeTx(neverUploaded), makeTx('local_abc')]);
+    assert.deepStrictEqual(kept.map(t => String(t.id)), [neverUploaded, 'local_abc']);
+});
+
+test('I3: if the cloud cannot be asked, cached rows are all kept (no data loss)', async () => {
+    const id = '88888888-8888-8888-8888-888888888888';
+    state.supabaseClient = { from: () => ({ select: () => ({ in: async () => { throw new Error('offline'); } }) }) };
+    const kept = await dropCachedRowsDeletedInCloud([makeTx(id)]);
+    assert.deepStrictEqual(kept.map(t => String(t.id)), [id]);
 });

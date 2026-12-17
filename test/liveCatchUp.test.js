@@ -32,7 +32,7 @@ function fakeClient(tables) {
     from(table) {
       const q = { table, filters: [] };
       const api = {
-        select() { return api; }, eq() { return api; }, order() { return api; },
+        select() { return api; }, eq() { return api; }, in() { return api; }, order() { return api; },
         limit() { return api; }, or(f) { q.filters.push(f); return api; }, gt() { return api; },
         then(res, rej) {
           calls.push(q);

@@ -458,6 +458,39 @@ async function fetchExistingTxIds(ids) {
   return found;
 }
 
+// Cached rows that are missing from the cloud's ACTIVE list are either local
+// work not uploaded yet (keep) or rows deleted on another device (drop). A
+// deletion made elsewhere does not always leave a sync tombstone (the phone
+// may be offline, or the server undoes an auto-recorded payment), and the
+// cache merge used to bring such rows back on this device forever (seen: an
+// 18,36 EUR expense deleted on the phone still counted on the web 3 days later).
+// Ask the cloud for their status: drop those it has as not active, keep those
+// it does not have at all. On any error keep everything (previous behaviour).
+async function dropCachedRowsDeletedInCloud(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length || !state.supabaseClient) return list;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ids = Array.from(new Set(list.map(t => String(t && t.id)).filter(id => uuid.test(id))));
+  if (!ids.length) return list;
+  const notActive = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    try {
+      const { data, error } = await _promiseTimeout(
+        state.supabaseClient.from('transactions').select('id,status').in('id', chunk),
+        15000
+      );
+      if (error) throw error;
+      (data || []).forEach(r => { if (r && r.status && r.status !== 'active') notActive.add(String(r.id)); });
+    } catch (e) {
+      // Unknown state for this chunk: keep its rows.
+    }
+  }
+  if (!notActive.size) return list;
+  console.info('[Sync] Dropping ' + notActive.size + ' cached transaction(s) deleted on another device.');
+  return list.filter(t => !(t && t.id && notActive.has(String(t.id))));
+}
+
 async function autoSyncMissingTransactionsToCloud(cloudTransactions, userId) {
   if (!state.supabaseClient || !userId) return [];
   const cloudIds = new Set((cloudTransactions || []).map(t => String(t.id)));
@@ -551,6 +584,7 @@ async function autoSyncMissingTransactionsToCloud(cloudTransactions, userId) {
   return [];
 }
 window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
+window.dropCachedRowsDeletedInCloud = dropCachedRowsDeletedInCloud;
 
   // ---------------------------------------------------------------------------
   // CATEGORY & SUBCATEGORY TOMBSTONE REGISTRY
@@ -1130,6 +1164,7 @@ window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
     window.reconcileStaleTombstones = reconcileStaleTombstones;
     window.purgePermanentlyDeletedTxIds = purgePermanentlyDeletedTxIds;
     window.autoSyncMissingTransactionsToCloud = autoSyncMissingTransactionsToCloud;
+    window.dropCachedRowsDeletedInCloud = dropCachedRowsDeletedInCloud;
     window.recordDeletedCategory = recordDeletedCategory;
     window.isCategoryDeleted = isCategoryDeleted;
     window.getDeletedCategoryIds = getDeletedCategoryIds;
