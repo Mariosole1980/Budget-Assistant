@@ -193,7 +193,17 @@ function saveTransactionOffline(transaction) {
   localStorage.setItem('offline_transactions', JSON.stringify(trans));
 
   if (!state.currentUser) {
-    if (typeof saveOfflineGuestTransactions === 'function') saveOfflineGuestTransactions(trans); else if (typeof window !== 'undefined' && typeof window.saveOfflineGuestTransactions === 'function') window.saveOfflineGuestTransactions(trans);
+    // Add to the guest backup instead of replacing it: what is on screen may not
+    // hold every guest transaction (e.g. after the demo was loaded), and replacing
+    // would drop the missing ones. Deletes go through deleteTransaction().
+    const getGuest = (typeof getOfflineGuestTransactions === 'function') ? getOfflineGuestTransactions
+      : ((typeof window !== 'undefined' && typeof window.getOfflineGuestTransactions === 'function') ? window.getOfflineGuestTransactions : null);
+    let guestBackup = trans;
+    if (getGuest) {
+      const ids = new Set(trans.map(t => String(t && t.id)));
+      guestBackup = trans.concat((getGuest() || []).filter(t => t && !ids.has(String(t.id))));
+    }
+    if (typeof saveOfflineGuestTransactions === 'function') saveOfflineGuestTransactions(guestBackup); else if (typeof window !== 'undefined' && typeof window.saveOfflineGuestTransactions === 'function') window.saveOfflineGuestTransactions(guestBackup);
   }
 
   // Check category budget limit alert

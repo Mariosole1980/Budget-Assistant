@@ -25,7 +25,7 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Strictly exclude demo sample transactions so new accounts are never prompted for demo data
-          const realTxs = parsed.filter(t => t && !t.is_demo && !String(t.id || '').startsWith('demo_'));
+          const realTxs = parsed.filter(t => t && !t.is_demo && !String(t.id || '').startsWith('demo_') && !String(t.recurring_template_id || '').startsWith('demo_tpl_'));
           return realTxs;
         }
       }
@@ -41,7 +41,7 @@
         localStorage.removeItem('offline_guest_transactions');
       } else {
         // Exclude demo transactions from guest backup
-        const realTxs = trans.filter(t => t && !t.is_demo && !String(t.id || '').startsWith('demo_'));
+        const realTxs = trans.filter(t => t && !t.is_demo && !String(t.id || '').startsWith('demo_') && !String(t.recurring_template_id || '').startsWith('demo_tpl_'));
         if (realTxs.length === 0) {
           localStorage.removeItem('offline_guest_transactions');
         } else {

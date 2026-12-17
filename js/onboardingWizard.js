@@ -573,6 +573,9 @@ async function onboardingAddDemoData() {
     { amount: 200, type: 'transfer', category: 'ΜΕΤΑΦΟΡΑ', subcategory: '', date: D(18), note: 'Μεταφορά στην Αποταμίευση', description: 'Μηνιαία αποταμίευση', account_from: 'Bank Account', account_to: 'Other Bank' }
   ];
 
+  const DEMO_FIXED = ['Ενοίκιο', 'Ρεύμα', 'Streaming', 'Συνδρομή'];
+  const demoTplId = (sub) => 'demo_tpl_' + ({ 'Ενοίκιο': 'rent', 'Ρεύμα': 'power', 'Streaming': 'streaming', 'Συνδρομή': 'gym' })[sub];
+
   // Small, fixed variations so earlier months don't look identical.
   const monthFactor = [1, 0.92, 1.07];
   const demoTxs = [];
@@ -582,11 +585,25 @@ async function onboardingAddDemoData() {
     demoTemplate.forEach((t, i) => {
       if (back === 0 && t.date > _today.getDate()) return; // nothing in the future
       if (back === 1 && t.type === 'income' && t.amount === 320) return; // no side project that month
-      const fixed = t.type !== 'expense' || ['Ενοίκιο', 'Streaming', 'Συνδρομή'].includes(t.subcategory);
+      const fixed = t.type !== 'expense' || DEMO_FIXED.includes(t.subcategory);
       const amount = fixed ? t.amount : Math.round(t.amount * monthFactor[(i + back) % 3] * 100) / 100;
-      demoTxs.push(Object.assign({}, t, { amount, date: isoFor(y, m, t.date), _i: i }));
+      const row = Object.assign({}, t, { amount, date: isoFor(y, m, t.date), _i: i });
+      if (t.type === 'expense' && DEMO_FIXED.includes(t.subcategory)) row.recurring_template_id = demoTplId(t.subcategory);
+      demoTxs.push(row);
     });
   }
+
+  // Fixed costs (rent, electricity, streaming, gym) also become demo recurring
+  // templates, so "Πάγια & Συνδρομές" and the daily limit work as with real data.
+  // They end this month, so nothing is generated for later months, and
+  // onboardingClearDemoData removes them together with every row linked to them.
+  const firstRef = new Date(_today.getFullYear(), _today.getMonth() - 2, 1);
+  const monthEnd = new Date(_today.getFullYear(), _today.getMonth() + 1, 0);
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const demoTemplates = demoTemplate
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => t.type === 'expense' && DEMO_FIXED.includes(t.subcategory))
+    .map(({ t, i }) => ({ t, i, start: isoFor(firstRef.getFullYear(), firstRef.getMonth(), t.date).slice(0, 10) }));
 
   // Notes/descriptions are shown as-is in the list, so give English users English
   // sample text (categories stay as the canonical stored names; they are translated
@@ -613,6 +630,12 @@ async function onboardingAddDemoData() {
       if (enText[t._i]) { t.note = enText[t._i][0]; t.description = enText[t._i][1]; }
     });
   }
+
+  const tplText = (i) => {
+    const t = demoTemplate[i];
+    const en = state.lang === 'en' && demoTxs.find(r => r._i === i);
+    return en ? { note: en.note, description: en.description } : { note: t.note, description: t.description };
+  };
 
   // 5 Realistic Category Budgets
   const demoBudgets = [
@@ -641,6 +664,7 @@ async function onboardingAddDemoData() {
         user_id: uid,
         is_demo: true
       };
+      if (item.recurring_template_id) tx.recurring_template_id = item.recurring_template_id;
 
       if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
         await saveTransaction(tx);
@@ -674,6 +698,35 @@ async function onboardingAddDemoData() {
       state.budgets.push(budgetRecord);
     }
     localStorage.setItem('cached_budgets', JSON.stringify(state.budgets));
+
+    // 3. Save demo fixed costs as recurring templates (local only, like Quick Start)
+    if (!state.recurringTemplates) state.recurringTemplates = [];
+    state.recurringTemplates = state.recurringTemplates.filter(tp => !(tp && String(tp.id || '').startsWith('demo_tpl_')));
+    demoTemplates.forEach(({ t, i, start }) => {
+      const txt = tplText(i);
+      state.recurringTemplates.push({
+        id: demoTplId(t.subcategory),
+        name: txt.note,
+        title: txt.note,
+        note: txt.note,
+        description: txt.description,
+        category: t.category,
+        subcategory: t.subcategory,
+        amount: t.amount,
+        type: 'expense',
+        preset: 'monthly',
+        due_day: t.date,
+        day_of_month: t.date,
+        startDate: start,
+        endType: 'date',
+        endDate: ymd(monthEnd),
+        account_from: t.account_from,
+        user_id: uid,
+        is_demo: true,
+        created_at: new Date().toISOString()
+      });
+    });
+    localStorage.setItem('recurring_templates', JSON.stringify(state.recurringTemplates));
 
     // Reload data & refresh UI
     await loadData();
@@ -727,7 +780,9 @@ async function onboardingClearDemoData(isSilent = false) {
     if (!confirmed) return;
   }
 
-  const demoTxs = (state.transactions || []).filter(t => t && (t.is_demo || (t.id && String(t.id).startsWith('demo_'))));
+  // Demo rows, plus any row the recurring engine created from a demo fixed cost.
+  const isDemoTx = (t) => !!(t && (t.is_demo || (t.id && String(t.id).startsWith('demo_')) || String(t.recurring_template_id || '').startsWith('demo_tpl_')));
+  const demoTxs = (state.transactions || []).filter(isDemoTx);
 
   try {
     if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
@@ -738,8 +793,17 @@ async function onboardingClearDemoData(isSilent = false) {
     }
 
     // Delete from local memory/cache
-    state.transactions = (state.transactions || []).filter(t => !(t && (t.is_demo || (t.id && String(t.id).startsWith('demo_')))));
+    state.transactions = (state.transactions || []).filter(t => !isDemoTx(t));
     localStorage.setItem('offline_transactions', JSON.stringify(state.transactions));
+
+    const demoTplIds = (state.recurringTemplates || []).filter(tp => tp && String(tp.id || '').startsWith('demo_tpl_')).map(tp => tp.id);
+    if (demoTplIds.length > 0) {
+      state.recurringTemplates = state.recurringTemplates.filter(tp => !demoTplIds.includes(tp.id));
+      localStorage.setItem('recurring_templates', JSON.stringify(state.recurringTemplates));
+      if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
+        try { await state.supabaseClient.from('recurring_templates').delete().in('id', demoTplIds); } catch (e) { /* never synced */ }
+      }
+    }
 
     state.budgets = (state.budgets || []).filter(b => !(b && (b.is_demo || (b.id && String(b.id).startsWith('demo_')))));
     localStorage.setItem('cached_budgets', JSON.stringify(state.budgets));
