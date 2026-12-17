@@ -149,16 +149,21 @@
     var translations = (typeof TRANSLATIONS !== 'undefined' ? TRANSLATIONS : (typeof window !== 'undefined' ? window.TRANSLATIONS : null)) || {};
 
     if (sortedTrans.length === 0) {
-      var emptySig = 'empty_' + lang;
+      var emptySig = 'empty_' + lang + '_' + selectedYear + '_' + selectedMonth;
       if (listContainer._lastRenderSignature === emptySig) return;
       listContainer._lastRenderSignature = emptySig;
 
-      var title = (translations[lang] && translations[lang]['trans_empty_title']) || (lang === 'el' ? 'Δεν υπάρχουν συναλλαγές για αυτόν τον μήνα' : 'No Transactions This Month');
-      var desc = (translations[lang] && translations[lang]['trans_empty_desc']) || (lang === 'el'
-        ? 'Προσθέστε την πρώτη σας συναλλαγή για να παρακολουθείτε την καθημερινή ροή των χρημάτων σας.'
-        : 'Add your first transaction to start tracking your daily cash flow.');
-      var addBtnText = (translations[lang] && translations[lang]['trans_empty_btn_add']) || (lang === 'el' ? '➕ Προσθήκη Συναλλαγής' : '➕ Add Transaction');
-      var demoBtnText = (translations[lang] && translations[lang]['trans_empty_btn_demo']) || (lang === 'el' ? '📊 Δοκιμή με Δείγματα (Demo)' : '📊 Try Demo Mode');
+      // Month in the accusative ("τον Δεκέμβριο") for the title.
+      var monthsAcc = lang === 'el'
+        ? ['Ιανουάριο', 'Φεβρουάριο', 'Μάρτιο', 'Απρίλιο', 'Μάιο', 'Ιούνιο', 'Ιούλιο', 'Αύγουστο', 'Σεπτέμβριο', 'Οκτώβριο', 'Νοέμβριο', 'Δεκέμβριο']
+        : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var monthName = monthsAcc[selectedMonth] || '';
+      var title = lang === 'el'
+        ? ('Δεν έχεις καταγράψει κινήσεις τον ' + monthName)
+        : ('You haven\'t recorded any transactions in ' + monthName);
+      var desc = lang === 'el'
+        ? 'Πρόσθεσε την πρώτη σου. Με τα έσοδα βλέπεις και πόσα μπορείς να ξοδεύεις κάθε μέρα.'
+        : 'Add your first one. With your income you also see how much you can spend each day.';
 
       var jumpBtnHtml = '';
       if (walletTrans && walletTrans.length > 0) {
@@ -184,37 +189,35 @@
             : (typeof window !== 'undefined' && typeof window.getMonthName === 'function' ? window.getMonthName : function (m) { return String(m + 1); });
           var targetMonthLabel = getMoName(latestWithData.month, false) + ' ' + latestWithData.year;
           var jumpText = (lang === 'el')
-            ? ('📅 Μετάβαση σε ' + targetMonthLabel + ' (προηγούμενες κινήσεις)')
-            : ('📅 Jump to ' + targetMonthLabel + ' (previous data)');
+            ? ('Μετάβαση σε ' + targetMonthLabel)
+            : ('Go to ' + targetMonthLabel);
           jumpBtnHtml =
-            '<button class="stats-empty-btn-primary" onclick="if(window.goToMonth)window.goToMonth(' + latestWithData.year + ', ' + latestWithData.month + ')" style="width: 100%; justify-content: center; font-size: 13px; font-weight: 700; padding: 11px 16px; border-radius: 12px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); color: #fff; cursor: pointer; margin-bottom: 2px;">' +
+            '<button type="button" class="tx-empty-btn" onclick="if(window.goToMonth)window.goToMonth(' + latestWithData.year + ', ' + latestWithData.month + ')">' +
               '<span>' + jumpText + '</span>' +
             '</button>';
         }
       }
 
       listContainer.innerHTML =
-        '<div class="stats-empty-card" style="margin: 28px 14px;">' +
-          '<div style="width: 76px; height: 76px; border-radius: 24px; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3); display: flex; align-items: center; justify-content: center; font-size: 32px; color: var(--accent); box-shadow: 0 0 25px rgba(99, 102, 241, 0.25); margin-bottom: 2px;">' +
-            '<i class="fa-solid fa-receipt"></i>' +
+        '<div class="tx-empty">' +
+          '<div class="tx-empty-ill" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>' +
           '</div>' +
-          '<div style="display: flex; flex-direction: column; gap: 6px;">' +
-            '<h3 class="stats-empty-title">' + title + '</h3>' +
-            '<p class="stats-empty-desc">' + desc + '</p>' +
-          '</div>' +
-          '<div class="stats-empty-actions" style="display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; margin-top: 10px;">' +
-            jumpBtnHtml +
-            '<button class="stats-empty-btn-primary" onclick="openQuickStartModal(0)" style="width: 100%; justify-content: center; font-size: 14px; font-weight: 700; padding: 12px 18px; border-radius: 12px; background: linear-gradient(135deg, var(--accent, #6366f1) 0%, #4f46e5 100%); border: none; color: #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);">' +
-              '<span>' + (lang === 'el' ? 'Υπολογισμός ορίου σε 1′' : 'Calculate limit in 1 min') + '</span>' +
-            '</button>' +
-            '<div style="display: flex; gap: 8px; width: 100%;">' +
-              '<button class="stats-empty-btn-secondary" onclick="openAddTransactionModal()" style="flex: 1; justify-content: center; font-size: 12.5px; padding: 10px 10px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); cursor: pointer;">' +
-                '<span>' + addBtnText + '</span>' +
+          '<div class="tx-empty-body">' +
+            '<h3 class="tx-empty-title">' + title + '</h3>' +
+            '<p class="tx-empty-desc">' + desc + '</p>' +
+            '<div class="tx-empty-actions">' +
+              '<button type="button" class="tx-empty-btn tx-empty-btn-primary" onclick="openAddTransactionModal()">' +
+                '<span>＋ ' + (lang === 'el' ? 'Νέα κίνηση' : 'New transaction') + '</span>' +
               '</button>' +
-              '<button class="stats-empty-btn-secondary" onclick="onboardingAddDemoData()" style="flex: 1; justify-content: center; font-size: 12.5px; padding: 10px 10px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); cursor: pointer;">' +
-                '<span>' + demoBtnText + '</span>' +
+              '<button type="button" class="tx-empty-btn" onclick="openQuickStartModal(0)">' +
+                '<span>' + (lang === 'el' ? 'Υπολογισμός ορίου σε 1′' : 'Calculate your limit in 1 min') + '</span>' +
               '</button>' +
+              jumpBtnHtml +
             '</div>' +
+            '<button type="button" class="tx-empty-link" onclick="onboardingAddDemoData()">' +
+              (lang === 'el' ? 'Δες πώς δουλεύει με παραδείγματα →' : 'See how it works with examples →') +
+            '</button>' +
           '</div>' +
         '</div>';
       return;

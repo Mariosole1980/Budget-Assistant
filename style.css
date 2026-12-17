@@ -15368,3 +15368,25 @@ html.web-mode .desktop-header-title-badge svg.nav-ico.nav-ico-fill {
   fill: currentColor !important;
   stroke: none !important;
 }
+
+/* Empty month (phone and web) */
+.tx-empty { margin: 18px 12px; padding: 26px 20px 22px; border-radius: 18px; background: var(--bg-card, #1c2029); border: 1px solid var(--border, #262c38); text-align: center; }
+.tx-empty-ill { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 24px; display: flex; align-items: center; justify-content: center; color: #38bdf8; background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.35); }
+.tx-empty-ill svg { width: 40px; height: 40px; }
+.tx-empty-title { margin: 0; font: 800 18px/1.25 Outfit, Commissioner, sans-serif; color: var(--text-primary, #e8edf5); }
+.tx-empty-desc { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary, #8b95a7); }
+.tx-empty-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.tx-empty-btn { height: 44px; border-radius: 12px; padding: 0 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; font: 600 14px Inter, Commissioner, sans-serif; color: var(--text-primary, #d7dde8); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2f3a4c); }
+.tx-empty-btn-primary { border: 0; font-weight: 700; color: #062a22; background: linear-gradient(90deg, #38bdf8, #4ade80); }
+.tx-empty-link { margin-top: 14px; padding: 4px; border: 0; background: none; cursor: pointer; font: 600 13px Inter, Commissioner, sans-serif; color: #38bdf8; }
+html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
+@media (min-width: 768px) {
+  html.web-mode .tx-empty { display: flex; align-items: center; gap: 28px; text-align: left; padding: 36px; margin: 6px 0; }
+  html.web-mode .tx-empty-ill { width: 120px; height: 120px; border-radius: 28px; margin: 0; flex: none; }
+  html.web-mode .tx-empty-ill svg { width: 56px; height: 56px; }
+  html.web-mode .tx-empty-title { font-size: 21px; }
+  html.web-mode .tx-empty-desc { max-width: 460px; }
+  html.web-mode .tx-empty-actions { flex-direction: row; flex-wrap: wrap; }
+  html.web-mode .tx-empty-btn { height: 40px; font-size: 13.5px; }
+  html.web-mode .tx-empty-link { padding-left: 0; }
+}
