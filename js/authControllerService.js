@@ -770,8 +770,9 @@ async function handleGoogleAuth() {
   }
 }
 
-async function handleLogout() {
-  const confirmed = await showConfirm(
+async function handleLogout(opts) {
+  const skipConfirm = !!(opts && opts.skipConfirm === true);
+  const confirmed = skipConfirm || await showConfirm(
     state.lang === 'el' ? 'Είστε σίγουροι ότι θέλετε να αποσυνδεθείτε από το λογαριασμό σας;' : 'Are you sure you want to log out of your account?',
     state.lang === 'el' ? 'Αποσύνδεση' : 'Logout',
     '🚪'
@@ -884,6 +885,14 @@ async function handleLogout() {
     if (typeof renderNotesList === 'function') renderNotesList();
 
     state.isLoggingOut = false;
+
+    // Web: forget this device's quick sign-in key and go to the landing page.
+    const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (!isNativeApp) {
+      try { if (window.WebReturnLock) window.WebReturnLock.forget(); } catch (e) { /* best effort */ }
+      try { sessionStorage.removeItem('ba_from_site'); } catch (e) { /* best effort */ }
+      window.location.href = '/?landing=1';
+    }
   } catch (err) {
     state.isLoggingOut = false;
     console.error('Sign out error:', err);

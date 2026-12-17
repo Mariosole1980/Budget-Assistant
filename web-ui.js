@@ -130,6 +130,16 @@
         });
 
         nav.appendChild(userCard);
+        // Sign out (web): goes to the landing page.
+        var outBtn = document.createElement('button');
+        outBtn.type = 'button';
+        outBtn.id = 'desktop-sidebar-logout';
+        outBtn.className = 'desktop-sidebar-logout';
+        outBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i><span>' + ((window.state && window.state.lang === 'en') ? 'Sign out' : 'Αποσύνδεση') + '</span>';
+        outBtn.addEventListener('click', function () {
+            if (typeof window.handleLogout === 'function') window.handleLogout();
+        });
+        nav.appendChild(outBtn);
         updateDesktopSidebarUser();
     }
 
@@ -161,6 +171,13 @@
                 var initial = (nameEl && nameEl.textContent) ? nameEl.textContent.trim().charAt(0).toUpperCase() : 'M';
                 avatarEl.textContent = initial || 'M';
             }
+        }
+
+        var outBtn = document.getElementById('desktop-sidebar-logout');
+        if (outBtn) {
+            outBtn.style.display = (user && !state.guestMode) ? '' : 'none';
+            var outTxt = outBtn.querySelector('span');
+            if (outTxt) outTxt.textContent = state.lang === 'en' ? 'Sign out' : 'Αποσύνδεση';
         }
 
         if (statusEl) {
