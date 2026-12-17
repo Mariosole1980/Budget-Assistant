@@ -122,17 +122,53 @@ export function resolveAccountName(accounts, parsed) {
   return (parsed && parsed.bank) || 'Τράπεζα';
 }
 
-/** Match the parser's suggestion against the user's real categories. */
-export function resolveCategoryName(categories, parsed) {
+// The parser and inferCategoryFromDescription speak the app's default
+// category names. A user who made their own categories ('🛒 ΔΙΑΤΡΟΦΗ',
+// '🚇 ΜΕΤΑΚΙΝΗΣΗ') has none of those, so each default name also lists words
+// that point to the user's equivalent, most specific first.
+const CATEGORY_SYNONYMS = {
+  'σουπερ μαρκετ': ['σουπερ', 'μαρκετ', 'supermarket', 'διατροφ', 'τροφιμ', 'groceries', 'ψωνια'],
+  'τροφιμα': ['τροφιμ', 'φαγητ', 'διατροφ', 'food', 'delivery', 'εστιατ', 'καφε'],
+  'φαγητο': ['φαγητ', 'τροφιμ', 'διατροφ', 'food', 'delivery', 'εστιατ', 'καφε'],
+  'μεταφορεσ': ['μεταφορ', 'μετακινησ', 'transport', 'αυτοκινητ', 'καυσιμ', 'βενζιν'],
+  'μετακινησεισ': ['μετακινησ', 'μεταφορ', 'transport', 'αυτοκινητ', 'καυσιμ', 'βενζιν'],
+  'σπιτι': ['σπιτ', 'οικια', 'home', 'λογαριασμ'],
+  'υγεια': ['υγει', 'health', 'φαρμακ'],
+  'αγορεσ': ['αγορ', 'shopping', 'ψωνια', 'ρουχ', 'προσωπικη φροντιδα'],
+  'συνδρομεσ': ['συνδρομ', 'subscription'],
+  'μισθοσ': ['μισθ', 'salary'],
+  'αλλα εσοδα': ['αλλα εσοδ', 'εξτρα', 'λοιπα εσοδ', 'other income', 'εσοδ']
+};
+// Last resort before a name the user does not have: their "misc" category.
+const MISC_WORDS = { expense: ['διαφορ', 'λοιπ', 'misc', 'other'], income: ['αλλα εσοδ', 'εξτρα', 'λοιπ', 'other'] };
+
+function stripEmojiKey(name) {
+  let s = String(name || '');
+  try { s = s.replace(/^[\p{Extended_Pictographic}\p{Emoji_Component}\uFE0F\s]+/u, ''); } catch (_) {}
+  return normalizeKey(s);
+}
+
+/**
+ * Match the parser's suggestion against the user's real categories, in order:
+ * the same name; the category the user last gave a payment with the same note
+ * (`opts.historyCategories`, newest first); a partial name match; a category
+ * whose name holds one of the suggestion's synonyms; the user's misc category.
+ * Only when none of these exists is the default name used as it is.
+ */
+export function resolveCategoryName(categories, parsed, opts = {}) {
   const type = parsed.type === 'income' ? 'income' : 'expense';
   const pool = (Array.isArray(categories) ? categories : []).filter(c => c && c.name && !c.hidden && (!c.type || c.type === type));
-  const wanted = [parsed.suggestedCategory, inferCategoryFromDescription(`${parsed.merchant || ''} ${parsed.rawText || ''}`, type === 'income')]
-    .filter(Boolean)
-    .map(normalizeKey)
+  const wantedNames = [parsed.suggestedCategory, inferCategoryFromDescription(`${parsed.merchant || ''} ${parsed.rawText || ''}`, type === 'income')]
     .filter(Boolean);
+  const wanted = wantedNames.map(normalizeKey).filter(Boolean);
   for (const w of wanted) {
     const exact = pool.find(c => normalizeKey(c.name) === w);
     if (exact) return exact.name;
+  }
+  const history = Array.isArray(opts.historyCategories) ? opts.historyCategories : [];
+  for (const h of history) {
+    const own = pool.find(c => c.name === h);
+    if (own) return own.name;
   }
   for (const w of wanted) {
     const partial = pool.find(c => {
@@ -140,6 +176,17 @@ export function resolveCategoryName(categories, parsed) {
       return k && (k.includes(w) || w.includes(k));
     });
     if (partial) return partial.name;
+  }
+  for (const name of wantedNames) {
+    const words = CATEGORY_SYNONYMS[stripEmojiKey(name)] || [];
+    for (const word of words) {
+      const hit = pool.find(c => normalizeKey(c.name).includes(word));
+      if (hit) return hit.name;
+    }
+  }
+  for (const word of MISC_WORDS[type]) {
+    const hit = pool.find(c => normalizeKey(c.name).includes(word));
+    if (hit) return hit.name;
   }
   return parsed.suggestedCategory || (type === 'income' ? 'Άλλα Έσοδα' : 'Διάφορα');
 }
@@ -242,10 +289,37 @@ export async function ingestBankNotification(db, userId, notification) {
   // mode is 'family'), so an auto-recorded one is shared the same way.
   const familyId = me.family_id || null;
 
+  // Categories of a family live with whoever created them: a member must see
+  // the household's categories too, not only the ones they made themselves.
+  const fetchCategories = async () => {
+    const owner = familyId
+      ? `or=(user_id.eq.${encodeURIComponent(userId)},family_id.eq.${encodeURIComponent(familyId)})`
+      : `user_id=eq.${encodeURIComponent(userId)}`;
+    const base = `${db.supabaseUrl}/rest/v1/categories?${owner}&select=`;
+    let r = await fetch(base + 'name,type,split_default', { headers });
+    if (!r.ok) r = await fetch(base + 'name,type', { headers });
+    return r.ok ? r.json().catch(() => []) : [];
+  };
   const [accounts, categories] = await Promise.all([
     fetchList('accounts', 'name,type,is_active', ',is_joint'),
-    fetchList('categories', 'name,type', ',split_default')
+    fetchCategories()
   ]);
+
+  // The category the user gave the latest payments with this note: once they
+  // move one 'MARKET IN GKYZI' payment to their own category, the next follows.
+  const note = (parsed.merchant || parsed.bank || 'Τραπεζική συναλλαγή').slice(0, 200);
+  let historyCategories = [];
+  if (parsed.merchant) {
+    try {
+      const histRes = await fetch(
+        `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}&note=eq.${encodeURIComponent(note)}` +
+        `&type=eq.${parsed.type === 'income' ? 'income' : 'expense'}&status=eq.active&order=updated_at.desc.nullslast&limit=5&select=category`,
+        { headers }
+      );
+      const hist = histRes && histRes.ok ? await histRes.json().catch(() => []) : [];
+      historyCategories = (Array.isArray(hist) ? hist : []).map(h => h && h.category).filter(Boolean);
+    } catch (_) { historyCategories = []; }
+  }
 
   const when = Number(n.when || n.postTime || n.timestamp);
   const date = DATE_RE.test(String(n.localDate || '')) ? n.localDate : athensDate(when);
@@ -254,9 +328,9 @@ export async function ingestBankNotification(db, userId, notification) {
     date,
     type: parsed.type === 'income' ? 'income' : 'expense',
     amount: parsed.amount,
-    category: resolveCategoryName(categories, parsed),
+    category: resolveCategoryName(categories, parsed, { historyCategories }),
     account_from: resolveAccountName(accounts, parsed),
-    note: (parsed.merchant || parsed.bank || 'Τραπεζική συναλλαγή').slice(0, 200),
+    note,
     currency: parsed.currency || 'EUR',
     bank_transaction_id: fingerprint,
     status: 'active'
