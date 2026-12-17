@@ -1122,8 +1122,27 @@ window.autoRestoreMistakenlyDeletedManualTransactions = autoRestoreMistakenlyDel
 //       entire block untouched. Only edit when the user explicitly requests a change
 //       to recurring transactions.
 // ============================================================================
+/**
+ * Recurring occurrences may only be created against a complete copy of the
+ * account's transactions. Right after a sign-in the local copy is empty until
+ * the cloud load finishes; generating then would re-create every occurrence
+ * (duplicates in the cloud). Trusted: this session's cloud load finished, or a
+ * local copy that belongs to this user and came from a completed full sync.
+ */
+function recurringBaselineReady() {
+  try {
+    if (typeof window !== 'undefined' && window._initialDataLoaded === true) return true;
+    const uid = state.currentUser && state.currentUser.id;
+    const owner = localStorage.getItem('offline_transactions_owner');
+    const fullTs = parseInt(localStorage.getItem('sync_last_full_ts') || '0', 10);
+    return !!(uid && owner === uid && fullTs > 0 && Array.isArray(state.transactions) && state.transactions.length > 0);
+  } catch (e) { return false; }
+}
+if (typeof window !== 'undefined') window.recurringBaselineReady = recurringBaselineReady;
+
 function processRecurringTemplates() {
   if (!state.recurringTemplates || state.recurringTemplates.length === 0) return;
+  if (!state.guestMode && !recurringBaselineReady()) return;
 
   let transactionsUpdated = false;
   const currentYear = state.selectedYear;
