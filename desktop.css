@@ -1154,25 +1154,152 @@ html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
     html.web-mode #advisor-chat-modal.active > .modal-content { transform: none !important; }
     html.web-mode #advisor-chat-modal .bottom-sheet-drag-handle { display: none !important; }
 
-    /* Notepad: a page over the content area instead of a small card */
+    /* Notepad: a page with the note list on the left and the open note on the right */
     html.web-mode #notes-manager-modal {
         justify-content: flex-start !important; align-items: stretch !important;
-        padding: 68px 0 0 250px !important; background: rgba(0, 0, 0, 0.35) !important;
+        inset: 64px 0 0 250px !important; width: auto !important; height: auto !important;
+        padding: 0 !important; background: var(--app-bg, #181b22) !important;
         backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
     }
     html.web-mode #notes-manager-modal > .modal-content {
         width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
         margin: 0 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
-        transform: none !important; background: var(--app-bg, #181b22) !important;
+        transform: none !important; background: transparent !important; position: relative !important;
+        padding-right: calc(100% - 380px) !important; box-sizing: border-box !important;
     }
-    html.web-mode #notes-manager-modal #notes-manager-list.grid-view,
-    html.web-mode #notes-manager-modal .notes-grid {
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+    html.web-mode #notes-manager-modal > .modal-content > * { border-right: 1px solid var(--border, #222834); }
+    html.web-mode #notes-manager-modal > .modal-content::after {
+        content: attr(data-empty); position: absolute; left: 380px; right: 0; top: 0; bottom: 0;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--text-muted, #6b7486); font: 500 14px Inter, Commissioner, sans-serif; pointer-events: none;
+    }
+    html.web-mode #notes-manager-modal #notes-manager-list.grid-view { grid-template-columns: 1fr !important; }
+    html.web-mode #note-editor-modal {
+        inset: 64px 0 0 630px !important; width: auto !important; height: auto !important;
+        background: var(--app-bg, #181b22) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+        align-items: stretch !important; justify-content: stretch !important; padding: 0 !important;
+    }
+    html.web-mode #note-editor-modal > .modal-content {
+        max-width: none !important; width: 100% !important; height: 100% !important; max-height: none !important;
+        border-radius: 0 !important; border: 0 !important; box-shadow: none !important; transform: none !important;
+        margin: 0 !important; background: var(--app-bg, #181b22) !important;
     }
 
-    /* Overview: use the full width (the right column was cut off) */
+    /* Overview: as in mockup 4 (year totals, then cards in two columns) */
+    html.web-mode #accounts-screen.active { max-width: 1320px !important; padding: 22px 24px !important; }
     html.web-mode #accounts-screen .accounts-scroll-content {
-        max-width: none !important;
-        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) !important;
+        max-width: none !important; display: grid !important; gap: 16px 20px !important;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) !important;
     }
+    html.web-mode #accounts-screen .accounts-overview-card { display: contents !important; }
+    html.web-mode #accounts-screen .accounts-scroll-content > *,
+    html.web-mode #accounts-screen .accounts-overview-card > * { grid-column: 1 / -1 !important; margin: 0 !important; min-width: 0 !important; }
+    html.web-mode #accounts-screen .accounts-overview-card > .month-selector { justify-content: flex-start !important; }
+    html.web-mode #accounts-screen #safe-to-spend-overview-card { grid-column: 1 !important; align-self: stretch !important; }
+    html.web-mode .desktop-sidebar-user-card { align-self: stretch !important; }
+    html.web-mode #accounts-screen #savings-runway-overview-card { grid-column: 2 !important; }
+    html.web-mode #accounts-screen #web-ov-chart { grid-column: 1 !important; }
+    html.web-mode #accounts-screen .collapsible-sections-container { grid-column: 2 !important; }
+
+    /* Year totals: three large cards */
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar { background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; overflow: visible !important; }
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar .stats-tabs { background: transparent !important; border: 0 !important; display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 16px !important; }
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar .stats-tab-btn,
+    html.web-mode #accounts-screen .accounts-overview-card #total-net-val-container {
+        align-items: flex-start !important; padding: 16px 18px !important; gap: 6px !important;
+        border: 1px solid var(--border, #242a36) !important; border-radius: 14px !important; background: var(--bg-card, #1a1e27) !important;
+    }
+    html.web-mode #accounts-screen .stats-subheader-bar .stats-tab-label { font: 700 10.5px Inter, sans-serif !important; letter-spacing: .1em !important; text-transform: uppercase !important; color: #8b95a7 !important; }
+    html.web-mode #accounts-screen .stats-subheader-bar .stats-tab-amt { font: 800 26px Outfit, Commissioner, sans-serif !important; }
+    html.web-mode #accounts-screen #total-net-val { color: #38bdf8 !important; }
+    html.web-mode #accounts-screen .accounts-overview-card #total-net-val-container { margin: 0 !important; justify-content: center !important; }
+
+    /* Monthly chart */
+    html.web-mode .web-ov-chart { background: var(--bg-card, #1a1e27); border: 1px solid var(--border, #242a36); border-radius: 20px; padding: 18px 20px 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+    html.web-mode .web-ov-chart .wov-h { display: flex; justify-content: space-between; align-items: center; font: 700 11.5px Inter, sans-serif; letter-spacing: .08em; color: #8b95a7; margin-bottom: 14px; }
+    html.web-mode .web-ov-chart .wov-h span { display: flex; align-items: center; gap: 6px; letter-spacing: 0; font-weight: 600; }
+    html.web-mode .web-ov-chart .wov-h i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-left: 8px; }
+    html.web-mode .web-ov-chart svg { width: 100%; height: 210px; display: block; overflow: visible; }
+    html.web-mode .web-ov-chart svg text { fill: #6b7486; font: 500 11px Inter, sans-serif; }
+    html.web-mode .web-ov-chart svg rect:hover { opacity: .8; }
+}
+
+/* Sidebar colour: each item keeps its own app colour */
+@media (min-width: 768px) {
+    html.web-mode .bottom-nav #tab-nav-trans { --nc: 56, 189, 248; }
+    html.web-mode .bottom-nav #tab-nav-stats { --nc: 167, 139, 250; }
+    html.web-mode .bottom-nav #tab-nav-accounts { --nc: 74, 222, 128; }
+    html.web-mode .bottom-nav #tab-nav-more { --nc: 251, 146, 60; }
+    html.web-mode .desktop-sidebar-tools [data-tool="ai"] { --nc: 129, 140, 248; }
+    html.web-mode .desktop-sidebar-tools [data-tool="notes"] { --nc: 245, 158, 11; }
+
+    html.web-mode .bottom-nav .nav-item,
+    html.web-mode .desktop-sidebar-tools .dst-item {
+        padding: 8px 12px !important; gap: 12px !important; border-radius: 12px !important;
+        transform: none !important;
+    }
+    html.web-mode .bottom-nav .nav-item svg.nav-ico,
+    html.web-mode .desktop-sidebar-tools .dst-item svg {
+        width: 34px !important; height: 34px !important; padding: 8px !important; box-sizing: border-box !important;
+        border-radius: 10px !important; flex: none !important;
+        color: rgb(var(--nc)) !important; background: rgba(var(--nc), 0.13) !important;
+        transition: background .15s ease !important;
+    }
+    html.web-mode .bottom-nav .nav-item:hover,
+    html.web-mode .desktop-sidebar-tools .dst-item:hover {
+        background: rgba(var(--nc), 0.07) !important; color: var(--text-primary, #e8edf5) !important;
+    }
+    html.web-mode .bottom-nav .nav-item.active {
+        background: linear-gradient(90deg, rgba(var(--nc), 0.16), rgba(var(--nc), 0.04)) !important;
+        border: 1px solid rgba(var(--nc), 0.28) !important;
+        box-shadow: inset 3px 0 0 rgb(var(--nc)) !important;
+        color: var(--text-primary, #fff) !important;
+    }
+    html.web-mode .bottom-nav .nav-item.active svg.nav-ico {
+        color: #0f141c !important; background: rgb(var(--nc)) !important; stroke-width: 2.2 !important;
+    }
+}
+
+/* Top bar as in mockup 1 */
+@media (min-width: 768px) {
+    html.web-mode .desktop-header-title-badge { display: none !important; }
+    html.web-mode .app-header { height: 64px !important; padding: 0 24px !important; background: #151820 !important; }
+    html.web-mode .app-header .header-actions { display: flex !important; align-items: center !important; }
+    html.web-mode .desktop-topbar-search { order: 1 !important; height: 38px !important; border-radius: 10px !important; }
+    html.web-mode .desktop-topbar-add { order: 2 !important; }
+    html.web-mode #header-demo-badge { order: 3 !important; }
+    html.web-mode #header-ai-pill-btn { order: 4 !important; }
+    html.web-mode #header-sync-icon { order: 5 !important; }
+    html.web-mode #user-profile-badge { order: 6 !important; }
+    html.web-mode .desktop-topbar-add {
+        height: 38px !important; border-radius: 10px !important; padding: 0 16px !important; border: 0 !important;
+        background: linear-gradient(90deg, #38bdf8, #4ade80) !important; color: #062a22 !important;
+        font: 700 13.5px Inter, Commissioner, sans-serif !important; box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25) !important;
+    }
+    html.web-mode .desktop-topbar-add:hover { filter: brightness(1.06) !important; transform: none !important; }
+    html.web-mode #header-ai-pill-btn .header-ai-icon { width: 16px !important; height: 16px !important; }
+    html.web-mode #user-profile-badge {
+        position: relative !important; margin-right: 14px !important;
+        width: 36px !important; height: 36px !important; border-radius: 50% !important;
+        border: 2px solid #4ade80 !important; background: #1f2633 !important;
+    }
+    html.web-mode #user-profile-badge::after {
+        content: '' !important; position: absolute !important; right: -14px !important; top: 50% !important;
+        margin-top: -2px !important; border: 4px solid transparent !important; border-top-color: #8b95a7 !important;
+    }
+}
+
+@media (min-width: 768px) {
+    html.web-mode #notes-view-toggle-btn { display: none !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:first-child > div:nth-child(2) { display: none !important; }
+    html.web-mode .desktop-sidebar-tools .dst-item.on {
+        background: linear-gradient(90deg, rgba(var(--nc), 0.16), rgba(var(--nc), 0.04)) !important;
+        box-shadow: inset 3px 0 0 rgb(var(--nc)) !important; color: var(--text-primary, #fff) !important;
+    }
+    html.web-mode .desktop-sidebar-tools .dst-item.on svg { color: #0f141c !important; background: rgb(var(--nc)) !important; }
+}
+
+@media (max-width: 767px) {
+    html.web-mode .desktop-sidebar-tools,
+    html.web-mode .desktop-user-logout { display: none !important; }
 }

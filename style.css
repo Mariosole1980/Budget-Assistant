@@ -15349,3 +15349,14 @@ body {
 .prow-fine { text-align: center; color: var(--text-secondary, #8a99ad); font-size: 12.5px; margin: 10px 0 0; }
 @media (max-height: 640px) { .prow-badge { width: 84px; height: 84px; } .prow-badge span { font-size: 26px; } .prow-title { font-size: 23px; margin-top: 22px; } .prow-it { padding: 8px 10px; } }
 @media (prefers-reduced-motion: reduce) { .prow, .prow-badge, .prow-it { animation: none; } }
+
+/* Bottom bar / sidebar: line icons (shared by phone and web) */
+.bottom-nav .nav-item svg.nav-ico,
+.bottom-nav .nav-item.active svg.nav-ico,
+html.web-mode .bottom-nav .nav-item svg.nav-ico,
+html.web-mode .bottom-nav .nav-item.active svg.nav-ico {
+  fill: none !important;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.bottom-nav .nav-item.active svg.nav-ico { stroke-width: 2.3; }
