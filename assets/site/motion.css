@@ -307,3 +307,15 @@ nav .links{gap:20px;flex:none}
   nav .login{margin-left:auto}
 }
 @media (max-width:380px){nav .wrap{gap:8px}nav .brand{font-size:15.5px;gap:7px}nav .brand img{width:30px;height:30px}nav .login{height:38px;padding:0 11px 0 4px;font-size:13.5px;gap:6px}nav .login .ic{width:28px;height:28px}.burger{width:38px;height:38px}}
+
+/* Top bar as a real strip (like a bank's): app colours, white text, icons. */
+.topbar{background:linear-gradient(90deg,#0e3a52,#114a5e 55%,#135a4c);border-bottom:0;font-size:14px}
+.topbar .wrap{height:44px}
+.topbar .tb-l{display:flex;gap:28px}
+.topbar a{color:#e8f4fb;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.topbar a:hover{color:#fff}
+.topbar a svg{width:17px;height:17px;stroke:#7dd3fc;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.topbar .lang{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
+.topbar .lang button{color:#cfe6f2}
+.topbar .lang button.on{background:#e8f4fb;color:#0e3a52}
+@media (max-width:900px){.topbar .tb-l{display:none}.topbar .wrap{height:40px}}
