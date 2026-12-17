@@ -411,6 +411,8 @@ function renderAccountsTab() {
     const pctStr = pctVal !== null ? `${Math.abs(pctVal)}%` : '';
 
     // Clean emojis from category name for advice matching
+    // Shown to the user: translated name (stored categories are Greek keys).
+    const advisorCatLabel = (typeof getCategoryDisplayName === 'function') ? getCategoryDisplayName(maxIncreaseCat) : maxIncreaseCat;
     const cleanCat = maxIncreaseCat.replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim().toUpperCase();
 
     // Map keywords to advice
@@ -464,22 +466,22 @@ function renderAccountsTab() {
     if (state.lang === 'el') {
       if (isIncrease) {
         const pctPart = pctStr ? ` κατά **${pctStr}**` : '';
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** ανέβηκαν${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) αυτόν τον μήνα. Αν συνεχιστεί, ${grConsequence} — ${grAdvice}.`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** ανέβηκαν${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) αυτόν τον μήνα. Αν συνεχιστεί, ${grConsequence} — ${grAdvice}.`;
       } else if (diffAmt < 0) {
         const pctPart = pctStr ? ` κατά **${pctStr}**` : '';
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** μειώθηκαν${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** μειώθηκαν${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
       } else {
-        advisorText = `Τα έξοδα στην κατηγορία **${maxIncreaseCat}** παρέμειναν σταθερά σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
+        advisorText = `Τα έξοδα στην κατηγορία **${advisorCatLabel}** παρέμειναν σταθερά σε σχέση με τον προηγούμενο μήνα. Συνέχισε έτσι!`;
       }
     } else {
       if (isIncrease) {
         const pctPart = pctStr ? ` by **${pctStr}**` : '';
-        advisorText = `Expenses in **${maxIncreaseCat}** rose${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) this month. If this continues, it ${enConsequence} — ${enAdvice}.`;
+        advisorText = `Expenses in **${advisorCatLabel}** rose${pctPart} (+${formatDisplayAmount(diffAmt, displayCurrency)}) this month. If this continues, it ${enConsequence} — ${enAdvice}.`;
       } else if (diffAmt < 0) {
         const pctPart = pctStr ? ` by **${pctStr}**` : '';
-        advisorText = `Expenses in **${maxIncreaseCat}** decreased${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) compared to last month. Keep it up!`;
+        advisorText = `Expenses in **${advisorCatLabel}** decreased${pctPart} (−${formatDisplayAmount(Math.abs(diffAmt), displayCurrency)}) compared to last month. Keep it up!`;
       } else {
-        advisorText = `Expenses in **${maxIncreaseCat}** stayed flat compared to last month. Keep it up!`;
+        advisorText = `Expenses in **${advisorCatLabel}** stayed flat compared to last month. Keep it up!`;
       }
     }
 
