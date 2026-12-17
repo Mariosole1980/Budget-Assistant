@@ -1262,7 +1262,6 @@ html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
 
 /* Top bar as in mockup 1 */
 @media (min-width: 768px) {
-    html.web-mode .desktop-header-title-badge { display: none !important; }
     html.web-mode .app-header { height: 64px !important; padding: 0 24px !important; background: #151820 !important; }
     html.web-mode .app-header .header-actions { display: flex !important; align-items: center !important; }
     html.web-mode .desktop-topbar-search { order: 1 !important; height: 38px !important; border-radius: 10px !important; }
@@ -1302,4 +1301,62 @@ html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
 @media (max-width: 767px) {
     html.web-mode .desktop-sidebar-tools,
     html.web-mode .desktop-user-logout { display: none !important; }
+}
+
+/* Brand subtitle and user card (mockup) */
+@media (min-width: 768px) {
+    html.web-mode .desktop-brand-badge {
+        background: transparent !important; padding: 0 !important; border-radius: 0 !important;
+        text-transform: none !important; letter-spacing: .02em !important;
+        font: 600 11.5px Inter, Commissioner, sans-serif !important; color: #38bdf8 !important;
+    }
+    html.web-mode .desktop-sidebar-user-card {
+        background: linear-gradient(135deg, rgba(74, 222, 128, 0.10), rgba(56, 189, 248, 0.06)) !important;
+        border: 1px solid rgba(74, 222, 128, 0.22) !important;
+    }
+    html.web-mode .desktop-sidebar-user-card #desktop-sidebar-avatar {
+        width: 38px !important; height: 38px !important; border-radius: 50% !important; flex: none !important;
+        background: #1f2633 !important; border: 2px solid #4ade80 !important; color: #e8edf5 !important;
+        font: 700 13px Outfit, sans-serif !important; display: flex !important; align-items: center !important; justify-content: center !important;
+        box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.12) !important;
+    }
+    html.web-mode .desktop-sidebar-user-card #desktop-sidebar-status { color: #4ade80 !important; font-weight: 600 !important; }
+}
+
+/* Page title icon = the same icon and colour as the sidebar */
+@media (min-width: 768px) {
+    html.web-mode .desktop-header-title-badge[data-tab="trans"] { --nc: 56, 189, 248; }
+    html.web-mode .desktop-header-title-badge[data-tab="stats"] { --nc: 167, 139, 250; }
+    html.web-mode .desktop-header-title-badge[data-tab="accounts"] { --nc: 74, 222, 128; }
+    html.web-mode .desktop-header-title-badge[data-tab="more"] { --nc: 251, 146, 60; }
+    html.web-mode .desktop-header-title-badge {
+        width: 36px !important; height: 36px !important; border-radius: 10px !important; border: 0 !important;
+        background: rgba(var(--nc, 56, 189, 248), 0.14) !important; color: rgb(var(--nc, 56, 189, 248)) !important;
+        display: flex !important; align-items: center !important; justify-content: center !important; box-shadow: none !important;
+    }
+    html.web-mode .desktop-header-title-badge svg.nav-ico { width: 19px !important; height: 19px !important; fill: none !important; stroke: currentColor !important; }
+}
+
+/* Month bar: vertically centred, tidy buttons */
+@media (min-width: 768px) {
+    html.web-mode #trans-screen .stats-header-bar,
+    html.web-mode #stats-screen .stats-header-bar {
+        display: flex !important; align-items: center !important; justify-content: space-between !important;
+        height: 56px !important; min-height: 56px !important; padding: 0 10px !important; box-sizing: border-box !important;
+        background: var(--bg-card, #1a1e27) !important; border: 1px solid var(--border, #242a36) !important; border-radius: 14px !important;
+    }
+    html.web-mode #trans-screen .stats-header-bar > *,
+    html.web-mode #stats-screen .stats-header-bar > * { margin: 0 !important; align-self: center !important; }
+    html.web-mode .stats-header-bar .month-selector { display: flex !important; align-items: center !important; gap: 6px !important; margin: 0 !important; padding: 0 !important; }
+    html.web-mode .stats-header-bar .icon-btn {
+        width: 36px !important; height: 36px !important; min-width: 36px !important; padding: 0 !important; margin: 0 !important;
+        border-radius: 10px !important; border: 1px solid var(--border, #2a3140) !important; background: rgba(255, 255, 255, 0.03) !important;
+        display: flex !important; align-items: center !important; justify-content: center !important; color: var(--text-secondary, #9aa4b5) !important;
+    }
+    html.web-mode .stats-header-bar .icon-btn:hover { background: rgba(56, 189, 248, 0.10) !important; color: #e8edf5 !important; border-color: rgba(56, 189, 248, 0.35) !important; }
+    html.web-mode .stats-header-bar .icon-btn i { font-size: 14px !important; }
+    html.web-mode #current-period-title, html.web-mode .stats-header-bar .month-selector > span {
+        min-width: 120px !important; text-align: center !important; padding: 0 8px !important;
+        font: 700 17px Outfit, Commissioner, sans-serif !important; color: var(--text-primary, #e8edf5) !important; line-height: 36px !important;
+    }
 }

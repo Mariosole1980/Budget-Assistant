@@ -66,8 +66,8 @@
         if (heading) {
             if (window.innerWidth >= 768) {
                 heading.innerHTML =
-                    '<div class="desktop-header-title-badge">' +
-                    '  <i class="fa-solid ' + info.icon + '"></i>' +
+                    '<div class="desktop-header-title-badge" data-tab="' + tab + '">' +
+                    (function () { var sv = document.querySelector('#tab-nav-' + tab + ' svg'); return sv ? sv.outerHTML : '<i class="fa-solid ' + info.icon + '"></i>'; })() +
                     '</div>' +
                     '<span class="desktop-header-title-text">' + text + '</span>';
             } else {
@@ -97,7 +97,7 @@
             '</div>' +
             '<div class="desktop-brand-text">' +
             '  <span class="desktop-brand-name">Budget Assistant</span>' +
-            '  <span class="desktop-brand-badge">WEB PRO</span>' +
+            '  <span class="desktop-brand-badge">' + ((window.state && window.state.lang === 'en') ? 'Web version' : 'Έκδοση web') + '</span>' +
             '</div>';
         nav.insertBefore(brand, nav.firstChild);
 
@@ -168,8 +168,10 @@
             if (avatarUrl) {
                 avatarEl.innerHTML = '<img src="' + avatarUrl + '" alt="Avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
             } else {
-                var initial = (nameEl && nameEl.textContent) ? nameEl.textContent.trim().charAt(0).toUpperCase() : 'M';
-                avatarEl.textContent = initial || 'M';
+                var nm = (nameEl && nameEl.textContent) ? nameEl.textContent.trim() : '';
+                var parts = nm.split(/\s+/).filter(Boolean);
+                var ini = parts.length > 1 ? (parts[0].charAt(0) + parts[1].charAt(0)) : nm.slice(0, 2);
+                avatarEl.textContent = (ini || '?').toUpperCase();
             }
         }
 
@@ -188,7 +190,7 @@
             var isFamilyActive = (currentMode === 'family' && hasFamily);
             var planLabel = isPrem ? 'PRO' : 'Free';
             var scopeLabel = isFamilyActive ? (state.lang === 'en' ? 'Family' : 'Οικογένεια') : (state.lang === 'en' ? 'Personal' : 'Ατομικό');
-            statusEl.innerHTML = (isPrem ? '<i class="fa-solid fa-crown" style="color:#ffc107;font-size:10px;margin-right:3px;"></i>' : '') + planLabel + ' • ' + scopeLabel;
+            statusEl.textContent = planLabel + ' · ' + scopeLabel;
         }
     }
     window.updateDesktopSidebarUser = updateDesktopSidebarUser;
