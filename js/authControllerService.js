@@ -789,7 +789,9 @@ async function handleLogout(opts) {
       try { window.BankNotificationService.onLogout(); } catch (e) { /* best effort */ }
     }
     try {
-      await state.supabaseClient.auth.signOut();
+      // Sign out THIS device only. The library default ('global') revokes every
+      // session, so signing out on the web also signed the phone out.
+      await state.supabaseClient.auth.signOut({ scope: 'local' });
     } catch (signOutErr) {
       console.warn('Supabase signOut network error (probably offline):', signOutErr);
     }
