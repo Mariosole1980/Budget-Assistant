@@ -968,7 +968,9 @@ async function fetchIncrementalTransactions(cursor) {
     let q = state.supabaseClient
       .from('transactions')
       .select('*')
-      .eq('status', 'active')
+      // Deleted rows too: their updated_at moves on delete, so this is how a
+      // deletion made on another device arrives even without a tombstone.
+      .in('status', ['active', 'deleted'])
       .order('updated_at', { ascending: true })
       .order('id', { ascending: true })
       .limit(pageSize);
@@ -1228,15 +1230,22 @@ function applyIncrementalTransactions(newRows, tombstones) {
   } catch (_) { }
 
   // Reconcile stale tombstones for incoming active cloud rows
-  if (newRows && newRows.length > 0) {
+  const activeRows = (newRows || []).filter(t => t && (!t.status || t.status === 'active'));
+  if (activeRows.length > 0) {
     try {
-      reconcileStaleTombstones(newRows);
+      reconcileStaleTombstones(activeRows);
     } catch (_) { }
   }
 
   // Upsert changed/new rows, skipping only those actively being deleted.
+  // A row the cloud now has as deleted is removed here.
   (newRows || []).forEach(t => {
-    if (t && t.id && inFlightDeletionIds.has(String(t.id))) {
+    if (!t || !t.id) return;
+    if (t.status && t.status !== 'active') {
+      byId.delete(String(t.id));
+      return;
+    }
+    if (inFlightDeletionIds.has(String(t.id))) {
       return;
     }
     byId.set(String(t.id), t);
@@ -1722,6 +1731,9 @@ async function forceSyncNow(silent = false) {
       const permanentlyDeletedSet = new Set(Array.from(collectPermanentlyDeletedTxIds()).map(id => String(id)));
       if (permanentlyDeletedSet.size > 0) {
         cachedMissingFromCloud = cachedMissingFromCloud.filter(t => !(t && t.id && permanentlyDeletedSet.has(String(t.id))));
+      }
+      if (cachedMissingFromCloud.length > 0 && typeof dropCachedRowsDeletedInCloud === 'function') {
+        cachedMissingFromCloud = await dropCachedRowsDeletedInCloud(cachedMissingFromCloud);
       }
       const dedupedCombined = mergeAndDeduplicateTransactions(allTransactions, [...localPending, ...cachedMissingFromCloud]);
       dedupedCombined.sort(compareTransactions);
