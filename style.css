@@ -15360,3 +15360,11 @@ html.web-mode .bottom-nav .nav-item.active svg.nav-ico {
   stroke-width: 2;
 }
 .bottom-nav .nav-item.active svg.nav-ico { stroke-width: 2.3; }
+.bottom-nav .nav-item svg.nav-ico.nav-ico-fill,
+.bottom-nav .nav-item.active svg.nav-ico.nav-ico-fill,
+html.web-mode .bottom-nav .nav-item svg.nav-ico.nav-ico-fill,
+html.web-mode .bottom-nav .nav-item.active svg.nav-ico.nav-ico-fill,
+html.web-mode .desktop-header-title-badge svg.nav-ico.nav-ico-fill {
+  fill: currentColor !important;
+  stroke: none !important;
+}
