@@ -51,6 +51,7 @@ function setup(rows) {
   state.transactions = existing.slice();
   localStorage.setItem('offline_transactions', JSON.stringify(existing));
   localStorage.setItem('sync_last_full_ts', String(Date.now()));
+  localStorage.setItem('sync_deleted_reconcile_v1841', '1'); // one-time reconcile already done
   Service.setIncrementalSyncEnabled(true);
   Service.saveSyncCursors({ transactions: { ts: '2026-11-20T10:00:00Z', id: 't-old' }, transactions_tombstones: { ts: '2026-11-20T10:00:00Z', id: 'x' } });
   state.currentUser = { id: ME };

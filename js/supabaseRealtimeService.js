@@ -794,6 +794,7 @@ function updateSyncStatusIndicator() {
 
 const SYNC_CURSORS_KEY = 'sync_cursors_v1';
 const SYNC_INCREMENTAL_FLAG = 'sync_incremental_enabled';
+const SYNC_DELETED_RECONCILE_KEY = 'sync_deleted_reconcile_v1841';
 const SYNC_FULL_INTERVAL_MS = 24 * 60 * 60 * 1000; // full reconcile every 24h (was 7 days) to self-heal lost realtime events faster
 
 function isIncrementalSyncEnabled() {
@@ -911,6 +912,10 @@ function shouldFullSync() {
   // No cursor baseline yet → must full sync to establish it.
   const cursors = getSyncCursors();
   if (!getTableCursor(cursors, 'transactions')) return true;
+  // One full reconcile after the update that stopped deleted rows coming
+  // back: deletions missed before it sit behind the cursor, and only a full
+  // sync drops them (otherwise they would wait for the daily reconcile).
+  if (localStorage.getItem(SYNC_DELETED_RECONCILE_KEY) !== '1') return true;
   // Periodic full reconcile to catch any drift / lost realtime events.
   const lastFull = parseInt(localStorage.getItem('sync_last_full_ts') || '0', 10);
   if (Date.now() - lastFull > SYNC_FULL_INTERVAL_MS) return true;
@@ -920,6 +925,7 @@ function shouldFullSync() {
 function markFullSyncDone() {
   try {
     localStorage.setItem('sync_last_full_ts', String(Date.now()));
+    localStorage.setItem(SYNC_DELETED_RECONCILE_KEY, '1');
   } catch (e) { /* ignore */ }
 }
 
