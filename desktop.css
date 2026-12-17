@@ -1065,3 +1065,20 @@ html.web-mode .desktop-sidebar-user-card {
     html.web-mode .desktop-topbar-add span { display: none !important; }
     html.web-mode .desktop-topbar-add { padding: 9px 12px !important; }
 }
+
+/* Web sidebar: sign out (goes to the landing page) */
+@media (min-width: 768px) {
+    html.web-mode .desktop-sidebar-logout {
+        display: flex; align-items: center; gap: 10px;
+        width: 100%; margin-top: 8px; padding: 10px 14px;
+        border-radius: 12px; border: 1px solid transparent;
+        background: transparent; color: var(--text-muted, #8b95a7);
+        font: 600 13px Inter, Commissioner, sans-serif !important; cursor: pointer; text-align: left;
+        transition: background .15s ease, color .15s ease;
+    }
+    html.web-mode .desktop-sidebar-logout:hover {
+        background: rgba(239, 68, 68, 0.10); color: #f87171; border-color: rgba(239, 68, 68, 0.22);
+    }
+    html.web-mode .desktop-sidebar-logout i { width: 18px; text-align: center; }
+}
+html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }

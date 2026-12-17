@@ -1951,7 +1951,7 @@ function clearAuthStatus() { return AuthControllerService.clearAuthStatus(); }
 function handlePasswordAuth(e) { return AuthControllerService.handlePasswordAuth(e); }
 function handleMagicAuth(e) { return AuthControllerService.handleMagicAuth(e); }
 function handleGoogleAuth() { return AuthControllerService.handleGoogleAuth(); }
-function handleLogout() { return AuthControllerService.handleLogout(); }
+function handleLogout(opts) { return AuthControllerService.handleLogout(opts); }
 function sendFamilyInviteVia(channel, inviteCode) { return AuthControllerService.sendFamilyInviteVia(channel, inviteCode); }
 function shareFamilyInviteCode(inviteCode) { return AuthControllerService.shareFamilyInviteCode(inviteCode); }
 function copyDirectInviteLink(inviteCode) { return AuthControllerService.copyDirectInviteLink(inviteCode); }
