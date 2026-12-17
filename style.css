@@ -15391,3 +15391,12 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
   html.web-mode .tx-empty-btn-primary { color: #062a22; background: linear-gradient(90deg, #38bdf8, #4ade80); }
   html.web-mode .tx-empty-link { padding-left: 0; }
 }
+
+/* Narrow screens (iPhone): the title never runs into the profile badge and its
+   ring; it shrinks and wraps to two lines instead. */
+@media (max-width: 767px) {
+  .app-header > div:first-child { flex: 1 1 auto; min-width: 0; margin-right: 14px; }
+  .app-header .app-title { min-width: 0; }
+  .app-header .header-title-text { min-width: 0; line-height: 1.12; overflow-wrap: normal; }
+  .app-header .header-actions { flex: none; }
+}
