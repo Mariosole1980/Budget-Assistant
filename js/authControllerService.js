@@ -809,6 +809,8 @@ async function handleLogout(opts) {
       }
     }
 
+    // This device has been used: never show the first-run intro again.
+    try { localStorage.setItem('welcome_seen_v1', '1'); } catch (e) { /* best effort */ }
     // Clear user-specific cached data
     localStorage.removeItem('cached_current_user');
     localStorage.removeItem('cached_user_profile');
