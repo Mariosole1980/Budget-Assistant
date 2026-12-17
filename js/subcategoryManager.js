@@ -32,6 +32,32 @@
     return str.slice(i);
   }
 
+// The app's suggested subcategories (DEFAULT_SUBCATEGORIES_MAP) belong to its
+// built-in default categories only. A category the user made keeps just its
+// own subcategories, so 'Φάρμακα' never sits next to a suggested 'Φαρμακείο'.
+function _isBuiltInDefaultCategoryName(categoryName) {
+  const defaults = (typeof DEFAULT_CATEGORIES !== 'undefined' && Array.isArray(DEFAULT_CATEGORIES))
+    ? DEFAULT_CATEGORIES
+    : ((typeof window !== 'undefined' && Array.isArray(window.DEFAULT_CATEGORIES)) ? window.DEFAULT_CATEGORIES : []);
+  const name = String(categoryName || '').trim().toLowerCase();
+  return !!name && defaults.some(d => d && d.name && d.name.trim().toLowerCase() === name);
+}
+
+function _subcategoryIdentity(sub) {
+  return String(sub || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+}
+
+// Keep one spelling per subcategory ('ΔΕΗ' / 'Δεη'): the first one seen.
+function _uniqueSubcategories(list) {
+  const seen = new Set();
+  return (list || []).filter(sub => {
+    const k = _subcategoryIdentity(sub);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 // ============================================================
 // SUBCATEGORY MANAGER LOGIC (INLINE EDIT, MERGE, SORT, UNDO)
 // ============================================================
@@ -167,7 +193,8 @@ function getSubcategoriesForCategory(category) {
   ].map(s => String(s || '').trim().toLowerCase()));
 
   // 1. Match DEFAULT_SUBCATEGORIES_MAP case-insensitively & accent-insensitively
-  if (typeof DEFAULT_SUBCATEGORIES_MAP === 'object' && DEFAULT_SUBCATEGORIES_MAP) {
+  // (built-in default categories only)
+  if (_isBuiltInDefaultCategoryName(category) && typeof DEFAULT_SUBCATEGORIES_MAP === 'object' && DEFAULT_SUBCATEGORIES_MAP) {
     Object.keys(DEFAULT_SUBCATEGORIES_MAP).forEach(key => {
       const keyClean = stripLeadingEmoji(key).trim().toUpperCase();
       const keyNorm = (typeof normalizeGreekString === 'function') ? normalizeGreekString(key) : keyClean.toLowerCase();
@@ -199,7 +226,7 @@ function getSubcategoriesForCategory(category) {
     }
   });
 
-  return Array.from(uniqueSubcats).sort();
+  return _uniqueSubcategories(Array.from(uniqueSubcats)).sort();
 }
 
 function getSortedSubcategoriesForCategory(categoryName) {
@@ -232,8 +259,9 @@ function getSortedSubcategoriesForCategory(categoryName) {
     ...registryDeleted
   ].map(s => String(s || '').trim().toLowerCase()));
 
-  // 2. Merge default subcategories from DEFAULT_SUBCATEGORIES_MAP (unless deleted)
-  if (typeof DEFAULT_SUBCATEGORIES_MAP === 'object' && DEFAULT_SUBCATEGORIES_MAP) {
+  // 2. Merge default subcategories from DEFAULT_SUBCATEGORIES_MAP (unless deleted;
+  // built-in default categories only)
+  if (_isBuiltInDefaultCategoryName(categoryName) && typeof DEFAULT_SUBCATEGORIES_MAP === 'object' && DEFAULT_SUBCATEGORIES_MAP) {
     Object.keys(DEFAULT_SUBCATEGORIES_MAP).forEach(key => {
       const keyClean = stripLeadingEmoji(key).trim().toUpperCase();
       const keyNorm = (typeof normalizeGreekString === 'function') ? normalizeGreekString(key) : keyClean.toLowerCase();
@@ -259,7 +287,8 @@ function getSortedSubcategoriesForCategory(categoryName) {
     });
   }
 
-  const arr = Array.from(subcatKeys).filter(s => !deletedSubs.has(String(s).trim().toLowerCase()));
+  // Spellings with transactions come first in subcatKeys, so they are the ones kept.
+  const arr = _uniqueSubcategories(Array.from(subcatKeys)).filter(s => !deletedSubs.has(String(s).trim().toLowerCase()));
 
   // Sort them:
   // 1. By transaction count descending

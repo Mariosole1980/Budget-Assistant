@@ -1393,9 +1393,15 @@ async function _saveNewCategoryFromPickerImpl() {
 
   // === CREATE MODE: New category ===
   // Check for duplicate
-  const exists = state.categories.find(c =>
-    c.name && c.name.toUpperCase() === name.toUpperCase()
-  );
+  // Same type and same name once emoji, accents and case are ignored:
+  // 'ΥΓΕΙΑ' is the existing '❤️ ΥΓΕΙΑ', not a new category.
+  const idKeyFn = (typeof window !== 'undefined' && typeof window.categoryIdentityKey === 'function') ? window.categoryIdentityKey : null;
+  const newType = newCategoryDialogType || 'expense';
+  const exists = state.categories.find(c => {
+    if (!c || !c.name) return false;
+    if (idKeyFn) return idKeyFn(c.name, c.type) === idKeyFn(name, newType);
+    return c.name.toUpperCase() === name.toUpperCase();
+  });
   if (exists) {
     window.showAlert(TRANSLATIONS[state.lang]['alert_category_exists']);
     return;

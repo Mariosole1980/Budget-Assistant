@@ -30,7 +30,9 @@
     const seen = new Set();
     s.categories = s.categories.filter(c => {
       if (!c || !c.name) return false;
-      const key = (c.type || 'expense') + '|' + c.name.trim().toLowerCase();
+      const key = (typeof window !== 'undefined' && typeof window.categoryIdentityKey === 'function')
+        ? window.categoryIdentityKey(c.name, c.type)
+        : (c.type || 'expense') + '|' + c.name.trim().toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
