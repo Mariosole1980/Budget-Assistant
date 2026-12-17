@@ -864,8 +864,10 @@ function initSettingsFromStorage() {
   const fontSize = localStorage.getItem('app_font_size') || 'normal';
 
   try {
-    const savedY = parseInt(localStorage.getItem('selected_year'), 10);
-    const savedM = parseInt(localStorage.getItem('selected_month'), 10);
+    // Per tab: a new tab opens on the current month, a refresh keeps its own.
+    const ss = (typeof sessionStorage !== 'undefined') ? sessionStorage : null;
+    const savedY = ss ? parseInt(ss.getItem('selected_year'), 10) : NaN;
+    const savedM = ss ? parseInt(ss.getItem('selected_month'), 10) : NaN;
     const appState = (typeof state !== 'undefined' && state) ? state : ((typeof window !== 'undefined' && window.state) ? window.state : null);
     if (appState) {
       if (!isNaN(savedY) && savedY >= 2000 && savedY <= 2100) {

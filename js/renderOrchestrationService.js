@@ -170,9 +170,12 @@
         hubTrashCountEl.textContent = trashCount;
       }
 
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('selected_month', appState.selectedMonth);
-        localStorage.setItem('selected_year', appState.selectedYear);
+      // Per tab: another open tab must not move this one's month on refresh.
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          sessionStorage.setItem('selected_month', appState.selectedMonth);
+          sessionStorage.setItem('selected_year', appState.selectedYear);
+        } catch (_) {}
       }
 
       const anyModalOpen = !!(typeof document.querySelector === 'function' && document.querySelector(

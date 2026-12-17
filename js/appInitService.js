@@ -242,6 +242,11 @@
     showAuthOverlay();
   }
 
+  // The first real screen is drawn (saved data, or sign-in): lift the web splash.
+  if (typeof window !== 'undefined' && typeof window.hideBootSplash === 'function') {
+    requestAnimationFrame(() => window.hideBootSplash());
+  }
+
   function restoreActiveModalsFromStorage() {
     try {
       // SECURITY: Never restore a previous user's personal-data modal (e.g. the

@@ -721,6 +721,27 @@
 </head>
 
 <body style="background-color: #181b22; margin: 0; padding: 0; ">
+  <!-- Web start-up splash (same look as the Android one): covers the page until the
+       saved totals and transactions are drawn, so "€ 0,00" never shows. Removed by
+       window.hideBootSplash() (js/appInitService.js); a timer removes it regardless. -->
+  <div id="web-boot-splash" style="position:fixed;inset:0;z-index:2147483000;background:#0f121a;display:flex;align-items:center;justify-content:center;transition:opacity .28s ease">
+    <img src="assets/site/logo-mark-sm.png" alt="" width="104" height="87" style="display:block">
+  </div>
+  <script>
+    (function () {
+      var el = document.getElementById("web-boot-splash");
+      var c = window.Capacitor;
+      if (c && typeof c.isNativePlatform === "function" && c.isNativePlatform()) { el.parentNode.removeChild(el); return; }
+      window.hideBootSplash = function () {
+        var s = document.getElementById("web-boot-splash");
+        if (!s || s.dataset.leaving) return;
+        s.dataset.leaving = "1";
+        s.style.opacity = "0";
+        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 320);
+      };
+      setTimeout(window.hideBootSplash, 6000);
+    })();
+  </script>
   <script>
     (function () {
       // Apply theme background color immediately to prevent white/beige flash on resume
