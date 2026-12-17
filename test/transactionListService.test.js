@@ -127,8 +127,9 @@ test('renderTransactionsTab renders empty card when no transactions in current m
   global.state.transactions = [];
   const list = document.getElementById('transactions-list');
   TransactionListService.renderTransactionsTab();
-  assert.ok(list.innerHTML.includes('stats-empty-card'));
-  assert.ok(list.innerHTML.includes('Δεν υπάρχουν συναλλαγές'));
+  assert.ok(list.innerHTML.includes('tx-empty'));
+  assert.ok(list.innerHTML.includes('Δεν έχεις καταγράψει κινήσεις τον '));
+  assert.ok(list.innerHTML.includes('Δες πώς δουλεύει με παραδείγματα'));
 });
 
 test('renderTransactionsTab groups transactions by day and calculates monthly totals', () => {
@@ -167,7 +168,8 @@ test('renderTransactionsTab shows smart jump button when other months have trans
   list._lastRenderSignature = null;
   TransactionListService.renderTransactionsTab();
 
-  assert.ok(list.innerHTML.includes('stats-empty-card'));
+  assert.ok(list.innerHTML.includes('tx-empty'));
+  assert.ok(list.innerHTML.includes('κινήσεις τον Σεπτέμβριο'));
   assert.ok(list.innerHTML.includes('Μετάβαση σε'));
   assert.ok(list.innerHTML.includes('goToMonth(2026, 7)'));
 });

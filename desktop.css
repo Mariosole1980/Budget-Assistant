@@ -1082,3 +1082,272 @@ html.web-mode .desktop-sidebar-user-card {
     html.web-mode .desktop-sidebar-logout i { width: 18px; text-align: center; }
 }
 html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
+
+/* ================================================================ */
+/* Web shell redesign (profile menu, sidebar tools, assistant panel,  */
+/* notepad page, overview width). Web only: html.web-mode.            */
+/* ================================================================ */
+@media (min-width: 768px) {
+    /* Header: website lives in the profile menu; uniform controls */
+    html.web-mode #header-site-btn { display: none !important; }
+    html.web-mode .app-header .header-actions { gap: 10px !important; }
+    html.web-mode #header-sync-icon {
+        width: 38px !important; height: 38px !important; border-radius: 10px !important;
+        border: 1px solid var(--border, #2a3140) !important; background: var(--bg-card, #1c2029) !important;
+    }
+    html.web-mode #header-ai-pill-btn {
+        height: 38px !important; border-radius: 10px !important; padding: 0 14px !important;
+        border: 1px solid rgba(129, 140, 248, 0.45) !important; background: rgba(129, 140, 248, 0.12) !important;
+        color: #c7cbff !important; font: 600 13.5px Inter, Commissioner, sans-serif !important;
+    }
+    html.web-mode #header-ai-pill-btn:hover { background: rgba(129, 140, 248, 0.22) !important; }
+    html.web-mode #user-profile-badge { cursor: pointer !important; }
+
+    /* Profile menu */
+    .web-profile-menu {
+        position: fixed; z-index: 12000; width: 264px; padding: 8px;
+        background: var(--bg-card, #1c2029); border: 1px solid var(--border, #2f3a4c); border-radius: 14px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); font-family: Inter, Commissioner, sans-serif;
+        animation: wpmIn .14s ease-out;
+    }
+    @keyframes wpmIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    .web-profile-menu .wpm-head { display: flex; gap: 10px; align-items: center; padding: 8px 8px 12px; border-bottom: 1px solid var(--border, #262c38); margin-bottom: 6px; }
+    .web-profile-menu .wpm-av { width: 36px; height: 36px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font: 700 13px Outfit, sans-serif; color: var(--text-primary, #e8edf5); background: #1f2633; border: 2px solid #4ade80; }
+    .web-profile-menu .wpm-id { min-width: 0; }
+    .web-profile-menu .wpm-id b { display: block; font-size: 13.5px; color: var(--text-primary, #e8edf5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .web-profile-menu .wpm-id small { display: block; font-size: 12px; color: var(--text-muted, #8b95a7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .web-profile-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary, #d7dde8); font: 500 13.5px Inter, Commissioner, sans-serif; cursor: pointer; text-align: left; }
+    .web-profile-menu button:hover { background: rgba(255, 255, 255, 0.06); }
+    .web-profile-menu button svg { width: 18px; height: 18px; flex: none; opacity: .85; }
+    .web-profile-menu .wpm-out { color: #f87171; }
+    .web-profile-menu hr { border: 0; border-top: 1px solid var(--border, #262c38); margin: 6px 0; }
+
+    /* Sidebar tools */
+    html.web-mode .desktop-sidebar-tools { margin: 18px 0 0; display: flex; flex-direction: column; gap: 2px; }
+    html.web-mode .desktop-sidebar-tools .dst-title { margin: 0 14px 6px; font: 700 10.5px Inter, sans-serif; letter-spacing: .1em; color: var(--text-muted, #5d6678); }
+    html.web-mode .desktop-sidebar-tools .dst-item {
+        display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-radius: 12px;
+        background: transparent; color: var(--text-secondary, #9aa4b5); font: 600 14px Inter, Commissioner, sans-serif; cursor: pointer; text-align: left;
+    }
+    html.web-mode .desktop-sidebar-tools .dst-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary, #e8edf5); }
+    html.web-mode .desktop-sidebar-tools .dst-item svg { width: 19px; height: 19px; flex: none; }
+
+    /* Visible sign-out in the user card */
+    html.web-mode .desktop-user-logout {
+        width: 34px; height: 34px; flex: none; border-radius: 9px; cursor: pointer;
+        border: 1px solid var(--border, #2f3a4c); background: rgba(255, 255, 255, 0.03); color: #f87171;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    html.web-mode .desktop-user-logout:hover { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); }
+    html.web-mode .desktop-user-logout svg { width: 17px; height: 17px; }
+
+    /* Assistant: a panel on the right, full height; the page stays visible */
+    html.web-mode #advisor-chat-modal {
+        justify-content: flex-end !important; align-items: stretch !important;
+        background: rgba(0, 0, 0, 0.25) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    html.web-mode #advisor-chat-modal > .modal-content {
+        width: 440px !important; max-width: 92vw !important; height: 100vh !important; max-height: 100vh !important;
+        margin: 0 !important; border-radius: 0 !important; border: 0 !important; border-left: 1px solid var(--border, #2a3140) !important;
+        box-shadow: -20px 0 50px rgba(0, 0, 0, 0.4) !important; transform: translateX(16px) !important;
+    }
+    html.web-mode #advisor-chat-modal.active > .modal-content { transform: none !important; }
+    html.web-mode #advisor-chat-modal .bottom-sheet-drag-handle { display: none !important; }
+
+    /* Notepad: a page with the note list on the left and the open note on the right */
+    html.web-mode #notes-manager-modal {
+        justify-content: flex-start !important; align-items: stretch !important;
+        inset: 64px 0 0 250px !important; width: auto !important; height: auto !important;
+        padding: 0 !important; background: var(--app-bg, #181b22) !important;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    html.web-mode #notes-manager-modal > .modal-content {
+        width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
+        margin: 0 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
+        transform: none !important; background: transparent !important; position: relative !important;
+        padding-right: calc(100% - 380px) !important; box-sizing: border-box !important;
+    }
+    html.web-mode #notes-manager-modal > .modal-content > * { border-right: 1px solid var(--border, #222834); }
+    html.web-mode #notes-manager-modal > .modal-content::after {
+        content: attr(data-empty); position: absolute; left: 380px; right: 0; top: 0; bottom: 0;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--text-muted, #6b7486); font: 500 14px Inter, Commissioner, sans-serif; pointer-events: none;
+    }
+    html.web-mode #notes-manager-modal #notes-manager-list.grid-view { grid-template-columns: 1fr !important; }
+    html.web-mode #note-editor-modal {
+        inset: 64px 0 0 630px !important; width: auto !important; height: auto !important;
+        background: var(--app-bg, #181b22) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+        align-items: stretch !important; justify-content: stretch !important; padding: 0 !important;
+    }
+    html.web-mode #note-editor-modal > .modal-content {
+        max-width: none !important; width: 100% !important; height: 100% !important; max-height: none !important;
+        border-radius: 0 !important; border: 0 !important; box-shadow: none !important; transform: none !important;
+        margin: 0 !important; background: var(--app-bg, #181b22) !important;
+    }
+
+    /* Overview: as in mockup 4 (year totals, then cards in two columns) */
+    html.web-mode #accounts-screen.active { max-width: 1320px !important; padding: 22px 24px !important; }
+    html.web-mode #accounts-screen .accounts-scroll-content {
+        max-width: none !important; display: grid !important; gap: 16px 20px !important;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) !important;
+    }
+    html.web-mode #accounts-screen .accounts-overview-card { display: contents !important; }
+    html.web-mode #accounts-screen .accounts-scroll-content > *,
+    html.web-mode #accounts-screen .accounts-overview-card > * { grid-column: 1 / -1 !important; margin: 0 !important; min-width: 0 !important; }
+    html.web-mode #accounts-screen .accounts-overview-card > .month-selector { justify-content: flex-start !important; }
+    html.web-mode #accounts-screen #safe-to-spend-overview-card { grid-column: 1 !important; align-self: stretch !important; }
+    html.web-mode .desktop-sidebar-user-card { align-self: stretch !important; }
+    html.web-mode #accounts-screen #savings-runway-overview-card { grid-column: 2 !important; }
+    html.web-mode #accounts-screen #web-ov-chart { grid-column: 1 !important; }
+    html.web-mode #accounts-screen .collapsible-sections-container { grid-column: 2 !important; }
+
+    /* Year totals: three large cards */
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar { background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; overflow: visible !important; }
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar .stats-tabs { background: transparent !important; border: 0 !important; display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 16px !important; }
+    html.web-mode #accounts-screen .accounts-overview-card .stats-subheader-bar .stats-tab-btn,
+    html.web-mode #accounts-screen .accounts-overview-card #total-net-val-container {
+        align-items: flex-start !important; padding: 16px 18px !important; gap: 6px !important;
+        border: 1px solid var(--border, #242a36) !important; border-radius: 14px !important; background: var(--bg-card, #1a1e27) !important;
+    }
+    html.web-mode #accounts-screen .stats-subheader-bar .stats-tab-label { font: 700 10.5px Inter, sans-serif !important; letter-spacing: .1em !important; text-transform: uppercase !important; color: #8b95a7 !important; }
+    html.web-mode #accounts-screen .stats-subheader-bar .stats-tab-amt { font: 800 26px Outfit, Commissioner, sans-serif !important; }
+    html.web-mode #accounts-screen #total-net-val { color: #38bdf8 !important; }
+    html.web-mode #accounts-screen .accounts-overview-card #total-net-val-container { margin: 0 !important; justify-content: center !important; }
+
+    /* Monthly chart */
+    html.web-mode .web-ov-chart { background: var(--bg-card, #1a1e27); border: 1px solid var(--border, #242a36); border-radius: 20px; padding: 18px 20px 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+    html.web-mode .web-ov-chart .wov-h { display: flex; justify-content: space-between; align-items: center; font: 700 11.5px Inter, sans-serif; letter-spacing: .08em; color: #8b95a7; margin-bottom: 14px; }
+    html.web-mode .web-ov-chart .wov-h span { display: flex; align-items: center; gap: 6px; letter-spacing: 0; font-weight: 600; }
+    html.web-mode .web-ov-chart .wov-h i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-left: 8px; }
+    html.web-mode .web-ov-chart svg { width: 100%; height: 210px; display: block; overflow: visible; }
+    html.web-mode .web-ov-chart svg text { fill: #6b7486; font: 500 11px Inter, sans-serif; }
+    html.web-mode .web-ov-chart svg rect:hover { opacity: .8; }
+}
+
+/* Sidebar colour: each item keeps its own app colour */
+@media (min-width: 768px) {
+    html.web-mode .bottom-nav #tab-nav-trans { --nc: 56, 189, 248; }
+    html.web-mode .bottom-nav #tab-nav-stats { --nc: 167, 139, 250; }
+    html.web-mode .bottom-nav #tab-nav-accounts { --nc: 74, 222, 128; }
+    html.web-mode .bottom-nav #tab-nav-more { --nc: 251, 146, 60; }
+    html.web-mode .desktop-sidebar-tools [data-tool="ai"] { --nc: 129, 140, 248; }
+    html.web-mode .desktop-sidebar-tools [data-tool="notes"] { --nc: 245, 158, 11; }
+
+    html.web-mode .bottom-nav .nav-item,
+    html.web-mode .desktop-sidebar-tools .dst-item {
+        padding: 8px 12px !important; gap: 12px !important; border-radius: 12px !important;
+        transform: none !important;
+    }
+    html.web-mode .bottom-nav .nav-item svg.nav-ico,
+    html.web-mode .desktop-sidebar-tools .dst-item svg {
+        width: 34px !important; height: 34px !important; padding: 8px !important; box-sizing: border-box !important;
+        border-radius: 10px !important; flex: none !important;
+        color: rgb(var(--nc)) !important; background: rgba(var(--nc), 0.13) !important;
+        transition: background .15s ease !important;
+    }
+    html.web-mode .bottom-nav .nav-item:hover,
+    html.web-mode .desktop-sidebar-tools .dst-item:hover {
+        background: rgba(var(--nc), 0.07) !important; color: var(--text-primary, #e8edf5) !important;
+    }
+    html.web-mode .bottom-nav .nav-item.active {
+        background: linear-gradient(90deg, rgba(var(--nc), 0.16), rgba(var(--nc), 0.04)) !important;
+        border: 1px solid rgba(var(--nc), 0.28) !important;
+        box-shadow: inset 3px 0 0 rgb(var(--nc)) !important;
+        color: var(--text-primary, #fff) !important;
+    }
+    html.web-mode .bottom-nav .nav-item.active svg.nav-ico {
+        color: #0f141c !important; background: rgb(var(--nc)) !important; stroke-width: 2.2 !important;
+    }
+}
+
+/* Top bar as in mockup 1 */
+@media (min-width: 768px) {
+    html.web-mode .app-header { height: 64px !important; padding: 0 24px !important; background: #151820 !important; }
+    html.web-mode .app-header .header-actions { display: flex !important; align-items: center !important; }
+    html.web-mode .desktop-topbar-search { order: 1 !important; height: 38px !important; border-radius: 10px !important; }
+    html.web-mode .desktop-topbar-add { order: 2 !important; }
+    html.web-mode #header-demo-badge { order: 3 !important; }
+    html.web-mode #header-ai-pill-btn { order: 4 !important; }
+    html.web-mode #header-sync-icon { order: 5 !important; }
+    html.web-mode #user-profile-badge { order: 6 !important; }
+    html.web-mode .desktop-topbar-add {
+        height: 38px !important; border-radius: 10px !important; padding: 0 16px !important; border: 0 !important;
+        background: linear-gradient(90deg, #38bdf8, #4ade80) !important; color: #062a22 !important;
+        font: 700 13.5px Inter, Commissioner, sans-serif !important; box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25) !important;
+    }
+    html.web-mode .desktop-topbar-add:hover { filter: brightness(1.06) !important; transform: none !important; }
+    html.web-mode #header-ai-pill-btn .header-ai-icon { width: 16px !important; height: 16px !important; }
+}
+
+@media (min-width: 768px) {
+    html.web-mode #notes-view-toggle-btn { display: none !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:first-child > div:nth-child(2) { display: none !important; }
+    html.web-mode .desktop-sidebar-tools .dst-item.on {
+        background: linear-gradient(90deg, rgba(var(--nc), 0.16), rgba(var(--nc), 0.04)) !important;
+        box-shadow: inset 3px 0 0 rgb(var(--nc)) !important; color: var(--text-primary, #fff) !important;
+    }
+    html.web-mode .desktop-sidebar-tools .dst-item.on svg { color: #0f141c !important; background: rgb(var(--nc)) !important; }
+}
+
+@media (max-width: 767px) {
+    html.web-mode .desktop-sidebar-tools,
+    html.web-mode .desktop-user-logout { display: none !important; }
+}
+
+/* Brand subtitle and user card (mockup) */
+@media (min-width: 768px) {
+    html.web-mode .desktop-brand-badge {
+        background: transparent !important; padding: 0 !important; border-radius: 0 !important;
+        text-transform: none !important; letter-spacing: .02em !important;
+        font: 600 11.5px Inter, Commissioner, sans-serif !important; color: #38bdf8 !important;
+    }
+    html.web-mode .desktop-sidebar-user-card {
+        background: linear-gradient(135deg, rgba(74, 222, 128, 0.10), rgba(56, 189, 248, 0.06)) !important;
+        border: 1px solid rgba(74, 222, 128, 0.22) !important;
+    }
+    html.web-mode .desktop-sidebar-user-card #desktop-sidebar-avatar {
+        width: 38px !important; height: 38px !important; border-radius: 50% !important; flex: none !important;
+        background: #1f2633 !important; border: 2px solid #4ade80 !important; color: #e8edf5 !important;
+        font: 700 13px Outfit, sans-serif !important; display: flex !important; align-items: center !important; justify-content: center !important;
+        box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.12) !important;
+    }
+    html.web-mode .desktop-sidebar-user-card #desktop-sidebar-status { color: #4ade80 !important; font-weight: 600 !important; }
+}
+
+/* Page title icon = the same icon and colour as the sidebar */
+@media (min-width: 768px) {
+    html.web-mode .desktop-header-title-badge[data-tab="trans"] { --nc: 56, 189, 248; }
+    html.web-mode .desktop-header-title-badge[data-tab="stats"] { --nc: 167, 139, 250; }
+    html.web-mode .desktop-header-title-badge[data-tab="accounts"] { --nc: 74, 222, 128; }
+    html.web-mode .desktop-header-title-badge[data-tab="more"] { --nc: 251, 146, 60; }
+    html.web-mode .desktop-header-title-badge {
+        width: 36px !important; height: 36px !important; border-radius: 10px !important; border: 0 !important;
+        background: rgba(var(--nc, 56, 189, 248), 0.14) !important; color: rgb(var(--nc, 56, 189, 248)) !important;
+        display: flex !important; align-items: center !important; justify-content: center !important; box-shadow: none !important;
+    }
+    html.web-mode .desktop-header-title-badge svg.nav-ico { width: 19px !important; height: 19px !important; fill: none !important; stroke: currentColor !important; }
+}
+
+/* Month bar: vertically centred, tidy buttons */
+@media (min-width: 768px) {
+    html.web-mode #trans-screen .stats-header-bar,
+    html.web-mode #stats-screen .stats-header-bar {
+        display: flex !important; align-items: center !important; justify-content: space-between !important;
+        height: 56px !important; min-height: 56px !important; padding: 0 10px !important; box-sizing: border-box !important;
+        background: var(--bg-card, #1a1e27) !important; border: 1px solid var(--border, #242a36) !important; border-radius: 14px !important;
+    }
+    html.web-mode #trans-screen .stats-header-bar > *,
+    html.web-mode #stats-screen .stats-header-bar > * { margin: 0 !important; align-self: center !important; }
+    html.web-mode .stats-header-bar .month-selector { display: flex !important; align-items: center !important; gap: 6px !important; margin: 0 !important; padding: 0 !important; }
+    html.web-mode .stats-header-bar .icon-btn {
+        width: 36px !important; height: 36px !important; min-width: 36px !important; padding: 0 !important; margin: 0 !important;
+        border-radius: 10px !important; border: 1px solid var(--border, #2a3140) !important; background: rgba(255, 255, 255, 0.03) !important;
+        display: flex !important; align-items: center !important; justify-content: center !important; color: var(--text-secondary, #9aa4b5) !important;
+    }
+    html.web-mode .stats-header-bar .icon-btn:hover { background: rgba(56, 189, 248, 0.10) !important; color: #e8edf5 !important; border-color: rgba(56, 189, 248, 0.35) !important; }
+    html.web-mode .stats-header-bar .icon-btn i { font-size: 14px !important; }
+    html.web-mode #current-period-title, html.web-mode .stats-header-bar .month-selector > span {
+        min-width: 120px !important; text-align: center !important; padding: 0 8px !important;
+        font: 700 17px Outfit, Commissioner, sans-serif !important; color: var(--text-primary, #e8edf5) !important; line-height: 36px !important;
+    }
+}

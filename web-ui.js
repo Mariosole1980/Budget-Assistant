@@ -66,8 +66,8 @@
         if (heading) {
             if (window.innerWidth >= 768) {
                 heading.innerHTML =
-                    '<div class="desktop-header-title-badge">' +
-                    '  <i class="fa-solid ' + info.icon + '"></i>' +
+                    '<div class="desktop-header-title-badge" data-tab="' + tab + '">' +
+                    (function () { var sv = document.querySelector('#tab-nav-' + tab + ' svg'); return sv ? sv.outerHTML : '<i class="fa-solid ' + info.icon + '"></i>'; })() +
                     '</div>' +
                     '<span class="desktop-header-title-text">' + text + '</span>';
             } else {
@@ -97,7 +97,7 @@
             '</div>' +
             '<div class="desktop-brand-text">' +
             '  <span class="desktop-brand-name">Budget Assistant</span>' +
-            '  <span class="desktop-brand-badge">WEB PRO</span>' +
+            '  <span class="desktop-brand-badge">' + ((window.state && window.state.lang === 'en') ? 'Web version' : 'Έκδοση web') + '</span>' +
             '</div>';
         nav.insertBefore(brand, nav.firstChild);
 
@@ -139,7 +139,7 @@
         outBtn.addEventListener('click', function () {
             if (typeof window.handleLogout === 'function') window.handleLogout();
         });
-        nav.appendChild(outBtn);
+        // (the visible sign-out now sits in the user card; see initWebShell)
         updateDesktopSidebarUser();
     }
 
@@ -168,11 +168,15 @@
             if (avatarUrl) {
                 avatarEl.innerHTML = '<img src="' + avatarUrl + '" alt="Avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
             } else {
-                var initial = (nameEl && nameEl.textContent) ? nameEl.textContent.trim().charAt(0).toUpperCase() : 'M';
-                avatarEl.textContent = initial || 'M';
+                var nm = (nameEl && nameEl.textContent) ? nameEl.textContent.trim() : '';
+                var parts = nm.split(/\s+/).filter(Boolean);
+                var ini = parts.length > 1 ? (parts[0].charAt(0) + parts[1].charAt(0)) : nm.slice(0, 2);
+                avatarEl.textContent = (ini || '?').toUpperCase();
             }
         }
 
+        var cardOut = document.querySelector('.desktop-user-logout');
+        if (cardOut) cardOut.style.display = (user && !state.guestMode) ? '' : 'none';
         var outBtn = document.getElementById('desktop-sidebar-logout');
         if (outBtn) {
             outBtn.style.display = (user && !state.guestMode) ? '' : 'none';
@@ -186,7 +190,7 @@
             var isFamilyActive = (currentMode === 'family' && hasFamily);
             var planLabel = isPrem ? 'PRO' : 'Free';
             var scopeLabel = isFamilyActive ? (state.lang === 'en' ? 'Family' : 'Οικογένεια') : (state.lang === 'en' ? 'Personal' : 'Ατομικό');
-            statusEl.innerHTML = (isPrem ? '<i class="fa-solid fa-crown" style="color:#ffc107;font-size:10px;margin-right:3px;"></i>' : '') + planLabel + ' • ' + scopeLabel;
+            statusEl.textContent = planLabel + ' · ' + scopeLabel;
         }
     }
     window.updateDesktopSidebarUser = updateDesktopSidebarUser;
@@ -236,8 +240,8 @@
             localizeAddButton(addBtn);
         }
 
-        // Quick Notepad Header Trigger
-        if (!header.querySelector('.desktop-topbar-note')) {
+        // Quick Notepad: lives in the sidebar ('Εργαλεία') now.
+        if (false) {
             var noteBtn = document.createElement('button');
             noteBtn.type = 'button';
             noteBtn.className = 'icon-btn desktop-topbar-note';
@@ -506,11 +510,251 @@
     // ------------------------------------------------------------
     // Main entry point — called from app.js initApp() hook.
     // ------------------------------------------------------------
+    // ------------------------------------------------------------
+    // Web shell: profile menu (Settings, Website, Help, Sign out),
+    // sidebar tools (Assistant, Notepad) and a visible sign-out.
+    // ------------------------------------------------------------
+    function wL(el, en) { return (window.state && window.state.lang === 'en') ? en : el; }
+    var WSVG = {
+        ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+        note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+        out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.4 7.4a8 8 0 1 0 11.2 0"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+        site: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+        help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>'
+    };
+
+    function goWebsite() {
+        try { sessionStorage.removeItem('ba_from_site'); } catch (e) { }
+        window.location.href = '/?landing=1';
+    }
+
+    function closeProfileMenu() {
+        var m = document.getElementById('web-profile-menu');
+        if (m) m.parentNode.removeChild(m);
+        document.removeEventListener('mousedown', onMenuOutside, true);
+        document.removeEventListener('keydown', onMenuKey, true);
+    }
+    function onMenuOutside(e) {
+        var m = document.getElementById('web-profile-menu');
+        if (m && !m.contains(e.target) && !(e.target.closest && e.target.closest('#user-profile-badge'))) closeProfileMenu();
+    }
+    function onMenuKey(e) { if (e.key === 'Escape') closeProfileMenu(); }
+
+    function openProfileMenu(anchor) {
+        if (document.getElementById('web-profile-menu')) { closeProfileMenu(); return; }
+        var st = window.state || {};
+        var user = st.currentUser;
+        var name = (st.userProfile && (st.userProfile.display_name || st.userProfile.name)) || localStorage.getItem('profile_name') || (user && user.email ? user.email.split('@')[0] : '');
+        var email = user && user.email ? user.email : '';
+        var m = document.createElement('div');
+        m.id = 'web-profile-menu';
+        m.className = 'web-profile-menu';
+        m.setAttribute('role', 'menu');
+        var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        m.innerHTML =
+            '<div class="wpm-head"><div class="wpm-av">' + esc(((name || '?').trim().split(/\s+/).length > 1 ? name.trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('') : (name || '?').slice(0, 2)).toUpperCase()) + '</div><div class="wpm-id"><b>' + esc(name) + '</b><small>' + esc(email) + '</small></div></div>' +
+            '<button type="button" role="menuitem" data-act="settings">' + WSVG.gear + '<span>' + wL('Ρυθμίσεις', 'Settings') + '</span></button>' +
+            '<button type="button" role="menuitem" data-act="site">' + WSVG.site + '<span>' + wL('Ιστοσελίδα', 'Website') + '</span></button>' +
+            '<button type="button" role="menuitem" data-act="help">' + WSVG.help + '<span>' + wL('Βοήθεια & οδηγοί', 'Help & guides') + '</span></button>' +
+            '<hr>' +
+            '<button type="button" role="menuitem" data-act="out" class="wpm-out">' + WSVG.out + '<span>' + wL('Αποσύνδεση', 'Sign out') + '</span></button>';
+        document.body.appendChild(m);
+        var r = anchor.getBoundingClientRect();
+        m.style.top = Math.round(r.bottom + 8) + 'px';
+        m.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + 'px';
+        m.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-act]');
+            if (!b) return;
+            var act = b.getAttribute('data-act');
+            closeProfileMenu();
+            if (act === 'settings' && typeof window.switchTab === 'function') window.switchTab('more');
+            else if (act === 'site') goWebsite();
+            else if (act === 'help') window.open('/guides/', '_blank', 'noopener');
+            else if (act === 'out' && typeof window.handleLogout === 'function') window.handleLogout();
+        });
+        setTimeout(function () {
+            document.addEventListener('mousedown', onMenuOutside, true);
+            document.addEventListener('keydown', onMenuKey, true);
+        }, 0);
+    }
+
+    // Overview (web): income & expenses per month for the selected year.
+    function renderWebOverviewChart() {
+        if (!isWebMode()) return;
+        var host = document.querySelector('#accounts-screen .accounts-scroll-content');
+        if (!host) return;
+        var box = document.getElementById('web-ov-chart');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'web-ov-chart';
+            box.className = 'web-ov-chart';
+            var acc = host.querySelector('.collapsible-sections-container');
+            host.insertBefore(box, acc || null);
+        }
+        var st = window.state || {};
+        var year = st.overviewYear || new Date().getFullYear();
+        var inc = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], exp = inc.slice();
+        try {
+            var list = typeof window.getActiveTransactions === 'function' ? window.getActiveTransactions() : (st.transactions || []);
+            var cur = typeof window.getDisplayCurrency === 'function' ? window.getDisplayCurrency() : null;
+            list.forEach(function (t) {
+                if (!t || !t.date) return;
+                if (typeof window.isTransferTransaction === 'function' && window.isTransferTransaction(t)) return;
+                var d = String(t.date).split('T')[0].split('-');
+                if (parseInt(d[0], 10) !== year) return;
+                var m = parseInt(d[1], 10) - 1;
+                if (!(m >= 0 && m < 12)) return;
+                var a = (window.CurrencyService && cur) ? window.CurrencyService.displayAmount(t, cur) : Math.abs(parseFloat(t.amount) || 0);
+                if (t.type === 'income') inc[m] += a; else if (t.type === 'expense') exp[m] += a;
+            });
+        } catch (e) { }
+        var max = Math.max.apply(null, inc.concat(exp).concat([1]));
+        var names = (st.lang === 'en')
+            ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+            : ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+        var fmt = function (v) { return (typeof window.formatDisplayAmount === 'function' ? window.formatDisplayAmount(v) : v.toFixed(2)); };
+        var sym = (typeof window.getCurrencySymbol === 'function') ? window.getCurrencySymbol() : '€';
+        var W = 600, H = 170, slot = W / 12, bw = slot * 0.3, svg = '';
+        for (var i = 0; i < 12; i++) {
+            var x = i * slot + slot * 0.18;
+            var hi = Math.round(inc[i] / max * H), he = Math.round(exp[i] / max * H);
+            svg += '<rect x="' + x.toFixed(1) + '" y="' + (H - hi) + '" width="' + bw.toFixed(1) + '" height="' + hi + '" rx="3" fill="#4ade80"><title>' + names[i] + ' · ' + wL('Έσοδα', 'Income') + ' ' + sym + ' ' + fmt(inc[i]) + '</title></rect>';
+            svg += '<rect x="' + (x + bw + 3).toFixed(1) + '" y="' + (H - he) + '" width="' + bw.toFixed(1) + '" height="' + he + '" rx="3" fill="#f87171"><title>' + names[i] + ' · ' + wL('Έξοδα', 'Expenses') + ' ' + sym + ' ' + fmt(exp[i]) + '</title></rect>';
+            svg += '<text x="' + (x + bw + 1.5).toFixed(1) + '" y="' + (H + 18) + '" text-anchor="middle">' + names[i] + '</text>';
+        }
+        box.innerHTML = '<div class="wov-h">' + wL('ΕΣΟΔΑ & ΕΞΟΔΑ ΑΝΑ ΜΗΝΑ', 'INCOME & EXPENSES BY MONTH') +
+            '<span><i style="background:#4ade80"></i>' + wL('Έσοδα', 'Income') + '<i style="background:#f87171"></i>' + wL('Έξοδα', 'Expenses') + '</span></div>' +
+            '<svg viewBox="0 -4 ' + W + ' ' + (H + 26) + '" preserveAspectRatio="none">' + svg + '</svg>';
+    }
+
+    function initWebShell() {
+        // Profile badge opens the menu (capture phase: before the app's own handler).
+        document.addEventListener('click', function (e) {
+            if (!isWebMode()) return;
+            var badge = e.target && e.target.closest ? e.target.closest('#user-profile-badge') : null;
+            if (!badge) return;
+            var st = window.state || {};
+            if (!st.currentUser || st.guestMode) return; // guests keep the sign-in behaviour
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            openProfileMenu(badge);
+        }, true);
+
+        // Sidebar tools: Assistant and Notepad.
+        var nav = document.querySelector('.bottom-nav');
+        var card = nav && nav.querySelector('.desktop-sidebar-user-card');
+        if (nav && card && !document.getElementById('desktop-sidebar-tools')) {
+            var tools = document.createElement('div');
+            tools.id = 'desktop-sidebar-tools';
+            tools.className = 'desktop-sidebar-tools';
+            tools.innerHTML =
+                '<div class="dst-title">' + wL('ΕΡΓΑΛΕΙΑ', 'TOOLS') + '</div>' +
+                '<button type="button" class="dst-item" data-tool="ai">' + WSVG.ai + '<span>' + wL('Βοηθός AI', 'AI Assistant') + '</span></button>' +
+                '<button type="button" class="dst-item" data-tool="notes">' + WSVG.note + '<span>' + wL('Σημειωματάριο', 'Notepad') + '</span></button>';
+            tools.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-tool]');
+                if (!b) return;
+                if (b.getAttribute('data-tool') === 'ai' && typeof window.openAdvisorChat === 'function') window.openAdvisorChat();
+                if (b.getAttribute('data-tool') === 'notes' && typeof window.openNotesManager === 'function') window.openNotesManager();
+            });
+            nav.insertBefore(tools, card);
+        }
+
+        // Visible sign-out next to the name, instead of the small text link.
+        if (card && !card.querySelector('.desktop-user-logout')) {
+            var chev = card.querySelector('.desktop-user-chevron');
+            if (chev) chev.style.display = 'none';
+            var out = document.createElement('button');
+            out.type = 'button';
+            out.className = 'desktop-user-logout';
+            out.title = wL('Αποσύνδεση', 'Sign out');
+            out.setAttribute('aria-label', wL('Αποσύνδεση', 'Sign out'));
+            out.innerHTML = WSVG.out;
+            out.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (typeof window.handleLogout === 'function') window.handleLogout();
+            });
+            card.appendChild(out);
+            var old = document.getElementById('desktop-sidebar-logout');
+            if (old) old.parentNode.removeChild(old);
+        }
+
+        // Notepad split (list left, note right): save the open note before
+        // switching to another one, so an edit never lands on the wrong note.
+        if (typeof window.openNoteEditor === 'function' && !window.openNoteEditor._webSplit) {
+            var origOpen = window.openNoteEditor;
+            var wrapped = function (id) {
+                var ed = document.getElementById('note-editor-modal');
+                if (ed && ed.classList.contains('active') && typeof window.closeNoteEditor === 'function') {
+                    return Promise.resolve(window.closeNoteEditor()).then(function () {
+                        setTimeout(function () { origOpen(id); }, 60);
+                    });
+                }
+                return origOpen(id);
+            };
+            wrapped._webSplit = true;
+            window.openNoteEditor = wrapped;
+        }
+        var nm = document.querySelector('#notes-manager-modal > .modal-content');
+        if (nm) nm.setAttribute('data-empty', wL('Διάλεξε μια σημείωση ή φτιάξε νέα', 'Pick a note or create a new one'));
+        // When the notepad closes, close the open note too.
+        var nmo = document.getElementById('notes-manager-modal');
+        if (nmo && window.MutationObserver) {
+            new MutationObserver(function () {
+                var nt = document.querySelector('.desktop-sidebar-tools [data-tool="notes"]');
+                if (nt) nt.classList.toggle('on', nmo.classList.contains('active'));
+                var ed = document.getElementById('note-editor-modal');
+                if (!nmo.classList.contains('active') && ed && ed.classList.contains('active') && typeof window.closeNoteEditor === 'function') window.closeNoteEditor();
+            }).observe(nmo, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // Overview chart follows every redraw of the Overview tab.
+        if (typeof window.renderAccountsTab === 'function' && !window.renderAccountsTab._webChart) {
+            var origAcc = window.renderAccountsTab;
+            var accWrapped = function () { var r = origAcc.apply(this, arguments); try { renderWebOverviewChart(); } catch (e) { } return r; };
+            accWrapped._webChart = true;
+            window.renderAccountsTab = accWrapped;
+        }
+        renderWebOverviewChart();
+
+        // Choosing a tab in the sidebar leaves the notepad.
+        var navEl = document.querySelector('.bottom-nav');
+        if (navEl) navEl.addEventListener('click', function (e) {
+            if (!e.target.closest || !e.target.closest('.nav-item')) return;
+            var m = document.getElementById('notes-manager-modal');
+            if (m && m.classList.contains('active') && typeof window.closeModal === 'function') window.closeModal('notes-manager-modal');
+        }, true);
+
+        // Top bar labels as in the mockup (short and clear).
+        var addSpan = document.querySelector('.desktop-topbar-add span');
+        if (addSpan) { addSpan.removeAttribute('data-i18n'); addSpan.textContent = wL('Νέα κίνηση', 'New transaction'); }
+        var searchSpan = document.querySelector('.desktop-topbar-search span');
+        if (searchSpan) { searchSpan.removeAttribute('data-i18n'); searchSpan.textContent = wL('Αναζήτηση κινήσεων', 'Search transactions'); }
+        var aiTxt = document.querySelector('#header-ai-pill-btn .header-ai-text');
+        var aiIco = document.querySelector('#header-ai-pill-btn .header-ai-icon');
+        if (aiIco && !aiIco.getAttribute('data-web')) {
+            var tmp = document.createElement('span');
+            tmp.innerHTML = WSVG.ai;
+            var svg = tmp.firstChild;
+            svg.setAttribute('class', 'header-ai-icon');
+            svg.setAttribute('data-web', '1');
+            aiIco.parentNode.replaceChild(svg, aiIco);
+        }
+
+        // The header "Website" pill moves into the profile menu.
+        var site = document.getElementById('header-site-btn');
+        if (site) site.style.display = 'none';
+    }
+
     function initDesktopUI() {
         if (!isWebMode()) return;
+        if (window._desktopUIInitDone) return; // may be called early (before the splash lifts) and again later
+        window._desktopUIInitDone = true;
 
         initDesktopSidebar();
         initDesktopTopbar();
+        initWebShell();
         initKeyboardShortcuts();
         initTabSwitchHook();
         initStatsSummaryHook();
