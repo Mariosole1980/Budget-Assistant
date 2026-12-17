@@ -117,3 +117,12 @@ test('the app offers it where it can work', () => {
   assert.equal(W.isIos({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)' }), true);
   assert.equal(W.isIos({ userAgent: 'Mozilla/5.0 (Linux; Android 15)' }), false);
 });
+
+test('the family-alerts card shows on phone browsers, never on a computer', () => {
+  const W = require('../js/webPushService.js');
+  assert.equal(W.isDesktop({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131', maxTouchPoints: 0 }), true);
+  assert.equal(W.isDesktop({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605', maxTouchPoints: 0 }), true);
+  assert.equal(W.isDesktop({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile Chrome/131', maxTouchPoints: 5 }), false);
+  assert.equal(W.isDesktop({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)', maxTouchPoints: 5 }), false);
+  assert.equal(W.shouldShowPrompt('ready', 'default', true), false);
+});

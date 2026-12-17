@@ -515,10 +515,10 @@
     if (s) {
       s.selectedYear = year;
       s.selectedMonth = month;
-      if (typeof localStorage !== 'undefined') {
+      if (typeof sessionStorage !== 'undefined') {
         try {
-          localStorage.setItem('selected_year', year);
-          localStorage.setItem('selected_month', month);
+          sessionStorage.setItem('selected_year', year);
+          sessionStorage.setItem('selected_month', month);
         } catch (_) {}
       }
       if (typeof updateUI === 'function') {

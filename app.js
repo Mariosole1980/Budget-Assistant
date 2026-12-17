@@ -396,8 +396,9 @@ const state = {
   syncStatus: 'offline',
   selectedYear: (function () {
     try {
-      if (typeof localStorage !== 'undefined') {
-        const y = parseInt(localStorage.getItem('selected_year'), 10);
+      // Per tab (sessionStorage): another open tab must not move this one's month.
+      if (typeof sessionStorage !== 'undefined') {
+        const y = parseInt(sessionStorage.getItem('selected_year'), 10);
         if (!isNaN(y) && y >= 2000 && y <= 2100) return y;
       }
     } catch (_) {}
@@ -405,8 +406,8 @@ const state = {
   })(),
   selectedMonth: (function () {
     try {
-      if (typeof localStorage !== 'undefined') {
-        const m = parseInt(localStorage.getItem('selected_month'), 10);
+      if (typeof sessionStorage !== 'undefined') {
+        const m = parseInt(sessionStorage.getItem('selected_month'), 10);
         if (!isNaN(m) && m >= 0 && m <= 11) return m;
       }
     } catch (_) {}
@@ -786,10 +787,10 @@ function goToMonth(year, month) {
   }
   state.selectedYear = year;
   state.selectedMonth = month;
-  if (typeof localStorage !== 'undefined') {
+  if (typeof sessionStorage !== 'undefined') {
     try {
-      localStorage.setItem('selected_year', year);
-      localStorage.setItem('selected_month', month);
+      sessionStorage.setItem('selected_year', year);
+      sessionStorage.setItem('selected_month', month);
     } catch (_) {}
   }
   if (typeof updateUI === 'function') updateUI();

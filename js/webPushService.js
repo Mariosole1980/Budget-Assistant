@@ -34,6 +34,14 @@
     var ua = String(n.userAgent || '');
     return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (n.maxTouchPoints || 0) > 1);
   }
+  /** A computer (not a phone or tablet): family alerts there are not what the
+   *  card is for, the phone app already gets them. */
+  function isDesktop(nav) {
+    var n = nav || (typeof navigator !== 'undefined' ? navigator : {});
+    var ua = String(n.userAgent || '');
+    if (isIos(n) || /Android|Mobile/i.test(ua)) return false;
+    return (n.maxTouchPoints || 0) === 0 || /Windows NT|Macintosh|X11|CrOS/.test(ua);
+  }
   function isStandalone() {
     if (typeof window === 'undefined') return false;
     try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true; } catch (e) { }
@@ -173,8 +181,10 @@
       '</div>';
   }
 
-  function shouldShowPrompt(cap, perm) {
+  function shouldShowPrompt(cap, perm, desktop) {
     if (cap !== 'ready' && cap !== 'install') return false;
+    // The card is for phone browsers; on a computer the setting stays in Settings.
+    if (desktop === undefined ? isDesktop() : desktop) return false;
     if (perm === 'granted' || perm === 'denied') return false;
     if (store(DISMISS_KEY) === '1') return false;
     return hasFamily();
@@ -231,6 +241,7 @@
     VAPID_PUBLIC_KEY: VAPID_PUBLIC_KEY,
     capability: capability,
     shouldShowPrompt: shouldShowPrompt,
+    isDesktop: isDesktop,
     isIos: isIos,
     enable: enable,
     disable: disable,
