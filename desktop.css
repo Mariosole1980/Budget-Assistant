@@ -1544,3 +1544,23 @@ html.web-mode #accounts-screen.active {
         grid-column: 2 !important; border-top: 0 !important; border-radius: 0 0 14px 14px !important; padding-top: 6px !important;
     }
 }
+
+/* Web: wallet manager header row and the AI quick questions */
+@media (min-width: 768px) {
+    html.web-mode #account-manager-modal #acc-mgr-count-label { flex: 1 !important; min-width: 0 !important; white-space: nowrap !important; font-size: 13px !important; }
+    html.web-mode #account-manager-modal #acc-mgr-add-btn {
+        width: auto !important; flex: none !important; margin-left: auto !important; padding: 0 16px !important;
+        height: 36px !important; font-size: 13.5px !important; white-space: nowrap !important; border-radius: 10px !important;
+    }
+    html.web-mode #advisor-chat-suggestions {
+        display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important;
+        overflow: visible !important; padding: 10px 14px !important;
+    }
+    html.web-mode #advisor-chat-suggestions::-webkit-scrollbar { display: none !important; }
+    html.web-mode #advisor-chat-suggestions .advisor-suggestion-chip {
+        width: auto !important; min-width: 0 !important; justify-content: flex-start !important;
+        white-space: nowrap !important; font-size: 12.5px !important; padding: 8px 10px !important;
+    }
+    html.web-mode #advisor-chat-modal textarea { resize: none !important; scrollbar-width: none !important; }
+    html.web-mode #advisor-chat-modal textarea::-webkit-scrollbar { display: none !important; }
+}

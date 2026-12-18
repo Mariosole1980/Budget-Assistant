@@ -1349,7 +1349,7 @@
                 <div class="safe-to-spend-badge" id="sts-badge">
                   <span class="sts-pulse-dot"></span>
                   <i class="fa-solid fa-shield-halved" style="font-size: 10px;"></i>
-                  <span id="sts-badge-text">Safe-to-Spend</span>
+                  <span id="sts-badge-text" data-i18n="ui_sts_badge">Διαθέσιμα σήμερα</span>
                 </div>
                 <div class="safe-to-spend-amount-group">
                   <span id="sts-daily-val" class="sts-daily-amount">€ 0,00</span>
@@ -1359,7 +1359,7 @@
                 <div class="sts-subs-pill" id="sts-subs-pill" onclick="event.stopPropagation(); openSubscriptionsHubModal();" style="display: none; align-items: center; gap: 5px; margin-top: 5px; font-size: 11px; font-weight: 600; color: #a78bfa; background: rgba(167, 139, 250, 0.12); padding: 2px 8px; border-radius: 8px; border: 1px solid rgba(167, 139, 250, 0.25); width: fit-content;">
                   <i class="fa-solid fa-arrows-rotate" style="font-size: 10px;"></i>
                   <span data-i18n="ui_bills_pending_zero" id="sts-subs-pill-text">0 Πάγια Εκκρεμούν</span>
-                  <span style="opacity: 0.7;">➔</span>
+                  <i class="fa-solid fa-chevron-right" style="font-size: 9px; opacity: 0.7;"></i>
                 </div>
               </div>
               <div class="safe-to-spend-right">
@@ -1367,7 +1367,7 @@
                   <div data-i18n="tx_rec_weekly" class="sts-meter-label">Εβδομάδα</div>
                   <div id="sts-weekly-val" class="sts-weekly-val">€ 0,00</div>
                 </div>
-                <span data-i18n="ui_analysis_whatif_link" class="sts-action-link">Ανάλυση & What-If ➔</span>
+                <span data-i18n="ui_analysis_whatif_link" class="sts-action-link">Ανάλυση & σενάρια ›</span>
               </div>
             </div>
 
@@ -1437,7 +1437,7 @@
               <!-- Milestone Pill Footer -->
               <div class="runway-milestone-footer" id="runway-milestone-footer">
                 <div class="runway-milestone-pill" id="runway-milestone-pill">
-                  <span class="milestone-badge-icon" id="runway-milestone-icon">🏆</span>
+                  <span class="milestone-badge-icon" id="runway-milestone-icon"><i class="fa-solid fa-flag-checkered"></i></span>
                   <span data-i18n="ui_milestone1_title" class="milestone-badge-title" id="runway-milestone-title">Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)</span>
                   <span data-i18n="ui_in_progress" class="milestone-badge-status" id="runway-milestone-status">Σε εξέλιξη</span>
                 </div>
@@ -3592,7 +3592,7 @@
             <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(16, 185, 129, 0.2); color: #34d399; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;">
               <i class="fa-solid fa-shield-halved"></i>
             </div>
-            <h3 class="modal-title" style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin: 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Safe-to-Spend</h3>
+            <h3 class="modal-title" style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin: 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" data-i18n="ui_sts_modal_title">Διαθέσιμα για ξόδεμα</h3>
           </div>
           <span class="modal-close" onclick="closeModal('safe-to-spend-modal')" style="cursor: pointer; font-size: 22px; color: var(--text-secondary); line-height: 1; padding: 2px 6px;">&times;</span>
         </div>
@@ -3679,7 +3679,7 @@
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
               <div style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: #fbbf24;">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span data-i18n="ui_whatif_title">Προσομοιωτής Αγορών (What-If)</span>
+                <span data-i18n="ui_whatif_title">Προσομοιωτής Αγορών</span>
               </div>
               <span id="sts-sim-pro-badge" style="font-size: 9.5px; font-weight: 800; background: #fbbf24; color: #0f172a; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; transition: all 0.2s;">PRO</span>
             </div>
@@ -3828,7 +3828,7 @@
           <div style="display: flex; align-items: center; gap: 8px;">
             <button type="button" onclick="closeModal('subscriptions-hub-modal'); openModal('recurring-picker-modal');"
               style="padding: 7px 12px; border-radius: 12px; background: var(--accent); color: white; border: none; font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; cursor: pointer;">
-              <i class="fa-solid fa-plus"></i> <span data-i18n="sub_hub_btn_add_suggested">+ Προσθήκη</span>
+              <span data-i18n="sub_hub_btn_add_suggested">+ Προσθήκη</span>
             </button>
           </div>
         </div>

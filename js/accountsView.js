@@ -604,7 +604,7 @@ function renderAccountsTab() {
   if (advisorEl) {
     let html = advisorText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
     if (hasComparison && maxIncreaseAmt > 0) {
-      const discussText = state.lang === 'el' ? '💬 Συζήτησέ το' : '💬 Discuss it';
+      const discussText = '<i class="fa-regular fa-comment" style="margin-right:4px;"></i>' + (state.lang === 'el' ? 'Συζήτησέ το' : 'Discuss it');
       const discussQuery = state.lang === 'el'
         ? `Γιατί αυξήθηκαν οι ${maxIncreaseCat} μου αυτόν τον μήνα;`
         : `Why did my ${maxIncreaseCat} increase this month?`;
@@ -905,32 +905,32 @@ function renderAccountsTab() {
     }
 
     // Active Milestone Pill
-    let mIcon = '🛡️';
+    let mIcon = 'fa-shield-halved';
     let mTitle = state.lang === 'el' ? 'Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)' : 'Milestone 1: Emergency Fund (3 mo)';
     let mStatus = state.lang === 'el' ? 'Σε εξέλιξη' : 'In progress';
 
     if (monthsNum >= 12) {
-      mIcon = '👑';
+      mIcon = 'fa-crown';
       mTitle = state.lang === 'el' ? 'Ορόσημο 4: Πλήρης Αυτονομία' : 'Milestone 4: Full Autonomy';
       mStatus = state.lang === 'el' ? 'Εξαιρετικό (>12 μήνες)' : 'Excellent (>12 mo)';
     } else if (monthsNum >= 6) {
-      mIcon = '🚀';
+      mIcon = 'fa-rocket';
       mTitle = state.lang === 'el' ? 'Ορόσημο 3: 1 Έτος Ελευθερίας (12 μήνες)' : 'Milestone 3: 1 Year Runway (12 mo)';
       const pctL3 = Math.min(100, Math.round((monthsNum / 12) * 100));
       mStatus = `${pctL3}% (${monthsNum.toFixed(1)}/12 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     } else if (monthsNum >= 3) {
-      mIcon = '🏆';
+      mIcon = 'fa-flag-checkered';
       mTitle = state.lang === 'el' ? 'Ορόσημο 2: Ισχυρό Μαξιλάρι (6 μήνες)' : 'Milestone 2: Strong Cushion (6 mo)';
       const pctL2 = Math.min(100, Math.round((monthsNum / 6) * 100));
       mStatus = `${pctL2}% (${monthsNum.toFixed(1)}/6 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     } else {
-      mIcon = '🛡️';
+      mIcon = 'fa-shield-halved';
       mTitle = state.lang === 'el' ? 'Ορόσημο 1: Ταμείο Ανάγκης (3 μήνες)' : 'Milestone 1: Emergency Fund (3 mo)';
       const pctL1 = Math.min(100, Math.round((monthsNum / 3) * 100));
       mStatus = `${pctL1}% (${monthsNum.toFixed(1)}/3 ${state.lang === 'el' ? 'μ.' : 'mo'})`;
     }
 
-    if (runwayMilestoneIcon) runwayMilestoneIcon.textContent = mIcon;
+    if (runwayMilestoneIcon) runwayMilestoneIcon.innerHTML = '<i class="fa-solid ' + mIcon + '" style="color:#fbbf24;font-size:12px;"></i>';
     if (runwayMilestoneTitle) runwayMilestoneTitle.textContent = mTitle;
     if (runwayMilestoneStatus) runwayMilestoneStatus.textContent = mStatus;
   }
