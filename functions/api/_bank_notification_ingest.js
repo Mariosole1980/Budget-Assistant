@@ -341,8 +341,9 @@ export async function ingestBankNotification(db, userId, notification) {
   // ("Eurobank Συναλλαγή", no merchant) and a card alert with the merchant, or the
   // same card is used by two family members' phones. Keep one row.
   const now = Date.now();
-  const near = await findNearDuplicate(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date }, now);
-  if (near && (isSameRecording(near.note, row.note, near.user_id === userId) || isSameMomentOwnRow(near, userId, now))) {
+  const nearRows = await findNearDuplicates(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date, currency: row.currency }, now);
+  const near = nearRows.find(r => isSameRecording(r.note, row.note, r.user_id === userId) || isSameMomentOwnRow(r, userId, now));
+  if (near) {
     const cleaner = !isGenericNote(row.note) && (isGenericNote(near.note) || (isPayPalBankNote(near.note) && !isPayPalBankNote(row.note)));
     if (cleaner && near.user_id === userId) {
       await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
@@ -356,7 +357,7 @@ export async function ingestBankNotification(db, userId, notification) {
   }
 
   // Entered by hand a little earlier (e.g. from the bank's e-mail): keep that row.
-  const manual = await findManualDuplicate(db, headers, { userId, amount: row.amount, type: row.type, date: row.date }, now);
+  const manual = await findManualDuplicate(db, headers, { userId, amount: row.amount, type: row.type, date: row.date, currency: row.currency }, now);
   if (manual) return { recorded: false, reason: 'DUPLICATE_MANUAL', fingerprint, transactionId: manual.id };
 
   const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
@@ -445,24 +446,30 @@ export function isSameMomentOwnRow(existing, userId, now = Date.now()) {
 // notification arrives).
 export const MANUAL_DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000;
 
-export async function findManualDuplicate(db, headers, { userId, amount, type, date }, now = Date.now()) {
+// Same currency (a row with no currency is euro): 6,20 USD and 6,20 € are
+// different payments.
+function sameCurrency(row, currency) {
+  return String((row && row.currency) || 'EUR').toUpperCase() === String(currency || 'EUR').toUpperCase();
+}
+
+export async function findManualDuplicate(db, headers, { userId, amount, type, date, currency }, now = Date.now()) {
   try {
     const since = new Date(now - MANUAL_DUPLICATE_WINDOW_MS).toISOString();
     const url = `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}` +
       `&bank_transaction_id=is.null&status=eq.active` +
       `&amount=eq.${encodeURIComponent(amount)}&type=eq.${encodeURIComponent(type)}&date=eq.${encodeURIComponent(date)}` +
-      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,created_at&order=created_at.desc&limit=1`;
+      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,currency,created_at&order=created_at.desc&limit=5`;
     const res = await fetch(url, { headers });
     if (!res.ok) return null;
     const rows = await res.json();
-    return Array.isArray(rows) && rows.length ? rows[0] : null;
+    return (Array.isArray(rows) ? rows : []).find(r => sameCurrency(r, currency)) || null;
   } catch (_) {
     return null;
   }
 }
 
-/** Most recent auto-recorded row of the household that could be the same payment. */
-export async function findNearDuplicate(db, headers, { userId, familyId, amount, type, date }, now = Date.now()) {
+/** Recent auto-recorded rows of the household that could be the same payment, newest first. */
+export async function findNearDuplicates(db, headers, { userId, familyId, amount, type, date, currency }, now = Date.now()) {
   try {
     const since = new Date(now - NEAR_DUPLICATE_WINDOW_MS).toISOString();
     const owner = familyId
@@ -471,14 +478,20 @@ export async function findNearDuplicate(db, headers, { userId, familyId, amount,
     const url = `${db.supabaseUrl}/rest/v1/transactions?${owner}` +
       `&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_ID_PREFIX)}*&status=eq.active` +
       `&amount=eq.${encodeURIComponent(amount)}&type=eq.${encodeURIComponent(type)}&date=eq.${encodeURIComponent(date)}` +
-      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,user_id,created_at&order=created_at.desc&limit=5`;
+      `&created_at=gte.${encodeURIComponent(since)}&select=id,note,user_id,currency,created_at&order=created_at.desc&limit=5`;
     const res = await fetch(url, { headers });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const rows = await res.json();
-    return Array.isArray(rows) && rows.length ? rows[0] : null;
+    return (Array.isArray(rows) ? rows : []).filter(r => sameCurrency(r, currency));
   } catch (_) {
-    return null;
+    return [];
   }
+}
+
+/** Most recent auto-recorded row of the household that could be the same payment. */
+export async function findNearDuplicate(db, headers, opts, now = Date.now()) {
+  const rows = await findNearDuplicates(db, headers, opts, now);
+  return rows.length ? rows[0] : null;
 }
 
 /**

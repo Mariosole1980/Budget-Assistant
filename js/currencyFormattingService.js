@@ -256,9 +256,10 @@ function updateDualAmountDisplay() {
     return;
   }
 
-  const baseAmount = CurrencyService.round(amount / rate, 2);
+  // rate = base units per 1 txCurrency (getRate(tx, base)), so multiply.
+  const baseAmount = CurrencyService.round(amount * rate, 2);
   const baseSymbol = CurrencyService.getSymbol(baseCurrency);
-  dual.textContent = `≈ ${baseAmount.toLocaleString(state.lang === 'el' ? 'el-GR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${baseSymbol} (1 ${txCurrency} = ${rate} ${baseSymbol})`;
+  dual.textContent = `≈ ${baseAmount.toLocaleString(state.lang === 'el' ? 'el-GR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${baseSymbol} (1 ${txCurrency} = ${CurrencyService.round(rate, 4)} ${baseSymbol})`;
   dual.style.display = 'block';
 }
 
@@ -323,7 +324,7 @@ function getAccountBalanceInBase(acc) {
   if (accCurrency === baseCurrency) return balance;
   const rate = CurrencyService.getRate(accCurrency, baseCurrency, new Date().toISOString().slice(0, 10));
   if (rate == null || rate <= 0) return balance; // Fall back to nominal balance if rate missing (never hide balance)
-  return CurrencyService.round(balance / rate, 2);
+  return CurrencyService.round(balance * rate, 2); // rate = base units per 1 accCurrency
 }
 
 // Computes the total net worth across all accounts in the display currency.

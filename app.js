@@ -167,7 +167,7 @@
   };
   FallbackCurrencyService.prototype.computeAmountBase = function (amount, currency, baseCurrency, date, rateToBaseActual) {
     if (currency === baseCurrency) return this.round(amount, 4);
-    var rate = rateToBaseActual != null ? rateToBaseActual : this.getRate(currency, baseCurrency, date);
+    var rate = rateToBaseActual != null ? rateToBaseActual : this.getRate(baseCurrency, currency, date);
     if (rate == null || rate === 0) return null;
     return this.round(amount / rate, 4);
   };
@@ -1749,9 +1749,9 @@ function renderCurrencyPickerOptions() { return CurrencyPickerView.renderCurrenc
 function appendCurrencyCardItem(grid, c, currentVal, accountCurrency, prefix) { return CurrencyPickerView.appendCurrencyCardItem(grid, c, currentVal, accountCurrency, prefix); }
 function getSelectedAccountCurrency() { return CurrencyPickerView.getSelectedAccountCurrency(); }
 function selectCurrencyOption(code) { return CurrencyPickerView.selectCurrencyOption(code); }
-function initTransactionCurrency() { return CurrencyPickerView.initTransactionCurrency(); }
+function initTransactionCurrency(explicitCurrency) { return CurrencyPickerView.initTransactionCurrency(explicitCurrency); }
 function syncActualAmountRowVisibility() { return CurrencyPickerView.syncActualAmountRowVisibility(); }
-function applyActualAmountCorrection() { return CurrencyPickerView.applyActualAmountCorrection(); }
+function applyActualAmountCorrection(t) { return CurrencyPickerView.applyActualAmountCorrection(t); }
 function initMultiCurrency() { return CurrencyPickerView.initMultiCurrency(); }
 function recomputePendingAmountBase() { return CurrencyPickerView.recomputePendingAmountBase(); }
 

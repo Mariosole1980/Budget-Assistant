@@ -114,7 +114,7 @@ function computeCurrencyFields(t) {
     t.amount_base = CurrencyService.round(Number(t.amount), 4);
     t.rate_source = 'api';
   } else {
-    const foundRate = CurrencyService.getRate(txCurrency, baseCurrency, t.date);
+    const foundRate = CurrencyService.getRate(baseCurrency, txCurrency, t.date); // units of txCurrency per 1 base
     if (foundRate != null && foundRate > 0) {
       rate = foundRate;
       t.rate_to_base = rate;

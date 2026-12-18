@@ -30,6 +30,22 @@
 // FEATURE: SAFE-TO-SPEND & WHAT-IF ENGINE UI HOOKS
 // ============================================================
 
+// Amount of a transaction in the user's display currency: a payment of
+// 50 USD or 1.000 JPY must not count as 50 € or 1.000 € in the allowance.
+function txAmountInDisplay(t) {
+  let amt = parseFloat(t && t.amount) || 0;
+  if (!t || !t.currency) return amt;
+  const displayCurrency = (typeof getDisplayCurrency === 'function') ? getDisplayCurrency() : undefined;
+  if (!displayCurrency || t.currency === displayCurrency) return amt;
+  if (typeof CurrencyService !== 'undefined' && CurrencyService && typeof CurrencyService.displayAmount === 'function') {
+    try {
+      const converted = CurrencyService.displayAmount(t, displayCurrency);
+      if (typeof converted === 'number' && !isNaN(converted)) amt = converted;
+    } catch (_) { /* keep the nominal amount */ }
+  }
+  return amt;
+}
+
 // Helper: Safe date parsing without UTC timezone day-shifting
 function parseDate(d) {
   if (!d) return new Date();
@@ -149,7 +165,7 @@ function computeLiquidBalance() {
       if (typeof isTransferTransaction === 'function' && isTransferTransaction(t)) return sum;
       const d = parseDate(t.date);
       if (d.getFullYear() === currentYear && d.getMonth() === currentMonth) {
-        return sum + (parseFloat(t.amount) || 0);
+        return sum + txAmountInDisplay(t);
       }
       return sum;
     }, 0);
@@ -188,7 +204,7 @@ function computeLiquidBalance() {
         if ((d.getFullYear() === currentYear && d.getMonth() < currentMonth) ||
             (d.getFullYear() === currentYear - 1 && currentMonth === 0)) {
           const mKey = `${d.getFullYear()}_${d.getMonth()}`;
-          monthlyTotals[mKey] = (monthlyTotals[mKey] || 0) + (parseFloat(t.amount) || 0);
+          monthlyTotals[mKey] = (monthlyTotals[mKey] || 0) + txAmountInDisplay(t);
         }
       });
       const monthsCount = Object.keys(monthlyTotals).length;
@@ -209,7 +225,7 @@ function computeLiquidBalance() {
           // Future recurring expenses are already counted as unpaid bills in getUnpaidRecurringBillsThisMonth().
           // Counting them here too would double-deduct and falsely zero-out the daily margin.
           if (d.getTime() <= todayEnd.getTime()) {
-            return sum + (parseFloat(t.amount) || 0);
+            return sum + txAmountInDisplay(t);
           }
         }
         return sum;
@@ -402,7 +418,7 @@ function getMonthlySavingsGoal(options) {
           if (typeof isTransferTransaction === 'function' && isTransferTransaction(t)) return;
           const d = parseDate(t.date);
           if (d.getFullYear() === currYear) {
-            const amt = parseFloat(t.amount) || 0;
+            const amt = txAmountInDisplay(t);
             if (t.type === 'income') yearIncome += amt;
             else if (t.type === 'expense') yearExpense += amt;
           }

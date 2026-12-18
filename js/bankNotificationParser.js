@@ -98,43 +98,13 @@
     return 'Τράπεζα';
   }
 
-  /**
-   * Parses monetary amount from text string.
-   */
-  function parseAmount(text) {
-    if (!text) return null;
+  // A money number: "1.250,50", "1,250.50", "1.500", "15,50", "6.20", "1250".
+  // Thousands-grouped forms come first so "1.500" is not read as 1,5 or 500.
+  var MONEY_NUM = '([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?(?![0-9])|[0-9]+(?:[.,][0-9]{1,2})?(?![0-9]))';
 
-    // Pattern 1: currency symbol before amount (€ 15,50 or EUR 15.50)
-    var m1 = text.match(/(?:€|EUR)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)/i);
-    if (m1 && m1[1]) {
-      return cleanAmountNumber(m1[1]);
-    }
-
-    // Pattern 2: amount followed by currency symbol (15,50 € or 15,50 EUR or 15.50€)
-    var m2 = text.match(/([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)\s*(?:€|EUR|EYΡΩ|ΕΥΡΩ)/i);
-    if (m2 && m2[1]) {
-      return cleanAmountNumber(m2[1]);
-    }
-
-    // Pattern 3: general amount after keywords (ποσού 15,50 / ποσό 15,50)
-    var m3 = text.match(/(?:ποσού|ποσου|ποσο|ποσό|amount)\s*:?\s*([0-9]+(?:[\.,][0-9]{1,2})?)/i);
-    if (m3 && m3[1]) {
-      return cleanAmountNumber(m3[1]);
-    }
-
-    return null;
-  }
-
-  // Card payments abroad or in foreign shops arrive in that currency
-  // ("Κάνατε αγορά/πληρωμή ηλεκτρονικά 6,20 USD"). They are recorded in that
-  // currency; the app converts them to the user's currency with the day's rate.
-  var FOREIGN_CODES = 'USD|GBP|CHF|JPY|CAD|AUD|NZD|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|RSD|TRY|CNY|HKD|SGD|AED|ILS|INR|MXN|BRL|ZAR';
-  var FOREIGN_SYMBOLS = { '$': 'USD', 'US$': 'USD', '£': 'GBP', '¥': 'JPY', '₺': 'TRY' };
-  var MONEY_NUM = '([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)';
-
-  // "1.250,50", "1,250.50", "6,20", "6.20", "1250": the last separator followed
-  // by one or two digits is the decimal point.
-  function cleanForeignAmount(str) {
+  // The last separator followed by one or two digits is the decimal point;
+  // followed by three digits it groups thousands ("1.500" = 1500, "1,250" = 1250).
+  function parseMoneyNumber(str) {
     var raw = String(str || '').trim();
     if (!raw) return null;
     var lastSep = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'));
@@ -146,46 +116,66 @@
     }
     return (!isNaN(num) && num > 0) ? Math.round(num * 100) / 100 : null;
   }
+  var cleanAmountNumber = parseMoneyNumber;
+  var cleanForeignAmount = parseMoneyNumber;
+
+  // Card payments abroad or in foreign shops arrive in that currency
+  // ("Κάνατε αγορά/πληρωμή ηλεκτρονικά 6,20 USD"). They are recorded in that
+  // currency; the app converts them to the user's currency with the day's rate.
+  var FOREIGN_CODES = 'USD|GBP|CHF|JPY|CAD|AUD|NZD|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|RSD|TRY|CNY|HKD|SGD|AED|ILS|INR|MXN|BRL|ZAR';
+  var FOREIGN_SYMBOLS = { '$': 'USD', 'US$': 'USD', '£': 'GBP', '¥': 'JPY', '₺': 'TRY' };
+
+  // An amount right after "υπόλοιπο" / "διαθέσιμο" / "balance" is the account
+  // balance, never the payment.
+  var BALANCE_BEFORE_RE = /(υπολοιπ|διαθεσιμ|balance|available)[^0-9]{0,25}$/;
+  function isBalanceAmount(text, index) {
+    return BALANCE_BEFORE_RE.test(normalizeText(text.slice(Math.max(0, index - 40), index)));
+  }
+
+  // First match of `re` (built with the 'g' flag) that is not a balance.
+  // `group` is the capture holding the number, `currencyOf(m)` its currency.
+  function firstMoney(text, re, group, currencyOf) {
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) {
+      if (!isBalanceAmount(text, m.index)) {
+        var amount = parseMoneyNumber(m[group]);
+        if (amount) return { amount: amount, currency: currencyOf(m) };
+      }
+      if (m[0] === '') re.lastIndex++;
+    }
+    return null;
+  }
+
+  function eur() { return 'EUR'; }
 
   /**
    * Amount and currency of a notification. Euro wins when both appear
-   * ("6,20 USD (5,74 EUR)" is the 5,74 € the card was charged).
+   * ("6,20 USD (5,74 EUR)" is the 5,74 € the card was charged), except an
+   * amount that is the account balance ("Υπόλοιπο 1.234,56 EUR").
    * @returns {{amount:number, currency:string}|null}
    */
   function parseMoney(text) {
     if (!text) return null;
-    var m1 = text.match(/(?:€|EUR)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)/i);
-    if (m1 && m1[1]) { var a1 = cleanAmountNumber(m1[1]); if (a1) return { amount: a1, currency: 'EUR' }; }
-    var m2 = text.match(/([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})|[0-9]+(?:[\.,][0-9]{1,2})?)\s*(?:€|EUR|EYΡΩ|ΕΥΡΩ)/i);
-    if (m2 && m2[1]) { var a2 = cleanAmountNumber(m2[1]); if (a2) return { amount: a2, currency: 'EUR' }; }
-
-    var codeAfter = text.match(new RegExp(MONEY_NUM + '\\s*(' + FOREIGN_CODES + ')\\b', 'i'));
-    if (codeAfter) { var a3 = cleanForeignAmount(codeAfter[1]); if (a3) return { amount: a3, currency: codeAfter[2].toUpperCase() }; }
-    var codeBefore = text.match(new RegExp('\\b(' + FOREIGN_CODES + ')\\s*' + MONEY_NUM, 'i'));
-    if (codeBefore) { var a4 = cleanForeignAmount(codeBefore[2]); if (a4) return { amount: a4, currency: codeBefore[1].toUpperCase() }; }
-    var symBefore = text.match(new RegExp('(US\\$|\\$|£|¥|₺)\\s*' + MONEY_NUM));
-    if (symBefore) { var a5 = cleanForeignAmount(symBefore[2]); if (a5) return { amount: a5, currency: FOREIGN_SYMBOLS[symBefore[1]] }; }
-    var symAfter = text.match(new RegExp(MONEY_NUM + '\\s*(\\$|£|¥|₺)'));
-    if (symAfter) { var a6 = cleanForeignAmount(symAfter[1]); if (a6) return { amount: a6, currency: FOREIGN_SYMBOLS[symAfter[2]] }; }
-
-    // "ποσό 15,50" with no currency written: euro.
-    var m3 = text.match(/(?:ποσού|ποσου|ποσο|ποσό|amount)\s*:?\s*([0-9]+(?:[\.,][0-9]{1,2})?)/i);
-    if (m3 && m3[1]) { var a7 = cleanAmountNumber(m3[1]); if (a7) return { amount: a7, currency: 'EUR' }; }
-    return null;
+    var found =
+      firstMoney(text, new RegExp('(?:€|\\bEUR)\\s*' + MONEY_NUM, 'gi'), 1, eur) ||
+      firstMoney(text, new RegExp(MONEY_NUM + '\\s*(?:€|EUR\\b|EYΡΩ|ΕΥΡΩ)', 'gi'), 1, eur) ||
+      firstMoney(text, new RegExp(MONEY_NUM + '\\s*(' + FOREIGN_CODES + ')\\b', 'gi'), 1, function (m) { return m[2].toUpperCase(); }) ||
+      firstMoney(text, new RegExp('\\b(' + FOREIGN_CODES + ')\\s*' + MONEY_NUM, 'gi'), 2, function (m) { return m[1].toUpperCase(); }) ||
+      firstMoney(text, new RegExp('(US\\$|\\$|£|¥|₺)\\s*' + MONEY_NUM, 'g'), 2, function (m) { return FOREIGN_SYMBOLS[m[1]]; }) ||
+      firstMoney(text, new RegExp(MONEY_NUM + '\\s*(\\$|£|¥|₺)', 'g'), 1, function (m) { return FOREIGN_SYMBOLS[m[2]]; }) ||
+      // "ποσό 15,50" with no currency written: euro.
+      firstMoney(text, new RegExp('(?:ποσού|ποσου|ποσο|ποσό|amount)\\s*:?\\s*' + MONEY_NUM, 'gi'), 1, eur);
+    return found;
   }
 
-  function cleanAmountNumber(str) {
-    if (!str) return null;
-    var cleaned = str.trim();
-    // If it has both dot and comma (e.g. 1.250,50), remove dots, replace comma with dot
-    if (cleaned.indexOf('.') !== -1 && cleaned.indexOf(',') !== -1) {
-      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-    } else if (cleaned.indexOf(',') !== -1) {
-      // European format: 15,50 -> 15.50
-      cleaned = cleaned.replace(',', '.');
-    }
-    var num = parseFloat(cleaned);
-    return (!isNaN(num) && num > 0) ? Math.round(num * 100) / 100 : null;
+  /**
+   * Amount in euro of a notification (null when there is none, or it is in
+   * another currency).
+   */
+  function parseAmount(text) {
+    var money = parseMoney(text);
+    return money && money.currency === 'EUR' ? money.amount : null;
   }
 
   /**
@@ -194,7 +184,13 @@
   function detectTransactionType(text) {
     var norm = normalizeText(text);
     // Income indicators
-    if (norm.match(/(?:καταθεση|μισθοδοσια|επιστροφη χρηματων|πιστωση|εμβασμα απο|ελαβες|ελαβατε|received|refund|credit)/i)) {
+    // "credit" alone is not income: "with your credit card" is a payment.
+    if (norm.match(/(?:καταθεση|μισθοδοσια|επιστροφη χρηματων|πιστωση|πιστωθηκε|εμβασμα απο|εισερχομεν|ελαβες|λαβατε|σας εστειλε|σου εστειλε|received|refund|credited|sent you|credit(?!\s*card))/i)) {
+      return 'income';
+    }
+    // "Μεταφορά 300 € από ΠΑΠΑΔΟΠΟΥΛΟΣ" is money in; "Μεταφορά από τον λογαριασμό σας … προς Χ" is not.
+    // (\b does not see Greek letters, so whole words are matched with spaces.)
+    if (/μεταφορα\s[^.]*(?:^|\s)απο(?=\s)/.test(norm) && !/(?:^|\s)προς(?=\s|$)/.test(norm)) {
       return 'income';
     }
     // Default is expense (αγορα, χρεωση, πληρωμη, spent, purchase)
@@ -241,7 +237,13 @@
 
     if (merchant) {
       merchant = merchant
-        .replace(/(?:με την κάρτα|με καρτα|στις|την|το|τον|τη|μεσω|μέσω).*$/gi, '')
+        // The rest after a sentence end or the balance is not the shop name.
+        .replace(/(?:\.\s|\s(?:υπόλοιπο|υπολοιπο|διαθέσιμο|διαθεσιμο|balance|available)\b)[\s\S]*$/i, '')
+        // Greek articles and card phrases only as whole words: "ΑΥΤΟΚΙΝΗΤΟ",
+        // "ΣΚΛΑΒΕΝΙΤΗΣ" and "ΦΟΥΡΝΟΣ ΤΗΣ …" keep their letters.
+        .replace(/(?:^|\s)(?:με την κάρτα|με την καρτα|με κάρτα|με καρτα|στις|την|το|τον|τη|μεσω|μέσω)(?=\s|$)[\s\S]*$/i, '')
+        .replace(/\s(?:with|using)\s(?:your|the|a|card)\b[\s\S]*$/i, '')
+        .replace(/\.+$/, '')
         .replace(/[\*\#\-\_\:\;]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -428,9 +430,11 @@
   // ---------------------------------------------------------------------------
   var AUTO_RECORD_BLOCKERS = [
     { reason: 'DECLINED', re: /(απορριφθ|απορριψη|αποριφθ|ανεπιτυχ|αποτυχ|δεν (?:ολοκληρωθηκε|εγκριθηκε|πραγματοποιηθηκε)|ακυρωθηκε|ακυρωση|ανεπαρκ|declined|rejected|failed|unsuccessful|insufficient|was not completed|cancell?ed|reversed)/ },
-    { reason: 'SECURITY_CODE', re: /(κωδικ|otp\b|one[- ]time|passcode|verification code|security code|\bpin\b|συνδεση στο|νεα συνδεση|login|sign[- ]in)/ },
+    // "Αγορά με PIN" / "paid with PIN" is a payment, not a PIN message.
+    { reason: 'SECURITY_CODE', re: /(κωδικ|otp\b|one[- ]time|passcode|verification code|security code|(?<!με |with )\bpin\b|συνδεση στο|νεα συνδεση|login|sign[- ]in)/ },
     { reason: 'NEEDS_APPROVAL', re: /(εγκρινετε|εγκρινε |επιβεβαιωστε|επιβεβαιωσε |approve (?:this|the|your)|confirm (?:this|the|your)|tap to (?:approve|confirm)|πατηστε για (?:εγκριση|επιβεβαιωση))/ },
-    { reason: 'PROMOTION', re: /(προσφορα|κερδισ|διαγωνισμ|δωρο|earn |\bwin\b|offer|promo|invite|προσκαλεσ|επιτοκι|interest rate|cashback up to|\d+\s?% )/ },
+    // "δωρο" only as a word ("ΔΩΡΟΘΕΟΣ ΚΑΒΑ" is a shop); a percentage only next to a discount word.
+    { reason: 'PROMOTION', re: /(προσφορα|κερδισ|διαγωνισμ|(?:^|[^α-ω])δωρ(?:ο|α|ου|ων)(?![α-ω])|earn |\bwin\b|offer|promo|invite|προσκαλεσ|επιτοκι|interest rate|cashback up to|\d+\s?%\s*(?:επιστροφ|εκπτωσ|cashback|off\b|discount))/ },
     { reason: 'FUTURE_OR_REMINDER', re: /(θα χρεωθ|θα πιστωθ|υπενθυμισ|ληγει|ληξη|προθεσμια|πληρωτε|reminder|is due|due (?:on|date)|will be (?:charged|debited|credited)|upcoming|scheduled)/ }
   ];
 
