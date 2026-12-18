@@ -68,13 +68,14 @@
     var el = isEl();
     var free = limitsFor('free'), paid = limitsFor('pro');
     var unl = el ? 'Απεριόρ.' : 'Unlimited';
+    var autoFree = (typeof window !== 'undefined' && window.PremiumService && window.PremiumService.LIMITS && window.PremiumService.LIMITS.autoRecordFree) || 30;
     var rows = [
       [el ? 'Κινήσεις & συγχρονισμός cloud' : 'Transactions & cloud sync', unl, unl],
       [el ? 'Αντίγραφο ασφαλείας' : 'Backup', CHECK, CHECK],
       [el ? 'Μέλη οικογένειας' : 'Family members', '2', unl],
       [el ? 'Προϋπολογισμοί' : 'Budgets', '2', unl],
       [el ? 'Νομίσματα' : 'Currencies', '€ / $', el ? 'Όλα' : 'All'],
-      [el ? 'Αυτόματη καταγραφή από τράπεζα' : 'Automatic bank recording', CHECK, CHECK],
+      [el ? 'Αυτόματη καταγραφή από τράπεζα' : 'Automatic bank recording', (el ? autoFree + '/μήνα' : autoFree + '/month'), unl],
       [el ? 'Safe-to-Spend: ανάλυση & πρόβλεψη' : 'Safe-to-Spend analysis & forecast', DASH, CHECK],
       [el ? 'Ποιος χρωστάει σε ποιον' : 'Who owes whom', DASH, CHECK],
       [el ? 'Εξαγωγή Excel / PDF' : 'Excel / PDF export', DASH, CHECK],
@@ -246,8 +247,8 @@
     var lim = limitsFor(t);
     var legacy = t === 'legacy';
     var included = el
-      ? ['Απεριόριστα μέλη', 'Safe-to-Spend', 'Απεριόριστοι προϋπολ.', 'Ποιος χρωστάει', 'Όλα τα νομίσματα', 'Εξαγωγές', 'AI ' + lim.coach + ' / ' + lim.receipts]
-      : ['Unlimited members', 'Safe-to-Spend', 'Unlimited budgets', 'Who owes whom', 'All currencies', 'Exports', 'AI ' + lim.coach + ' / ' + lim.receipts];
+      ? ['Απεριόριστη αυτόματη καταγραφή', 'Απεριόριστα μέλη', 'Safe-to-Spend', 'Απεριόριστοι προϋπολ.', 'Ποιος χρωστάει', 'Όλα τα νομίσματα', 'Εξαγωγές', 'AI ' + lim.coach + ' / ' + lim.receipts]
+      : ['Unlimited auto-recording', 'Unlimited members', 'Safe-to-Spend', 'Unlimited budgets', 'Who owes whom', 'All currencies', 'Exports', 'AI ' + lim.coach + ' / ' + lim.receipts];
     return '<div class="pm-wrap">' +
       '<div class="pm-status"><i class="fa-solid fa-crown" style="color:var(--accent,#38bdf8);font-size:20px"></i><div><b>' + (el ? 'Είστε PRO' : 'You are PRO') + '</b><div>' +
       statusLine() + '</div></div></div>' + manageHtml() +
@@ -314,6 +315,9 @@
     settleUp: { icon: 'fa-scale-balanced',
       el: function () { return ['«Ποιος χρωστάει σε ποιον» είναι στο PRO', 'Μοιράστε τα κοινά έξοδα με την αναλογία που θέλετε και δείτε ποιος χρωστάει σε ποιον.']; },
       en: function () { return ['"Who owes whom" is part of PRO', 'Split shared expenses in the ratio you choose and see who owes whom.']; } },
+    autoRecord: { icon: 'fa-bolt', reassure: true,
+      el: function () { return ['Καλύφθηκαν οι 30 αυτόματες του μήνα', 'Η δωρεάν έκδοση καταγράφει αυτόματα 30 πληρωμές τον μήνα για όλο το σπίτι. Μετά, κάθε πληρωμή περιμένει να την καταχωρίσεις με ένα πάτημα. Με το PRO μπαίνουν όλες μόνες τους.']; },
+      en: function () { return ['This month\'s 30 automatic recordings are used', 'The free version records 30 payments a month automatically for the whole household. After that, each payment waits for you to add it with one tap. With PRO they all record themselves.']; } },
     export: { icon: 'fa-file-export',
       el: function () { return ['Η εξαγωγή είναι στο PRO', 'Κατέβασε τις κινήσεις σου σε Excel ή PDF για όποια περίοδο θέλεις.']; },
       en: function () { return ['Export is part of PRO', 'Download your transactions as Excel or PDF for any period.']; } },

@@ -44,6 +44,10 @@ import java.util.concurrent.TimeUnit;
  * The server decides whether it is a real completed transaction and creates it.
  * On success we post a quiet "Καταγράφηκε" notification with an "Αναίρεση"
  * action. No network → WorkManager retries when the phone is back online.
+ *
+ * A free household past its 30 automatic recordings of the month gets a
+ * suggestion instead ("Περιμένει επιβεβαίωση" with "Καταχώριση"): we say so
+ * with caps: ["suggestions"], older builds keep recording everything.
  */
 public final class BankNotificationIngest {
 
@@ -192,6 +196,7 @@ public final class BankNotificationIngest {
                     JSONObject body = new JSONObject();
                     body.put("action", "record");
                     body.put("notification", item);
+                    body.put("caps", new JSONArray().put("suggestions"));
                     HttpResult res = post(baseUrl + "/api/bank-notification", token, body);
 
                     if (res.status == 200) {
@@ -200,8 +205,21 @@ public final class BankNotificationIngest {
                         if (json != null && json.optBoolean("recorded", false)) {
                             JSONObject tx = json.optJSONObject("transaction");
                             if (tx != null) {
+                                JSONObject usage = json.optJSONObject("usage");
+                                if (usage != null) tx.put("usage", usage);
                                 showRecordedNotification(context, tx);
                                 broadcastRecorded(context, tx);
+                            }
+                        } else if (json != null && json.optBoolean("suggested", false)) {
+                            JSONObject suggestion = json.optJSONObject("suggestion");
+                            if (suggestion != null) {
+                                JSONObject usage = json.optJSONObject("usage");
+                                if (usage != null) suggestion.put("usage", usage);
+                                showSuggestionNotification(context, suggestion);
+                                JSONObject payload = new JSONObject();
+                                payload.put("suggested", true);
+                                payload.put("suggestion", suggestion);
+                                broadcastRecorded(context, payload);
                             }
                         }
                     } else if (res.status == 401) {
@@ -286,6 +304,57 @@ public final class BankNotificationIngest {
             return ok;
         } catch (Exception e) {
             Log.w(TAG, "Undo failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * "Καταχώριση" of a suggestion: the server adds the transaction.
+     * @return the transaction, or null when it could not be added. Blocking.
+     */
+    public static JSONObject acceptSuggestion(Context context, String suggestionId) {
+        SharedPreferences p = prefs(context);
+        String token = p.getString(KEY_TOKEN, "");
+        String baseUrl = p.getString(KEY_BASE_URL, "");
+        if (token.isEmpty() || baseUrl.isEmpty() || suggestionId == null || suggestionId.isEmpty()) return null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "accept");
+            body.put("suggestionId", suggestionId);
+            HttpResult res = post(baseUrl + "/api/bank-notification", token, body);
+            JSONObject json = res.json();
+            if (res.status != 200 || json == null || !json.optBoolean("accepted", false)) return null;
+            JSONObject tx = json.optJSONObject("transaction");
+            if (tx != null) broadcastRecorded(context, tx);
+            return tx;
+        } catch (Exception e) {
+            Log.w(TAG, "Accept failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** "Απόρριψη" of a suggestion. Blocking. */
+    public static boolean dismissSuggestion(Context context, String suggestionId) {
+        SharedPreferences p = prefs(context);
+        String token = p.getString(KEY_TOKEN, "");
+        String baseUrl = p.getString(KEY_BASE_URL, "");
+        if (token.isEmpty() || baseUrl.isEmpty() || suggestionId == null || suggestionId.isEmpty()) return false;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "dismiss");
+            body.put("suggestionId", suggestionId);
+            HttpResult res = post(baseUrl + "/api/bank-notification", token, body);
+            JSONObject json = res.json();
+            boolean ok = res.status == 200 && json != null && json.optBoolean("dismissed", false);
+            if (ok) {
+                JSONObject payload = new JSONObject();
+                payload.put("suggestionDismissed", true);
+                payload.put("id", suggestionId);
+                broadcastRecorded(context, payload);
+            }
+            return ok;
+        } catch (Exception e) {
+            Log.w(TAG, "Dismiss failed: " + e.getMessage());
             return false;
         }
     }
@@ -436,7 +505,8 @@ public final class BankNotificationIngest {
             String details = line
                 + (category.isEmpty() ? "" : "\nΚατηγορία: " + category)
                 + (account.isEmpty() ? "" : "\nΛογαριασμός: " + account)
-                + (hasSplit ? (shared ? "\nΚοινό έξοδο · μετράει στο «Ποιος χρωστάει»" : "\nΠροσωπικό · δεν μετράει στο «Ποιος χρωστάει»") : "");
+                + (hasSplit ? (shared ? "\nΚοινό έξοδο · μετράει στο «Ποιος χρωστάει»" : "\nΠροσωπικό · δεν μετράει στο «Ποιος χρωστάει»") : "")
+                + usageLine(tx.optJSONObject("usage"));
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RECORDED_CHANNEL_ID)
                 .setSmallIcon(smallIcon(context))
@@ -466,6 +536,85 @@ public final class BankNotificationIngest {
             Log.w(TAG, "POST_NOTIFICATIONS not granted; transaction recorded silently");
         } catch (Exception e) {
             Log.e(TAG, "Failed to show recorded notification", e);
+        }
+    }
+
+    /** Free households only, from the 25th of the month's 30: "25 από 30 δωρεάν…". */
+    static String usageLine(JSONObject usage) {
+        if (usage == null || usage.optBoolean("unlimited", false)) return "";
+        int count = usage.optInt("count", 0);
+        int limit = usage.optInt("limit", 30);
+        if (limit <= 0 || count < limit - 5) return "";
+        return "\n" + Math.min(count, limit) + " από " + limit + " δωρεάν αυτόματες αυτόν τον μήνα";
+    }
+
+    static int suggestionNotificationId(String suggestionId) {
+        return ("suggestion:" + suggestionId).hashCode() & 0x7fffffff;
+    }
+
+    /** Opens the app on the waiting payments ("AUTO_RECORD_PENDING") or on PRO ("AUTO_RECORD_PRO"). */
+    static PendingIntent openAppIntent(Context context, String quickAction, int requestCode) {
+        Intent open = new Intent(context, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.putExtra("from_notification", true);
+        open.putExtra("notification_type", "auto_record_suggestion");
+        open.putExtra(QuickAddNotificationPlugin.EXTRA_QUICK_ACTION, quickAction);
+        return PendingIntent.getActivity(context, requestCode, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * "⏳ Περιμένει επιβεβαίωση": a payment past the free monthly allowance,
+     * with "Καταχώριση", "Απόρριψη" and "Δες το PRO".
+     */
+    static void showSuggestionNotification(Context context, JSONObject suggestion) {
+        try {
+            ensureRecordedChannel(context);
+            String id = suggestion.optString("id", "");
+            if (id.isEmpty()) return;
+            int notifId = suggestionNotificationId(id);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+
+            Intent accept = new Intent(context, BankNotificationSuggestionReceiver.class);
+            accept.putExtra(BankNotificationSuggestionReceiver.EXTRA_SUGGESTION_ID, id);
+            accept.putExtra(BankNotificationSuggestionReceiver.EXTRA_ACCEPT, true);
+            PendingIntent acceptPi = PendingIntent.getBroadcast(context, notifId, accept, flags);
+
+            Intent dismiss = new Intent(context, BankNotificationSuggestionReceiver.class);
+            dismiss.putExtra(BankNotificationSuggestionReceiver.EXTRA_SUGGESTION_ID, id);
+            dismiss.putExtra(BankNotificationSuggestionReceiver.EXTRA_ACCEPT, false);
+            PendingIntent dismissPi = PendingIntent.getBroadcast(context, notifId ^ 0x11111111, dismiss, flags);
+
+            String note = suggestion.optString("note", "");
+            String category = suggestion.optString("category", "");
+            String account = suggestion.optString("account_from", "");
+            String line = formatAmount(suggestion) + (note.isEmpty() ? "" : " · " + note);
+            JSONObject usage = suggestion.optJSONObject("usage");
+            int limit = usage != null ? usage.optInt("limit", 30) : 30;
+            String details = line
+                + ((category.isEmpty() && account.isEmpty()) ? "" : "\n" + category + (category.isEmpty() || account.isEmpty() ? "" : " · ") + account)
+                + "\nΧρησιμοποιήσατε τις " + limit + " δωρεάν αυτόματες καταγραφές του μήνα. Πατήστε Καταχώριση για να μπει.";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RECORDED_CHANNEL_ID)
+                .setSmallIcon(smallIcon(context))
+                .setContentTitle("⏳ Περιμένει επιβεβαίωση")
+                .setContentText(line)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(details))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setColor(BRAND_COLOR)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(openAppIntent(context, "AUTO_RECORD_PENDING", notifId ^ 0x22222222))
+                .addAction(0, "✓ Καταχώριση", acceptPi)
+                .addAction(0, "Απόρριψη", dismissPi)
+                .addAction(0, "Δες το PRO", openAppIntent(context, "AUTO_RECORD_PRO", notifId ^ 0x33333333));
+            Bitmap logo = largeIcon(context);
+            if (logo != null) builder.setLargeIcon(logo);
+            NotificationManagerCompat.from(context).notify(notifId, builder.build());
+        } catch (SecurityException se) {
+            Log.w(TAG, "POST_NOTIFICATIONS not granted; suggestion waits in the app");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to show suggestion notification", e);
         }
     }
 }

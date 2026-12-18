@@ -140,6 +140,9 @@
       if (typeof window !== 'undefined' && window.ProTrialService) {
         try { window.ProTrialService.refresh(); } catch (_) {}
       }
+      if (typeof window !== 'undefined' && window.AutoRecordLimitService) {
+        try { window.AutoRecordLimitService.refresh(); } catch (_) {}
+      }
       if (typeof window !== 'undefined' && window.WebPushService) {
         try { window.WebPushService.refresh(); } catch (_) {}
       }

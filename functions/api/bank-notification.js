@@ -3,11 +3,16 @@
 //   { action: "record", notification: { packageName, key, when, localDate, title, text, bigText } }
 //   { action: "undo", transactionId }
 //   { action: "split", transactionId, split: true|false }   (Κοινό / Προσωπικό)
+//   { action: "accept", suggestionId }   ("Καταχώριση" of a suggestion)
+//   { action: "dismiss", suggestionId }  ("Απόρριψη")
+// "record" with caps: ["suggestions"] (phones that can show one): a free
+// household past its monthly allowance gets a suggestion, see _auto_record_limit.js.
 // "record" creates the transaction when the notification clearly describes a
 // completed payment/deposit (see classifyForAutoRecord); everything else is
 // ignored with a reason. Re-deliveries are idempotent.
 import { validateRequest, getSupabaseServiceConfig } from './_security.js';
 import { verifyDeviceToken, ingestBankNotification, undoNotificationTransaction, setNotificationTransactionSplit } from './_bank_notification_ingest.js';
+import { acceptSuggestion, dismissSuggestion } from './_auto_record_limit.js';
 
 function json(body, status, headers) {
   return new Response(JSON.stringify(body), { status, headers: { ...(headers || {}), 'Content-Type': 'application/json' } });
@@ -39,8 +44,17 @@ export async function onRequestPost(context) {
       const result = await setNotificationTransactionSplit(db, device.userId, String(body.transactionId || ''), body.split);
       return json({ ok: true, ...result }, 200);
     }
+    if (body.action === 'accept') {
+      const result = await acceptSuggestion(db, device.userId, String(body.suggestionId || ''));
+      return json({ ok: true, ...result }, 200);
+    }
+    if (body.action === 'dismiss') {
+      const result = await dismissSuggestion(db, device.userId, String(body.suggestionId || ''));
+      return json({ ok: true, ...result }, 200);
+    }
     if (!body.notification || typeof body.notification !== 'object') return json({ error: 'Missing notification' }, 400);
-    const result = await ingestBankNotification(db, device.userId, body.notification);
+    const caps = Array.isArray(body.caps) ? body.caps.map(String).slice(0, 10) : [];
+    const result = await ingestBankNotification(db, device.userId, body.notification, { caps });
     return json({ ok: true, ...result }, 200);
   } catch (err) {
     console.error('[bank-notification] failed:', err && err.message);

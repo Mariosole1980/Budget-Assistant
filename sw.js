@@ -133,6 +133,7 @@ const ASSETS = [
   'js/bankNotificationParser.js',
   'js/bankNotificationService.js',
   'js/growthPromptsService.js',
+  'js/autoRecordLimitService.js',
   'app.js',
   'web-ui.js'
 ];

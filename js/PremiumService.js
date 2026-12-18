@@ -32,8 +32,10 @@
     /*
      * Plans (2026-11 restructure):
      *   Free     unlimited cloud sync & backup, 2 family members, base currency
-     *            (+EUR/USD), 2 budgets, AI 5 questions + 3 receipt scans / month
-     *   PRO      one-time per household: unlimited members, budgets
+     *            (+EUR/USD), 2 budgets, AI 5 questions + 3 receipt scans / month,
+     *            30 automatic recordings / month per household from 2027-01, then
+     *            one-tap suggestions (functions/api/_auto_record_limit.js)
+     *   PRO      one-time per household: unlimited auto-recording, members, budgets
      *            and currencies, Safe-to-Spend analysis, Settle-Up, exports,
      *            AI 20 + 20 / month
      *   Legacy   PRO bought before LEGACY_CUTOFF keeps what it had: AI 50 + 100
@@ -50,6 +52,7 @@
         cloudTxPerMonth: Infinity, // Cloud sync is unlimited on every plan
         currencies: 1,             // Free: base currency (+EUR/USD). PRO: unlimited
         budgets: 2,                // Free: 2 category budgets. PRO: unlimited
+        autoRecordFree: 30,        // Free: automatic recordings / month / household (PRO and AI Plus: unlimited)
         aiCoachFree: 5,
         aiReceiptsFree: 3,
         aiCoachPremium: 20,
@@ -286,7 +289,8 @@
             case 'aiCoach':
                 return canUseOnlineCoach(context.usageCount, premium);
             case 'autoRecord':
-                // Free for everyone since v1826.
+                // Recording is never refused: a free household past its 30 a month
+                // (server, from 2027-01) gets one-tap suggestions instead.
                 return { allowed: true, requiresUpgrade: false };
             case 'safeToSpend':
             case 'settleUp':

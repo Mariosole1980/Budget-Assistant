@@ -19,6 +19,7 @@ import parserModule from '../../js/bankNotificationParser.js';
 import { isTrialActive } from './_pro_trial.js';
 import { householdProFilter } from './_plan_limits.js';
 import { inferCategoryFromDescription, NOTIFICATION_TX_PREFIX, linkNotificationTransactions } from './_bank_service.js';
+import { hasSuggestionsCap, autoRecordAllowance, storeSuggestion, publicSuggestion } from './_auto_record_limit.js';
 
 const BankNotificationParser = parserModule && parserModule.classifyForAutoRecord
   ? parserModule
@@ -247,9 +248,11 @@ export async function issueDeviceToken({ supabaseUrl, serviceRoleKey }, userId, 
 
 /**
  * Record one captured notification for `userId`.
- * @returns {Promise<{recorded:boolean, reason:string, transaction?:object, fingerprint?:string}>}
+ * opts.caps: what the phone can show; with 'suggestions' a free household past
+ * its monthly allowance gets a suggestion instead (see _auto_record_limit.js).
+ * @returns {Promise<{recorded:boolean, reason:string, transaction?:object, fingerprint?:string, suggestion?:object, usage?:object}>}
  */
-export async function ingestBankNotification(db, userId, notification) {
+export async function ingestBankNotification(db, userId, notification, opts = {}) {
   const n = notification || {};
   const verdict = BankNotificationParser.classifyForAutoRecord({
     packageName: String(n.packageName || ''),
@@ -280,7 +283,8 @@ export async function ingestBankNotification(db, userId, notification) {
     if (!r.ok) r = await fetch(base + cols, { headers });
     return r.ok ? r.json().catch(() => []) : [];
   };
-  // Automatic recording is free for everyone (since v1826).
+  // Automatic recording is free for everyone (since v1826); from 2027-01 a free
+  // household records 30 a month automatically, then suggests (see below).
   const profileBase = `${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=`;
   const profileRes = await fetch(profileBase + 'family_id', { headers });
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
@@ -360,6 +364,33 @@ export async function ingestBankNotification(db, userId, notification) {
   const manual = await findManualDuplicate(db, headers, { userId, amount: row.amount, type: row.type, date: row.date, currency: row.currency }, now);
   if (manual) return { recorded: false, reason: 'DUPLICATE_MANUAL', fingerprint, transactionId: manual.id };
 
+  // Free monthly allowance. Only for phones that can show a suggestion; on any
+  // error (or before the migration) the notification is recorded as before.
+  let usage = null;
+  if (hasSuggestionsCap(opts.caps)) {
+    try {
+      const allowance = await autoRecordAllowance(db, { userId, familyId, day: row.date, now });
+      if (allowance.applies) usage = { count: allowance.count, limit: allowance.limit, unlimited: allowance.unlimited };
+      if (allowance.overLimit) {
+        const shared = isSharedForSettleUp({ familyId, accounts, categories, account: row.account_from, category: row.category, type: row.type });
+        const stored = await storeSuggestion(db, { userId, familyId, fingerprint, row, meta: { bank: parsed.bank, shared }, now });
+        if (stored && stored.resolved) return { recorded: false, reason: stored.resolved === 'accepted' ? 'DUPLICATE' : 'SUGGESTION_DISMISSED', fingerprint };
+        if (stored && stored.suggestion) {
+          return {
+            recorded: false,
+            reason: 'FREE_LIMIT',
+            suggested: true,
+            fingerprint,
+            suggestion: publicSuggestion(stored.suggestion),
+            usage
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('[bank-notification] allowance check failed, recording:', err && err.message);
+    }
+  }
+
   const insertRes = await fetch(`${db.supabaseUrl}/rest/v1/transactions`, {
     method: 'POST',
     headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
@@ -389,7 +420,8 @@ export async function ingestBankNotification(db, userId, notification) {
       family_id: tx.family_id || null,
       bank: parsed.bank,
       shared
-    }
+    },
+    ...(usage ? { usage: { ...usage, count: usage.unlimited ? usage.count : usage.count + 1 } } : {})
   };
 }
 

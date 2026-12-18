@@ -15173,6 +15173,40 @@ body {
 .ptr-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 12px}
 .ptr-stat{background:#222731;border:1px solid #2e3442;border-radius:18px;padding:16px 10px;text-align:center}
 .ptr-stat b{display:block;font:800 32px Commissioner,Inter,sans-serif}.ptr-stat small{font-size:12px;color:#94a3b8}
+
+/* ============================================================
+   Free auto-recording limit (js/autoRecordLimitService.js)
+   ============================================================ */
+#auto-record-pending-slot[hidden],#bank-notif-usage[hidden]{display:none!important}
+.arl-banner{display:flex;align-items:center;gap:11px;width:calc(100% - 20px);margin:6px 10px 8px;padding:11px 13px;border-radius:16px;border:1px solid rgba(var(--accent-rgb,56,189,248),.45);background:linear-gradient(135deg,rgba(var(--accent-rgb,56,189,248),.16),rgba(16,185,129,.10));color:var(--text-main,#e3e8f0);text-align:left;cursor:pointer;font-family:inherit;box-sizing:border-box}
+.arl-banner-ic{width:34px;height:34px;border-radius:11px;background:rgba(var(--accent-rgb,56,189,248),.2);display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+.arl-banner-txt{flex:1;min-width:0}
+.arl-banner-txt b{display:block;font-size:14px;font-weight:700}
+.arl-banner-txt small{display:block;font-size:12px;color:var(--text-secondary,#8a99ad);margin-top:2px}
+.arl-banner-go{font-size:13px;font-weight:700;color:var(--accent,#38bdf8);white-space:nowrap}
+.arl-title{font:700 18px Commissioner,Inter,sans-serif;display:flex;align-items:center;gap:8px}
+.arl-desc{font-size:13.5px;color:#94a3b8;margin:8px 0 14px;line-height:1.45}
+.arl-meter{height:7px;border-radius:7px;background:#2b313d;overflow:hidden;margin:6px 0 5px}
+.arl-meter i{display:block;height:100%;background:var(--accent-gradient)}
+.arl-meter.full i{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+.arl-mrow{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#94a3b8}
+.arl-list{margin-top:12px}
+.arl-item{display:flex;align-items:center;gap:9px;background:var(--bg-main,#181b22);border:1px solid var(--border,#2e3543);border-radius:14px;padding:9px 10px;margin-bottom:7px}
+.arl-item.busy{opacity:.55}
+.arl-item-main{flex:1;min-width:0}
+.arl-item-main b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arl-item-main small{display:block;font-size:12px;color:var(--text-muted,#64748b);margin-top:1px}
+.arl-amt{font-size:14px;font-weight:700;color:var(--red-negative,#ef4444);white-space:nowrap}
+.arl-amt.inc{color:var(--blue-positive,#4ade80)}
+.arl-ok,.arl-no{width:36px;height:36px;border-radius:11px;border:0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;flex:none}
+.arl-ok{background:rgba(74,222,128,.15);color:#4ade80}
+.arl-no{background:#2b313d;color:#64748b;font-size:14px}
+.arl-ok:disabled,.arl-no:disabled{cursor:default}
+.bank-notif-usage{margin-top:8px}
+.bank-notif-usage .arl-mrow{font-size:11.5px}
+.arl-set-note{font-size:11.5px;color:var(--text-muted,#64748b);line-height:1.45}
+.arl-set-link{background:none;border:0;padding:0;margin-top:6px;color:var(--accent,#38bdf8);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.arl-pro-pill{display:inline-block;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(var(--accent-rgb,56,189,248),.14);color:var(--accent,#38bdf8)}
 .ptr-green-t{color:#4ade80}.ptr-sky-t{color:#38bdf8}
 .ptr-recent{background:#222731;border:1px solid #2e3442;border-radius:16px;padding:12px 14px;font-size:13px;color:#94a3b8;margin-bottom:8px;line-height:1.45}
 .ptr-more{padding:2px 16px 14px}
