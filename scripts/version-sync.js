@@ -129,6 +129,7 @@ const filesToMirror = [
   '_headers',
   'privacy.html',
   'delete-account.html',
+  'owner.html',
   'clear.html',
   'nuke.html',
   'debug.html',

@@ -257,6 +257,33 @@ export async function issueDeviceToken({ supabaseUrl, serviceRoleKey }, userId, 
 }
 
 /**
+ * A notification the server did not record, kept so wrongly skipped payments
+ * show up on the owner's page (owner.html) before users report them. Only the
+ * bank, the reason, the words of the rule that fired and a one-way hash of the
+ * user: never the notification's text. Never blocks or fails the ingest.
+ */
+export async function logSkippedNotification(db, userId, n, verdict) {
+  try {
+    const parsed = verdict && verdict.parsed;
+    const pkg = String((n && n.packageName) || '').slice(0, 100);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`skip:${userId}`));
+    const userHash = Array.from(new Uint8Array(digest)).slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
+    await fetch(`${db.supabaseUrl}/rest/v1/auto_record_skips`, {
+      method: 'POST',
+      headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+      body: JSON.stringify({
+        bank: (parsed && parsed.bank) || BankNotificationParser.detectBank(pkg, '', '') || null,
+        package_name: pkg || null,
+        reason: String((verdict && verdict.reason) || 'UNKNOWN').slice(0, 40),
+        matched: (verdict && verdict.matched) ? String(verdict.matched).slice(0, 40) : null,
+        has_amount: !!(parsed && parsed.amount),
+        user_hash: userHash
+      })
+    });
+  } catch (_) { /* logging must never break recording */ }
+}
+
+/**
  * Record one captured notification for `userId`.
  * opts.caps: what the phone can show; with 'suggestions' a free household past
  * its monthly allowance gets a suggestion instead (see _auto_record_limit.js).
@@ -270,7 +297,10 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
     text: String(n.text || '').slice(0, 2000),
     bigText: String(n.bigText || '').slice(0, 4000)
   });
-  if (!verdict.ok) return { recorded: false, reason: verdict.reason };
+  if (!verdict.ok) {
+    await logSkippedNotification(db, userId, n, verdict);
+    return { recorded: false, reason: verdict.reason };
+  }
 
   const parsed = verdict.parsed;
   const fingerprint = await notificationFingerprint(userId, n, parsed);

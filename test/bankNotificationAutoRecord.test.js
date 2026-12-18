@@ -68,7 +68,7 @@ function res(status, body) {
 }
 
 function fakeSupabase(world) {
-  const log = { inserts: [], patches: [], tokenRows: world.tokenRows || [] };
+  const log = { inserts: [], patches: [], skips: [], tokenRows: world.tokenRows || [] };
   global.fetch = async (url, init = {}) => {
     const u = new URL(url);
     const method = (init.method || 'GET').toUpperCase();
@@ -76,6 +76,7 @@ function fakeSupabase(world) {
     assert.equal(init.headers.Authorization, 'Bearer service-role');
     const q = (k) => u.searchParams.get(k);
     switch (`${method} ${u.pathname}`) {
+      case 'POST /rest/v1/auto_record_skips': log.skips.push(JSON.parse(init.body)); return res(201, '');
       case 'GET /rest/v1/accounts': return res(200, world.accounts || []);
       case 'GET /rest/v1/categories': return res(200, world.categories || []);
       case 'GET /rest/v1/profiles': {
@@ -831,4 +832,21 @@ test('"Ήταν έξοδο" turns a recorded withdrawal into an expense', async 
   assert.equal(patch.body.account_to, null);
   assert.match(patch.query, /type=eq\.transfer/);
   assert.equal(out.transaction.account_from, 'Eurobank');
+});
+
+test('a skipped notification is logged without its text', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({ accounts: [{ name: 'Eurobank', type: 'bank' }] });
+  const text = 'Κωδικός μίας χρήσης 123456 για αγορά 40,00 EUR στο SKLAVENITIS';
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ text }));
+  assert.equal(r.recorded, false);
+  assert.equal(log.skips.length, 1);
+  const row = log.skips[0];
+  assert.equal(row.reason, 'SECURITY_CODE');
+  assert.equal(row.bank, 'Eurobank');
+  assert.equal(row.matched, 'κωδικ');
+  assert.equal(row.has_amount, true);
+  assert.match(row.user_hash, /^[0-9a-f]{12}$/);
+  const all = JSON.stringify(row);
+  assert.ok(!all.includes('SKLAVENITIS') && !all.includes('123456') && !all.includes(USER), 'no text, codes or user id');
 });

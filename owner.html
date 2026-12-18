@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Αριθμοί · Budget Assistant</title>
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <style>
+    :root { --bg:#0b0e14; --card:#151a24; --line:rgba(255,255,255,0.07); --text:#e6e9ef; --muted:#8b93a7; --blue:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#f87171; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    main { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    h2 { font-size: 15px; margin: 26px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .tile { background:var(--card); border:1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .tile .v { font-size: 28px; font-weight: 700; }
+    .tile .l { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .tile .h { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
+    .bars { background:var(--card); border:1px solid var(--line); border-radius:14px; padding: 14px; display:flex; align-items:flex-end; gap:6px; height: 150px; }
+    .bar { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:4px; }
+    .bar i { display:block; width:100%; background: var(--blue); border-radius: 5px 5px 2px 2px; min-height: 2px; }
+    .bar b { font-size: 11px; font-weight:600; }
+    .bar span { font-size: 10px; color: var(--muted); }
+    table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size: 13.5px; }
+    th, td { padding: 9px 12px; text-align:left; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    td.n { text-align:right; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: 0; }
+    .tag { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight:600; }
+    .tag.ok { background: rgba(52,211,153,.12); color: var(--green); }
+    .tag.check { background: rgba(251,191,36,.14); color: var(--amber); }
+    .msg { background:var(--card); border:1px solid var(--line); border-radius:14px; padding: 18px; }
+    a { color: var(--blue); }
+    code { color: var(--amber); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Αριθμοί εφαρμογής</h1>
+  <div class="sub" id="when">Φόρτωση…</div>
+  <div id="out"></div>
+</main>
+<script src="js/supabase.js"></script>
+<script>
+(function () {
+  var URL_ = 'https://nnatvvahoeiemkfmzpwp.supabase.co';
+  var KEY = 'sb_publishable_voBLw0kwLF07IWssRb4Q2w_sPlTUQNp';
+  var out = document.getElementById('out');
+  var when = document.getElementById('when');
+
+  // Expected reasons (balance alerts, codes, duplicates) vs. ones worth a look:
+  // a real payment may have been missed.
+  var REASONS = {
+    NO_AMOUNT: ['Χωρίς ποσό', 'ok'],
+    DECLINED: ['Απορρίφθηκε / ακυρώθηκε', 'ok'],
+    SECURITY_CODE: ['Κωδικός / σύνδεση', 'check'],
+    NEEDS_APPROVAL: ['Θέλει έγκριση', 'ok'],
+    PROMOTION: ['Προωθητικό', 'check'],
+    FUTURE_OR_REMINDER: ['Υπενθύμιση / μελλοντικό', 'check'],
+    NOT_A_TRANSACTION: ['Δεν μοιάζει με κίνηση', 'check'],
+    BALANCE: ['Υπόλοιπο', 'ok']
+  };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function tile(v, label, hint) {
+    return '<div class="tile"><div class="v">' + esc(v) + '</div><div class="l">' + esc(label) + '</div>' + (hint ? '<div class="h">' + esc(hint) + '</div>' : '') + '</div>';
+  }
+  function pct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
+  function fmtDate(iso) {
+    try { return new Date(iso).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+
+  function render(m) {
+    var u = m.users || {}, mo = m.money || {}, ar = m.auto_record || {};
+    when.textContent = 'Ενημέρωση: ' + fmtDate(m.generated_at) + ' · ανανέωσε τη σελίδα για νέα νούμερα';
+    var html = '';
+
+    html += '<h2>Χρήστες</h2><div class="grid">' +
+      tile(u.total, 'Λογαριασμοί συνολικά', (u.families || 0) + ' οικογένειες') +
+      tile(u.new_7d, 'Νέοι, τελευταίες 7 ημέρες') +
+      tile(u.new_30d, 'Νέοι, τελευταίες 30 ημέρες') +
+      tile(u.active_7d, 'Ενεργοί, 7 ημέρες', 'έγραψαν τουλάχιστον μία κίνηση') +
+      tile(u.active_30d, 'Ενεργοί, 30 ημέρες', pct(u.active_30d, u.total) + ' όλων των λογαριασμών') +
+      tile(pct(u.cohort_30_60_still_active, u.cohort_30_60), 'Παραμονή μετά από 1 μήνα',
+        (u.cohort_30_60_still_active || 0) + ' από ' + (u.cohort_30_60 || 0) + ' που γράφτηκαν πριν 30–60 ημέρες είναι ακόμα ενεργοί') +
+      '</div>';
+
+    var days = m.new_by_day || [];
+    var max = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1]));
+    html += '<h2>Νέοι λογαριασμοί ανά ημέρα (14 ημέρες)</h2><div class="bars">' + days.map(function (d) {
+      var dt = new Date(d.day);
+      return '<div class="bar"><b>' + (d.n || '') + '</b><i style="height:' + Math.round((d.n / max) * 100) + '%"></i><span>' + dt.getDate() + '/' + (dt.getMonth() + 1) + '</span></div>';
+    }).join('') + '</div>';
+
+    html += '<h2>Πληρωμές</h2><div class="grid">' +
+      tile(mo.pro_active, 'PRO ενεργό') +
+      tile(mo.founders, 'Founders') +
+      tile(mo.legacy_premium, 'Παλιό Premium') +
+      tile(mo.ai_plus_active, 'AI Plus ενεργό') +
+      tile(mo.trial_active, 'Σε δοκιμή PRO') +
+      tile(mo.play_subscriptions_active, 'Συνδρομές Play ενεργές',
+        Object.keys(mo.play_by_product || {}).map(function (k) { return k + ': ' + mo.play_by_product[k]; }).join(' · ')) +
+      '</div>';
+
+    html += '<h2>Αυτόματη καταγραφή από τράπεζες</h2><div class="grid">' +
+      tile(ar.recorded_7d, 'Καταγράφηκαν, 7 ημέρες') +
+      tile(ar.recorded_30d, 'Καταγράφηκαν, 30 ημέρες', (ar.users_30d || 0) + ' χρήστες') +
+      tile(ar.skipped_30d, 'Προσπεράστηκαν, 30 ημέρες', 'ειδοποιήσεις τραπεζών που δεν έγιναν κίνηση') +
+      '</div>';
+
+    var skips = ar.skips || [];
+    html += '<h2>Τι προσπεράστηκε (30 ημέρες)</h2>';
+    if (!skips.length) {
+      html += '<div class="msg">Τίποτα ακόμα. Οι ειδοποιήσεις που δεν γίνονται κίνηση θα εμφανίζονται εδώ.</div>';
+    } else {
+      html += '<table><thead><tr><th>Τράπεζα</th><th>Λόγος</th><th>Λέξη που το σταμάτησε</th><th class="n">Φορές</th><th class="n">Χρήστες</th><th>Τελευταία</th></tr></thead><tbody>' +
+        skips.map(function (s) {
+          var r = REASONS[s.reason] || [s.reason, 'check'];
+          return '<tr><td>' + esc(s.bank || '—') + '</td><td><span class="tag ' + r[1] + '">' + esc(r[0]) + '</span></td><td><code>' + esc(s.matched || '—') +
+            '</code></td><td class="n">' + esc(s.n) + '</td><td class="n">' + esc(s.users) + '</td><td>' + esc(fmtDate(s.last_at)) + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+        '<div class="sub" style="margin-top:8px">Κίτρινο: αξίζει έλεγχο, ίσως χάθηκε πραγματική πληρωμή. Πράσινο: αναμενόμενο (υπόλοιπα, απορρίψεις). Δεν κρατιέται το κείμενο της ειδοποίησης.</div>';
+    }
+    out.innerHTML = html;
+  }
+
+  async function load() {
+    if (!window.supabase) { when.textContent = 'Δεν φόρτωσε η σύνδεση με τη βάση.'; return; }
+    var client = window.supabase.createClient(URL_, KEY, { auth: { flowType: 'implicit', autoRefreshToken: true, persistSession: true } });
+    var s = await client.auth.getSession();
+    if (!s || !s.data || !s.data.session) {
+      when.textContent = '';
+      out.innerHTML = '<div class="msg">Δεν είσαι συνδεδεμένος σε αυτόν τον browser. Άνοιξε πρώτα την <a href="/">εφαρμογή</a>, συνδέσου με τον λογαριασμό σου και γύρνα σε αυτή τη σελίδα.</div>';
+      return;
+    }
+    var res = await client.rpc('owner_metrics');
+    if (res.error) {
+      when.textContent = '';
+      out.innerHTML = '<div class="msg">' + (res.error.code === '42501'
+        ? 'Αυτή η σελίδα ανοίγει μόνο για τον ιδιοκτήτη της εφαρμογής.'
+        : 'Δεν φόρτωσαν οι αριθμοί: ' + esc(res.error.message)) + '</div>';
+      return;
+    }
+    render(res.data || {});
+  }
+  load();
+})();
+</script>
+</body>
+</html>

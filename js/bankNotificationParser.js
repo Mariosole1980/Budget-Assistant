@@ -605,8 +605,11 @@
     var norm = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || '')).replace(/ς/g, 'σ');
     var normFinal = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || ''));
     for (var i = 0; i < AUTO_RECORD_BLOCKERS.length; i++) {
-      if (AUTO_RECORD_BLOCKERS[i].re.test(normFinal) || AUTO_RECORD_BLOCKERS[i].re.test(norm)) {
-        return { ok: false, reason: AUTO_RECORD_BLOCKERS[i].reason, parsed: parsed };
+      var hit = AUTO_RECORD_BLOCKERS[i].re.exec(normFinal) || AUTO_RECORD_BLOCKERS[i].re.exec(norm);
+      if (hit) {
+        // matched: the few words of the rule that fired ("ληγει", "κωδικ"), for
+        // the skipped-notifications log; never the rest of the text.
+        return { ok: false, reason: AUTO_RECORD_BLOCKERS[i].reason, parsed: parsed, matched: String(hit[0]).slice(0, 40) };
       }
     }
     if (!AUTO_RECORD_MOVEMENT.test(normFinal) && !AUTO_RECORD_MOVEMENT.test(norm)) {
