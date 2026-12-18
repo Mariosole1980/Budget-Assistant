@@ -146,12 +146,13 @@
     var name, sub, unit, extra = '';
     if (key === 'founders') {
       name = el ? 'Founders · για πάντα' : 'Founders · for ever';
-      sub = el ? 'Μόνο για τους πρώτους ' + ((fs && fs.total) || 50) : 'Only for the first ' + ((fs && fs.total) || 50);
+      sub = el ? 'Περιορισμένες θέσεις' : 'Limited places';
       unit = el ? 'εφάπαξ' : 'one-time';
       if (fs && typeof fs.left === 'number') {
-        var pct = fs.total ? Math.round((fs.taken / fs.total) * 100) : 0;
-        extra = '<span class="pm-plan-count"><span class="pm-plan-bar"><div style="width:' + Math.min(100, Math.max(0, pct)) + '%"></div></span>' +
-          '<span class="pm-plan-left">' + (el ? 'Απομένουν ' + fs.left + ' από ' + fs.total + ' θέσεις' : fs.left + ' of ' + fs.total + ' places left') + '</span></span>';
+        // Only the places left, never how many are taken or the total.
+        extra = '<span class="pm-plan-count"><span class="pm-plan-left">' + (el
+          ? (fs.left === 1 ? 'Απομένει μόνο 1 θέση' : 'Απομένουν ' + fs.left + ' θέσεις')
+          : (fs.left === 1 ? 'Only 1 place left' : fs.left + ' places left')) + '</span></span>';
       }
     } else if (key === 'yearly') {
       var foundersOpen = !!(fs && fs.open);
@@ -178,7 +179,7 @@
     var html = '<div class="pm-plans">' + keys.map(function (k) { return planRow(k, k === sel); }).join('');
     if (fs && fs.open === false && !fs.unknown) {
       html += '<div class="pm-plan off"><span class="pm-plan-rd"><i class="fa-solid fa-lock"></i></span><span class="pm-plan-main"><span class="pm-plan-name">Founders</span>' +
-        '<span class="pm-plan-sub" style="display:block">' + (el ? 'Και οι ' + (fs.total || 50) + ' θέσεις δόθηκαν' : 'All ' + (fs.total || 50) + ' places are taken') + '</span></span></div>';
+        '<span class="pm-plan-sub" style="display:block">' + (el ? 'Οι θέσεις εξαντλήθηκαν' : 'All places are taken') + '</span></span></div>';
     }
     html += '</div>';
     if (!isNative()) {
