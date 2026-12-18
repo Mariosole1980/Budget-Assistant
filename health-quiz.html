@@ -236,6 +236,7 @@
       margin-top: 12px;
     }
   </style>
+  <style>.site-lang{color:var(--text-muted,#9ca3af);text-decoration:none;font-weight:600}.site-lang.active{color:#38bdf8}</style>
 </head>
 <body>
 
@@ -247,6 +248,7 @@
           <span>Budget Assistant</span>
         </a>
         <a href="/" style="color: var(--text-muted); text-decoration: none; font-size: 14px;">← Αρχική</a>
+        <span style="font-size: 13px;"><a href="#" class="site-lang" data-site-lang="el" onclick="baSiteChoose('el');return false">EL</a> · <a href="#" class="site-lang" data-site-lang="en" onclick="baSiteChoose('en');return false">EN</a></span>
       </div>
     </div>
   </header>
@@ -424,15 +426,16 @@
 
     function shareScore() {
       const score = document.getElementById('final-score').innerText;
+      const tr = (x) => (window.baSiteLang ? window.baSiteLang.t(x) : x);
       if (navigator.share) {
         navigator.share({
-          title: 'Το Financial Health Score μου στο Budget Assistant',
-          text: `Έκανα το Financial Health Quiz και πέτυχα σκορ ${score}/100! Κάνε κι εσύ το τεστ:`,
+          title: tr('Το Financial Health Score μου στο Budget Assistant'),
+          text: tr(`Έκανα το Financial Health Quiz και πέτυχα σκορ ${score}/100! Κάνε κι εσύ το τεστ:`),
           url: window.location.href
         });
       } else {
         navigator.clipboard.writeText(window.location.href);
-        alert('Ο σύνδεσμος αντιγράφηκε στο πρόχειρο!');
+        alert(tr('Ο σύνδεσμος αντιγράφηκε στο πρόχειρο!'));
       }
     }
 
@@ -441,5 +444,8 @@
   </script>
 
 <script src="/js/siteVisit.js" defer></script>
+<!-- English for visitors who use it (js/siteI18n.js) -->
+<script src="/js/site-en/health-quiz.js"></script>
+<script src="/js/siteI18n.js"></script>
 </body>
 </html>

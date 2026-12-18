@@ -29,11 +29,12 @@
     .box li{margin:4px 0}
     hr{border:0;border-top:1px solid var(--line);margin:52px 0}
   </style>
+  <style>.site-lang{color:var(--text-muted,#9ca3af);text-decoration:none;font-weight:600}.site-lang.active{color:#38bdf8}</style>
 </head>
 <body>
 <nav><div class="wrap">
   <a class="brand" href="/?landing=1"><img src="assets/site/logo-mark-sm.png" alt="">Budget Assistant</a>
-  <div class="links"><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a></div>
+  <div class="links"><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a><a href="#" class="site-lang" data-site-lang="el" onclick="baSiteChoose('el');return false">EL</a><a href="#" class="site-lang" data-site-lang="en" onclick="baSiteChoose('en');return false">EN</a></div>
   <a class="cta" href="/app">Άνοιγμα εφαρμογής</a>
 </div></nav>
 
@@ -57,6 +58,7 @@
     <li>Ο λογαριασμός σου (email, όνομα, σύνδεση).</li>
     <li>Οι κινήσεις, οι λογαριασμοί, οι κατηγορίες, οι προϋπολογισμοί, τα επαναλαμβανόμενα, οι στόχοι και οι σημειώσεις σου.</li>
     <li>Οι συζητήσεις με τον AI βοηθό, τα αναγνωριστικά ειδοποιήσεων και η σύνδεση της αυτόματης καταγραφής.</li>
+    <li>Τα σχόλια που μας έστειλες. Οι αναφορές σφαλμάτων της εφαρμογής μένουν, αλλά χωρίς καμία σύνδεση με τον λογαριασμό σου.</li>
   </ul></div>
 
   <h2>Τι κρατιέται και για πόσο</h2>
@@ -95,5 +97,8 @@
 </main>
 <footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a><a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a></div></footer>
 <script src="/js/siteVisit.js" defer></script>
+<!-- English for visitors who use it (js/siteI18n.js) -->
+<script src="/js/site-en/delete-account.js"></script>
+<script src="/js/siteI18n.js"></script>
 </body>
 </html>

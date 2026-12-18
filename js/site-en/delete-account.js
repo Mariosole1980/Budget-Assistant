@@ -1,0 +1,37 @@
+/* English for delete-account.html (see js/siteI18n.js). Keys are the Greek texts exactly as on the page. */
+window.BA_SITE_EN = {
+  t: {
+    'Διαγραφή λογαριασμού — Budget Assistant': 'Delete your account — Budget Assistant',
+    'Πώς διαγράφεις τον λογαριασμό σου στο Budget Assistant και ποια δεδομένα διαγράφονται.': 'How to delete your Budget Assistant account and which data is deleted.',
+    'Αρχική': 'Home',
+    'Απόρρητο': 'Privacy',
+    'Άνοιγμα εφαρμογής': 'Open the app',
+    'Διαγραφή λογαριασμού': 'Delete your account',
+    'Μπορείς να διαγράψεις τον λογαριασμό σου στο Budget Assistant και όλα τα δεδομένα του, μόνος σου μέσα από την εφαρμογή ή με ένα email.': 'You can delete your Budget Assistant account and all its data yourself in the app, or by sending an email.',
+    'Από την εφαρμογή': 'In the app',
+    'Αν είσαι σε κοινό ταμείο (οικογένεια), βγες πρώτα από αυτό:': 'If you are in a shared budget (family), leave it first:',
+    'Περισσότερα → Οικογένεια → Αποχώρηση από την οικογένεια. Αυτό χρειάζεται για να μη σβηστούν τα κοινά δεδομένα των υπόλοιπων μελών.': 'More → Family → Leave the family. This keeps the other members’ shared data from being deleted.',
+    'Άνοιξε': 'Open',
+    'Περισσότερα': 'More',
+    'και κατέβα στο τέλος της λίστας.': 'and scroll to the end of the list.',
+    'Πάτα': 'Tap',
+    'Διαγραφή Λογαριασμού': 'Delete Account',
+    'και επιβεβαίωσε.': 'and confirm.',
+    'Με email': 'By email',
+    'Στείλε από το email του λογαριασμού σου στο': 'From your account’s email address, write to',
+    'με θέμα «Διαγραφή λογαριασμού». Θα τον διαγράψουμε μέσα σε 30 ημέρες και θα σου απαντήσουμε όταν γίνει.': 'with the subject “Delete account”. We will delete it within 30 days and reply when it is done.',
+    'Τι διαγράφεται': 'What is deleted',
+    'Ο λογαριασμός σου (email, όνομα, σύνδεση).': 'Your account (email, name, sign-in).',
+    'Οι κινήσεις, οι λογαριασμοί, οι κατηγορίες, οι προϋπολογισμοί, τα επαναλαμβανόμενα, οι στόχοι και οι σημειώσεις σου.': 'Your transactions, accounts, categories, budgets, recurring items, goals and notes.',
+    'Οι συζητήσεις με τον AI βοηθό, τα αναγνωριστικά ειδοποιήσεων και η σύνδεση της αυτόματης καταγραφής.': 'Your AI assistant conversations, notification identifiers and the auto-recording link.',
+    'Τα σχόλια που μας έστειλες. Οι αναφορές σφαλμάτων της εφαρμογής μένουν, αλλά χωρίς καμία σύνδεση με τον λογαριασμό σου.': 'The feedback you sent us. App error reports stay, but with no link to your account.',
+    'Τι κρατιέται και για πόσο': 'What is kept, and for how long',
+    'Τα αντίγραφα ασφαλείας της βάσης δεδομένων ανανεώνονται κυκλικά και τα δεδομένα σου φεύγουν από αυτά με τον κύκλο τους.': 'Database backups are rotated, and your data leaves them as they rotate.',
+    'Τα στοιχεία αγορών (PRO, AI Plus) τα κρατάει το Google Play σύμφωνα με τη δική του πολιτική. Τυχόν συνδρομή AI Plus ακυρώνεται από το Google Play και όχι με τη διαγραφή.': 'Purchase records (PRO, AI Plus) are kept by Google Play under its own policy. An AI Plus subscription is cancelled in Google Play, not by deleting your account.',
+    'Τα αρχεία καταγραφής των servers κρατιούνται για σύντομο διάστημα, για λόγους ασφαλείας.': 'Server logs are kept for a short time, for security.',
+    'Αν θέλεις να σβήσεις μόνο κάποια δεδομένα και να κρατήσεις τον λογαριασμό, μπορείς να διαγράψεις κινήσεις μέσα από την εφαρμογή (και να αδειάσεις τον κάδο), ή να μας γράψεις στο ίδιο email. Περισσότερα στην': 'To delete only some data and keep your account, delete transactions in the app (and empty the bin), or write to us at the same address. More in the',
+    'πολιτική απορρήτου': 'privacy policy'
+  },
+  p: [],
+  s: []
+};

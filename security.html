@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <title>Ασφάλεια, Ιδιωτικότητα & Προστασία Δεδομένων — Budget Assistant</title>
-  <meta name="description" content="Local-First αρχιτεκτονική, Row-Level Security κρυπτογράφηση, Zero Data Retention και μηδενική πώληση δεδομένων. Τα οικονομικά σας ανήκουν αποκλειστικά σε εσάς.">
+  <meta name="description" content="Local-First αρχιτεκτονική, Row-Level Security, κρυπτογραφημένη σύνδεση, χωρίς διαφημίσεις και χωρίς πώληση δεδομένων. Τα οικονομικά σας ανήκουν σε εσάς.">
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://budgetassistant.org/security">
   <meta property="og:title" content="Ασφάλεια & Προστασία Δεδομένων — Budget Assistant">
-  <meta property="og:description" content="Local-First αρχιτεκτονική, Row-Level Security κρυπτογράφηση, Zero Data Retention και μηδενική πώληση δεδομένων.">
+  <meta property="og:description" content="Local-First αρχιτεκτονική, Row-Level Security, κρυπτογραφημένη σύνδεση, χωρίς διαφημίσεις και χωρίς πώληση δεδομένων.">
   <meta property="og:image" content="https://budget-assistant-pwa.pages.dev/logo-mark.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://budget-assistant-pwa.pages.dev/logo-mark.png">
@@ -1283,7 +1283,7 @@
       </div>
       <h1>Τα Χρήματά Σας.<br>Η Απόλυτη Ιδιωτικότητά Σας.</h1>
       <p class="hero-desc">
-        Τα οικονομικά σας δεδομένα μένουν αποκλειστικά στη συσκευή σας, κλειδωμένα και 100% ιδιωτικά. Κανένας τρίτος — ούτε εμείς, ούτε καμία τράπεζα — δεν έχει πρόσβαση στα δεδομένα σας. Χωρίς διαφημίσεις, χωρίς παρακολούθηση, χωρίς συνδρομές.
+        Τα οικονομικά σας δεδομένα μένουν στη συσκευή σας και, αν έχετε λογαριασμό, στον δικό σας χώρο στη βάση μας στην ΕΕ. Κανένας άλλος χρήστης, καμία τράπεζα και κανένας διαφημιστής δεν έχει πρόσβαση. Χωρίς διαφημίσεις, χωρίς παρακολούθηση, χωρίς υποχρεωτική συνδρομή.
       </p>
 
       <div class="trust-badges-bar">
@@ -1332,7 +1332,7 @@
               <div class="diag-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
               </div>
-              <span class="diag-status-pill">100% Client-Side</span>
+              <span class="diag-status-pill">Local-First</span>
             </div>
             <h4>Local-First Device Vault</h4>
             <p>Όλες οι συναλλαγές, οι σημειώσεις και οι προϋπολογισμοί αποθηκεύονται πρώτα στο IndexedDB της συσκευής σας.</p>
@@ -1348,7 +1348,7 @@
               <strong style="color: #34D399;">100% Πλήρης</strong>
             </div>
             <div class="diag-metric-row">
-              <span>Telemetries / Trackers:</span>
+              <span>Ad Trackers:</span>
               <strong>0 (Μηδέν)</strong>
             </div>
           </div>
@@ -1377,8 +1377,8 @@
               <strong style="color: #C4B5FD;">Strict Row Isolation (RLS)</strong>
             </div>
             <div class="diag-metric-row">
-              <span>AI Data Retention:</span>
-              <strong>0 ημέρες (Zero Retention)</strong>
+              <span>Φωτογραφίες AI:</span>
+              <strong>Δεν αποθηκεύονται</strong>
             </div>
           </div>
         </div>
@@ -1424,7 +1424,7 @@
           </div>
           <h3>2. Row-Level Security &amp; Κρυπτογραφημένος Συγχρονισμός</h3>
           <p>
-            Ο συγχρονισμός προστατεύεται από αυστηρό Row-Level Security (RLS) και TLS 1.3 κρυπτογράφηση. Κάθε εγγραφή συνδέεται μοναδικά με το κρυπτογραφικό ID του χρήστη — κανένας τρίτος δεν μπορεί να δει τα δεδομένα σας.
+            Ο συγχρονισμός προστατεύεται από αυστηρό Row-Level Security (RLS) και TLS 1.3 κρυπτογράφηση. Κάθε εγγραφή συνδέεται μοναδικά με το ID του χρήστη — κανένας άλλος χρήστης δεν μπορεί να δει τα δεδομένα σας.
           </p>
         </div>
         <div class="pillar-tags">
@@ -1441,17 +1441,17 @@
             <div class="pillar-icon-wrapper">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1-4-10z"></path></svg>
             </div>
-            <span class="pillar-badge">ZERO RETENTION</span>
+            <span class="pillar-badge">MINIMAL DATA</span>
           </div>
-          <h3>3. AI Vision με Μηδενική Διατήρηση Δεδομένων</h3>
+          <h3>3. AI &amp; Αυτόματη Καταγραφή: Μόνο Ό,τι Χρειάζεται</h3>
           <p>
-            Όταν σαρώνετε αποδείξεις, η εικόνα επεξεργάζεται σε απομονωμένο περιβάλλον μνήμης αποκλειστικά για την εξαγωγή του ποσού. Η φωτογραφία δεν αποθηκεύεται σε μόνιμους διακομιστές και δεν χρησιμοποιείται ποτέ για εκπαίδευση μοντέλων.
+            Όταν σαρώνετε μια απόδειξη, η φωτογραφία στέλνεται στη Google (Gemini) μόνο για να βρεθεί το ποσό, και εμείς δεν την αποθηκεύουμε. Η αυτόματη καταγραφή (Android, μόνο αν την ενεργοποιήσετε) διαβάζει μόνο τις ειδοποιήσεις των εφαρμογών των τραπεζών: κρατάμε την κίνηση που προκύπτει, όχι το κείμενο της ειδοποίησης. Δεν ζητάμε ποτέ κωδικούς e-banking.
           </p>
         </div>
         <div class="pillar-tags">
-          <span class="pillar-tag-item">In-Memory OCR</span>
-          <span class="pillar-tag-item">Zero Cloud Storage</span>
-          <span class="pillar-tag-item">No Model Training</span>
+          <span class="pillar-tag-item">Χωρίς αποθήκευση φωτογραφιών</span>
+          <span class="pillar-tag-item">Μόνο ειδοποιήσεις τραπεζών</span>
+          <span class="pillar-tag-item">Χωρίς κωδικούς e-banking</span>
         </div>
       </div>
 
@@ -1466,7 +1466,7 @@
           </div>
           <h3>4. Μηδενικές Διαφημίσεις &amp; Πλήρης Φορητότητα</h3>
           <p>
-            Το επιχειρηματικό μας μοντέλο βασίζεται στην πώληση της εφαρμογής (Lifetime PRO). Δεν πουλάμε και δεν ενοικιάζουμε ποτέ δεδομένα. Μπορείτε ανά πάσα στιγμή να εξάγετε όλα τα δεδομένα σας σε Excel/CSV ή να διαγράψετε οριστικά τα πάντα με 1 κλικ.
+            Το επιχειρηματικό μας μοντέλο βασίζεται στις αγορές μέσα στην εφαρμογή (PRO με μία πληρωμή, AI Plus με συνδρομή). Δεν πουλάμε και δεν ενοικιάζουμε ποτέ δεδομένα. Μπορείτε ανά πάσα στιγμή να εξάγετε όλα τα δεδομένα σας σε Excel/CSV ή να διαγράψετε οριστικά τα πάντα με 1 κλικ.
           </p>
         </div>
         <div class="pillar-tags">
@@ -1515,7 +1515,7 @@
             </tr>
             <tr>
               <td>Αποθήκευση Εικόνων Αποδείξεων</td>
-              <td><span class="comp-badge-good"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Zero Retention (Άμεση Διαγραφή)</span></td>
+              <td><span class="comp-badge-good"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Δεν αποθηκεύονται</span></td>
               <td><span class="comp-badge-bad">Μόνιμη αποθήκευση σε Cloud</span></td>
             </tr>
             <tr>
@@ -1555,8 +1555,17 @@
       btn.disabled = true;
       text.textContent = 'Επαλήθευση Τοπικού Sandbox...';
 
+      // A real check of this browser: encrypted connection and local storage.
+      let httpsOk = location.protocol === 'https:';
+      let storageOk = false;
+      try { localStorage.setItem('ba_sec_check', '1'); localStorage.removeItem('ba_sec_check'); storageOk = typeof indexedDB !== 'undefined'; } catch (e) { }
       setTimeout(() => {
-        text.textContent = '✓ Όλα τα συστήματα απομόνωσης & κρυπτογράφησης λειτουργούν κανονικά';
+        if (!httpsOk || !storageOk) {
+          text.textContent = !httpsOk ? '⚠ Η σύνδεση δεν είναι κρυπτογραφημένη (HTTPS)' : '⚠ Ο browser δεν επιτρέπει τοπική αποθήκευση';
+          btn.disabled = false;
+          return;
+        }
+        text.textContent = '✓ Η σύνδεση είναι κρυπτογραφημένη (HTTPS) και η τοπική αποθήκευση λειτουργεί';
         btn.style.borderColor = 'rgba(16, 185, 129, 0.6)';
         btn.style.background = 'rgba(16, 185, 129, 0.12)';
         btn.disabled = false;
@@ -1616,5 +1625,9 @@
   </script>
 
 <script src="/js/siteVisit.js" defer></script>
+<!-- English for visitors who use it (js/siteI18n.js) -->
+<script src="/js/site-en/common.js"></script>
+<script src="/js/site-en/security.js"></script>
+<script src="/js/siteI18n.js"></script>
 </body>
 </html>

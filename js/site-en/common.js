@@ -1,0 +1,26 @@
+/* English for the menu and footer shared by the website pages (see js/siteI18n.js). */
+window.BA_SITE_EN_COMMON = {
+  'Δυνατότητες': 'Features',
+  'Αυτόματη Καταγραφή & AI': 'Auto-recording & AI',
+  'Ειδοποιήσεις τραπεζών & σάρωση αποδείξεων': 'Bank notifications & receipt scanning',
+  'Ημερήσιο όριο & πρόβλεψη λογαριασμών': 'Daily limit & bill forecast',
+  'Κοινό Ταμείο Ζευγαριών': 'Shared Budget for Couples',
+  'Συγχρονισμός εξόδων σε πραγματικό χρόνο': 'Expenses synced in real time',
+  'Δείκτης οικονομικής υγείας 0-100': 'Financial health score 0-100',
+  'Εργαλεία & Quiz': 'Tools & Quiz',
+  'Ασφάλεια': 'Security',
+  'Τιμολόγηση': 'Pricing',
+  'Είσοδος': 'Sign in',
+  'ΔΥΝΑΤΟΤΗΤΕΣ': 'FEATURES',
+  'ΣΕΛΙΔΕΣ': 'PAGES',
+  'Οδηγοί & Άρθρα': 'Guides & Articles',
+  'Λήψη Android App (APK)': 'Download Android App (APK)',
+  'Live Demo (χωρίς λογαριασμό)': 'Live Demo (no account)',
+  'Είσοδος στην Εφαρμογή': 'Sign in to the App',
+  'PRO 14,99 € μία φορά': 'PRO €14.99 one-time',
+  '© 2026 Budget Assistant. Όλα τα δικαιώματα διατηρούνται.': '© 2026 Budget Assistant. All rights reserved.',
+  'Γλώσσα / Language': 'Language',
+  'Μενού': 'Menu',
+  'Μενού Πλοήγησης': 'Navigation menu',
+  'Κλείσιμο Μενού': 'Close menu'
+};
