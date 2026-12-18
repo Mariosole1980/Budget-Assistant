@@ -1003,6 +1003,22 @@
       <!-- Wallet Switcher Removed (Unified Wallet Mode) -->
 
       <div class="header-actions">
+        <!-- EL / EN switch: web only (the installed app keeps it in Settings) -->
+        <div class="header-lang-seg" id="header-lang-seg" role="group" aria-label="Language">
+          <button type="button" id="header-lang-el" class="active" aria-pressed="true" onclick="chooseLanguage('el')">EL</button>
+          <button type="button" id="header-lang-en" aria-pressed="false" onclick="chooseLanguage('en')">EN</button>
+        </div>
+        <script>
+          (function () {
+            var seg = document.getElementById('header-lang-seg');
+            var c = window.Capacitor;
+            if (c && typeof c.isNativePlatform === 'function' && c.isNativePlatform()) { seg.parentNode.removeChild(seg); return; }
+            var l = 'el';
+            try { l = (window.__BA_GEO && window.__BA_GEO.lang && localStorage.getItem('app_lang_user_set') !== 'true') ? window.__BA_GEO.lang : (localStorage.getItem('app_lang') || 'el'); } catch (e) { }
+            document.getElementById('header-lang-el').classList.toggle('active', l === 'el');
+            document.getElementById('header-lang-en').classList.toggle('active', l === 'en');
+          })();
+        </script>
         <!-- Compact Glowing Demo Mode Badge -->
         <div data-i18n-title="ui_demo_exit_title" id="header-demo-badge" class="header-demo-badge" onclick="handleHeaderDemoClick()"
           title="Δοκιμαστική Λειτουργία (Demo) - Πατήστε για έξοδο" style="display: none;">
@@ -7442,8 +7458,8 @@
           <div id="auth-forms-container">
             <!-- Language Selector -->
             <div class="auth-lang-selector">
-              <button type="button" class="lang-pill active" id="auth-lang-el" onclick="applyLanguage('el')">🇬🇷 EL</button>
-              <button type="button" class="lang-pill" id="auth-lang-en" onclick="applyLanguage('en')">🇬🇧 EN</button>
+              <button type="button" class="lang-pill active" id="auth-lang-el" onclick="chooseLanguage('el')">🇬🇷 EL</button>
+              <button type="button" class="lang-pill" id="auth-lang-en" onclick="chooseLanguage('en')">🇬🇧 EN</button>
             </div>
 
             <div class="auth-header">

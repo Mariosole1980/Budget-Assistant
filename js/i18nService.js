@@ -21,6 +21,7 @@
     root.applyLanguage = root.I18nService.applyLanguage;
     root.updateOTADiagnostic = root.I18nService.updateOTADiagnostic;
     root.toggleLanguageSetting = root.I18nService.toggleLanguageSetting;
+    root.chooseLanguage = root.I18nService.chooseLanguage;
     root.detectGeoLanguage = root.I18nService.detectGeoLanguage;
     root.formatGreekDateTime = root.I18nService.formatGreekDateTime;
   }
@@ -284,6 +285,16 @@
       authLangEn.classList.toggle('active', lang === 'en');
     }
 
+    // Web header EL / EN buttons
+    const hdrEl = document.getElementById('header-lang-el');
+    const hdrEn = document.getElementById('header-lang-en');
+    if (hdrEl && hdrEn) {
+      hdrEl.classList.toggle('active', lang === 'el');
+      hdrEn.classList.toggle('active', lang === 'en');
+      hdrEl.setAttribute('aria-pressed', String(lang === 'el'));
+      hdrEn.setAttribute('aria-pressed', String(lang === 'en'));
+    }
+
     // Update Header Language Button flag and label
     const headerFlag = document.getElementById('header-lang-flag');
     const headerLabel = document.getElementById('header-lang-label');
@@ -350,6 +361,17 @@
     diag.style.display = 'block';
   }
 
+  // EL / EN buttons (web header, sign-in card): a choice the person made, so it is
+  // remembered and wins over the language picked from their country.
+  function chooseLanguage(lang) {
+    if (lang !== 'el' && lang !== 'en') return;
+    if (getState().lang === lang) {
+      try { localStorage.setItem('app_lang_user_set', 'true'); localStorage.setItem('app_lang', lang); } catch (_) { }
+      return;
+    }
+    toggleLanguageSetting();
+  }
+
   function toggleLanguageSetting() {
     const appState = getState();
     const nextLang = appState.lang === 'el' ? 'en' : 'el';
@@ -374,6 +396,9 @@
         return;
       }
     } catch (_) { }
+
+    // Already decided from the page the server sent (window.__BA_GEO): nothing to look up.
+    if (typeof window !== 'undefined' && window.__BA_GEO && window.__BA_GEO.lang) return;
 
     try {
       const fetchFn = typeof fetch === 'function' ? fetch : (typeof window !== 'undefined' ? window.fetch : null);
@@ -426,6 +451,7 @@
     restoreAfterLanguageReload: restoreAfterLanguageReload,
     updateOTADiagnostic: updateOTADiagnostic,
     toggleLanguageSetting: toggleLanguageSetting,
+    chooseLanguage: chooseLanguage,
     detectGeoLanguage: detectGeoLanguage,
     formatGreekDateTime: formatGreekDateTime
   };

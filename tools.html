@@ -1872,7 +1872,9 @@
     }
 
     (function initLandingLang() {
-      const saved = localStorage.getItem('app_lang') || (navigator.language?.startsWith('el') ? 'el' : 'en');
+      const userSet = localStorage.getItem('app_lang_user_set') === 'true';
+      const geo = window.__BA_GEO && window.__BA_GEO.lang;
+      const saved = (userSet && localStorage.getItem('app_lang')) || geo || localStorage.getItem('app_lang') || (navigator.language?.startsWith('el') ? 'el' : 'en');
       document.getElementById('landing-lang-el')?.classList.toggle('active', saved === 'el');
       document.getElementById('landing-lang-en')?.classList.toggle('active', saved === 'en');
     })();

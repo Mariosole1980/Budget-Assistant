@@ -101,6 +101,11 @@
   let saved = null, userSet = false;
   try { saved = localStorage.getItem('app_lang'); userSet = localStorage.getItem('app_lang_user_set') === 'true'; } catch (e) {}
   if (userSet && saved) { apply(saved); }
+  else if (window.__BA_GEO && window.__BA_GEO.lang) {
+    // Decided by the server from the visitor's country: no Greek flash for visitors abroad.
+    try { localStorage.setItem('app_lang', window.__BA_GEO.lang); } catch (e) {}
+    if (window.__BA_GEO.lang === 'en') apply('en');
+  }
   else {
     fetch('/api/geo', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
       const lang = (d && d.recommendedLang) || ((navigator.language || '').startsWith('el') ? 'el' : 'en');

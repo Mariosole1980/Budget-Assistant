@@ -434,6 +434,13 @@ const state = {
     if (localStorage.getItem('app_lang_user_set') === 'true' && localStorage.getItem('app_lang')) {
       return localStorage.getItem('app_lang');
     }
+    // The website puts the visitor's language in the page (from their country), so the
+    // web app opens in it straight away instead of reloading after a lookup.
+    const geo = typeof window !== 'undefined' && window.__BA_GEO && window.__BA_GEO.lang;
+    if (geo === 'el' || geo === 'en') {
+      try { localStorage.setItem('app_lang', geo); } catch (_) { }
+      return geo;
+    }
     const saved = localStorage.getItem('app_lang');
     if (saved) return saved;
     const isGreekBrowser = (navigator.language || navigator.userLanguage || '').toLowerCase().startsWith('el');
@@ -633,6 +640,7 @@ function getActiveBuildLabel() {
 function applyLanguage(lang, opts) { return I18nService.applyLanguage(lang, opts); }
 function updateOTADiagnostic() { return I18nService.updateOTADiagnostic(); }
 function toggleLanguageSetting() { return I18nService.toggleLanguageSetting(); }
+function chooseLanguage(lang) { return I18nService.chooseLanguage(lang); }
 function detectGeoLanguage() { return I18nService.detectGeoLanguage(); }
 function formatGreekDateTime(dateStr) { return I18nService.formatGreekDateTime(dateStr); }
 
@@ -643,6 +651,7 @@ window.getActiveBuildLabel = getActiveBuildLabel;
 window.applyLanguage = applyLanguage;
 window.updateOTADiagnostic = updateOTADiagnostic;
 window.toggleLanguageSetting = toggleLanguageSetting;
+window.chooseLanguage = chooseLanguage;
 window.detectGeoLanguage = detectGeoLanguage;
 window.formatGreekDateTime = formatGreekDateTime;
 // evaluateCalcBuffer → extracted to js/calcKeypad.js (Phase 2, Extraction 1)

@@ -12,3 +12,15 @@ test('budgetassistant.org pages go to www; api, www and other hosts stay', async
   assert.equal(wwwRedirect(new Request('https://www.budgetassistant.org/app')), null);
   assert.equal(wwwRedirect(new Request('https://budget-assistant-pwa.pages.dev/app')), null);
 });
+
+test('visitor language comes from the country: Greek for GR/CY, English abroad', async () => {
+  const { geoLang, geoScript } = await import('../functions/_middleware.js');
+  assert.equal(geoLang('GR'), 'el');
+  assert.equal(geoLang('cy'), 'el');
+  assert.equal(geoLang('DE'), 'en');
+  assert.equal(geoLang('US'), 'en');
+  assert.equal(geoLang(''), 'el');
+  assert.equal(geoLang('XX1'), 'el');
+  assert.equal(geoScript('DE'), '<script>window.__BA_GEO={country:"DE",lang:"en"};</script>');
+  assert.equal(geoScript('"><img>'), '<script>window.__BA_GEO={country:"",lang:"el"};</script>');
+});
