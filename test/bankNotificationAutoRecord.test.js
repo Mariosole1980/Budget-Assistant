@@ -766,3 +766,51 @@ test('PayPal and Klarna: amount in the title, name in the text (real PayPal layo
   const upcoming = Parser.classifyForAutoRecord({ packageName: KLARNA, title: 'Upcoming payment €25.00 EUR', text: 'to Zalando tomorrow' });
   assert.equal(upcoming.ok, false);
 });
+
+// ATM withdrawals: money moves from the bank to the wallet, it is not spent.
+test('an ATM withdrawal is recorded as a transfer to the Cash account', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({
+    accounts: [
+      { name: 'Μετρητά', type: 'cash', is_active: true },
+      { name: 'Eurobank Λογαριασμός', type: 'bank', is_active: true }
+    ],
+    categories: [{ name: '📦 Διάφορα', type: 'expense' }]
+  });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({
+    text: 'Ανάληψη μετρητών ποσού 50,00 EUR από ATM EUROBANK. Διαθέσιμο υπόλοιπο: 1.234,56 EUR'
+  }));
+  assert.equal(r.recorded, true);
+  const row = log.inserts[0];
+  assert.equal(row.type, 'transfer');
+  assert.equal(row.category, 'ΜΕΤΑΦΟΡΑ');
+  assert.equal(row.account_from, 'Eurobank Λογαριασμός');
+  assert.equal(row.account_to, 'Μετρητά');
+  assert.equal(row.amount, 50);
+  assert.equal(r.transaction.account_from, 'Eurobank Λογαριασμός → Μετρητά');
+  assert.equal(r.transaction.shared, undefined);
+});
+
+test('a withdrawal stays an expense when the user chose so, or has no Cash account', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const text = 'Ανάληψη μετρητών ποσού 50,00 EUR από ATM EUROBANK';
+  const chose = fakeSupabase({
+    accounts: [{ name: 'Μετρητά', type: 'cash' }, { name: 'Eurobank', type: 'bank' }],
+    profiles: [{ family_id: null, premium_active: true, auto_record_withdrawals: 'expense' }]
+  });
+  await ingestBankNotification(DB, USER, sampleNotification({ text }));
+  assert.equal(chose.inserts[0].type, 'expense');
+
+  const noCash = fakeSupabase({ accounts: [{ name: 'Eurobank', type: 'bank' }] });
+  await ingestBankNotification(DB, USER, sampleNotification({ text }));
+  assert.equal(noCash.inserts[0].type, 'expense');
+});
+
+test('ordinary card purchases are not taken for withdrawals', async () => {
+  const P = require('../js/bankNotificationParser.js');
+  const p = (t) => P.parse({ packageName: 'com.EurobankEFG', title: 'Eurobank', text: t });
+  assert.equal(p('Ανάληψη 40,00 € από ATM ΠΕΙΡΑΙΩΣ').isCashWithdrawal, true);
+  assert.equal(p('Cash withdrawal of €50.00 at Euronet ATM').isCashWithdrawal, true);
+  assert.equal(p('Αγορά 15,50 EUR στην επιχείρηση SKLAVENITIS').isCashWithdrawal, false);
+  assert.equal(p('Κατάθεση 100,00 € σε ATM').isCashWithdrawal, false, 'a deposit is income');
+});

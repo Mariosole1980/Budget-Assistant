@@ -200,6 +200,15 @@
     return 'expense';
   }
 
+  // Cash out of the account at an ATM ("Ανάληψη μετρητών", "Cash withdrawal").
+  // Money moving to the wallet, not spent: recorded as a transfer to Cash
+  // unless the user chose to keep withdrawals as expenses.
+  function isCashWithdrawal(text, type) {
+    if (type !== 'expense') return false;
+    var norm = normalizeText(text);
+    return /(αναληψ|withdrawal|withdrew|\batm\b)/.test(norm);
+  }
+
   /**
    * Extracts clean merchant / payee name from notification text.
    */
@@ -526,6 +535,7 @@
       merchant: merchant,
       cardSuffix: cardSuffix,
       suggestedCategory: category,
+      isCashWithdrawal: isCashWithdrawal(fullContent, type),
       rawTitle: title,
       rawText: text,
       timestamp: rawNotification.timestamp || Date.now()
@@ -613,6 +623,7 @@
     parseKlarna: parseKlarna,
     detectBank: detectBank,
     detectTransactionType: detectTransactionType,
+    isCashWithdrawal: isCashWithdrawal,
     extractMerchant: extractMerchant,
     extractCardSuffix: extractCardSuffix,
     predictCategory: predictCategory,

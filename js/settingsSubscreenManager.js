@@ -221,6 +221,7 @@ window.onSubscreenShow_preferences = function () {
   const bankNotificationsEnabled = localStorage.getItem('bank_notifications_reader_enabled') === 'true';
   const bankNotificationsCheckbox = document.getElementById('settings-bank-notifications-toggle');
   if (bankNotificationsCheckbox) bankNotificationsCheckbox.checked = bankNotificationsEnabled;
+  if (typeof window.renderWithdrawalSetting === 'function') window.renderWithdrawalSetting();
 
   const langVal = document.getElementById('lang-setting-val');
   if (langVal) langVal.textContent = state.lang === 'en' ? '🇬🇧 English' : '🇬🇷 Ελληνικά';

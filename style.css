@@ -15798,3 +15798,8 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
 .fm .fm-btn-ghost, .iv .fm-btn-ghost { border: 1px solid rgba(148,163,184,0.35) !important; background: transparent !important; }
 .chart-center-val { transition: opacity 0.15s ease; }
 .chart-center-val.is-dimmed { opacity: 0; animation: none; visibility: hidden; }
+/* ATM withdrawals setting (Ειδοποιήσεις) */
+.wd-seg { display: flex; background: rgba(0,0,0,0.22); border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 12px; padding: 3px; gap: 3px; }
+.wd-seg button { flex: 1; border: 0 !important; background: transparent; color: var(--text-muted); font-size: 12.5px !important; font-weight: 600; padding: 9px 6px !important; border-radius: 9px; cursor: pointer; min-height: 0 !important; }
+.wd-seg button.on { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+.wd-seg #wd-mode-transfer { flex: 1.6; white-space: nowrap; }

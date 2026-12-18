@@ -125,6 +125,7 @@ window.onSubscreenShow_notifications = function () {
   const bankNotificationsEnabled = localStorage.getItem('bank_notifications_reader_enabled') === 'true';
   const bankNotificationsCheckbox = document.getElementById('settings-bank-notifications-toggle');
   if (bankNotificationsCheckbox) bankNotificationsCheckbox.checked = bankNotificationsEnabled;
+  if (typeof window.renderWithdrawalSetting === 'function') window.renderWithdrawalSetting();
 
   if (typeof window.renderNotificationHistory === 'function') {
     window.renderNotificationHistory();
@@ -584,6 +585,54 @@ window.toggleBankNotifications = function (checked) {
     if (typeof showSyncToast === 'function') {
       showSyncToast(isEl ? '✕ Αυτόματη καταγραφή τραπεζών απενεργοποιήθηκε' : '✕ Bank notifications auto-capture disabled', 2000);
     }
+  }
+};
+
+// ATM withdrawals from bank notifications: a transfer to the Cash account
+// (default) or an expense. Stored on the profile, where the server that
+// records notifications reads it; kept locally too for the screen.
+var WITHDRAWAL_MODE_KEY = 'auto_record_withdrawals';
+function currentWithdrawalMode() {
+  var fromProfile = state && state.userProfile && state.userProfile.auto_record_withdrawals;
+  var v = fromProfile || localStorage.getItem(WITHDRAWAL_MODE_KEY);
+  return v === 'expense' ? 'expense' : 'transfer';
+}
+function wdText(key) {
+  var lang = state && state.lang === 'en' ? 'en' : 'el';
+  var t = typeof TRANSLATIONS !== 'undefined' ? TRANSLATIONS : window.TRANSLATIONS;
+  return (t && t[lang] && t[lang][key]) || (t && t.el && t.el[key]) || key;
+}
+window.renderWithdrawalSetting = function () {
+  var mode = currentWithdrawalMode();
+  ['transfer', 'expense'].forEach(function (m) {
+    var b = document.getElementById('wd-mode-' + m);
+    if (!b) return;
+    b.classList.toggle('on', m === mode);
+    b.setAttribute('aria-checked', m === mode ? 'true' : 'false');
+  });
+  var hint = document.getElementById('wd-mode-hint');
+  if (hint) {
+    hint.textContent = wdText(mode === 'expense' ? 'withdrawals_hint_expense' : 'withdrawals_hint_transfer');
+  }
+};
+window.setWithdrawalRecording = async function (mode) {
+  mode = mode === 'expense' ? 'expense' : 'transfer';
+  var previous = currentWithdrawalMode();
+  localStorage.setItem(WITHDRAWAL_MODE_KEY, mode);
+  if (state && state.userProfile) state.userProfile.auto_record_withdrawals = mode;
+  window.renderWithdrawalSetting();
+  if (!state || !state.supabaseClient || !state.currentUser) return;
+  try {
+    var res = await state.supabaseClient.from('profiles')
+      .update({ auto_record_withdrawals: mode })
+      .eq('id', state.currentUser.id);
+    if (res && res.error) throw res.error;
+  } catch (e) {
+    console.warn('[Withdrawals] could not save the setting:', e);
+    localStorage.setItem(WITHDRAWAL_MODE_KEY, previous);
+    if (state.userProfile) state.userProfile.auto_record_withdrawals = previous;
+    window.renderWithdrawalSetting();
+    if (typeof showSyncToast === 'function') showSyncToast(wdText('withdrawals_save_failed'), 3000);
   }
 };
 

@@ -124,6 +124,15 @@ export function resolveAccountName(accounts, parsed) {
   return (parsed && parsed.bank) || 'Τράπεζα';
 }
 
+/** The user's Cash account for ATM withdrawals, or null when they have none. */
+export function resolveCashAccountName(accounts, fromName) {
+  const active = (Array.isArray(accounts) ? accounts : []).filter(a => a && a.name && a.is_active !== false && a.name !== fromName);
+  const byType = active.find(a => a.type === 'cash');
+  if (byType) return byType.name;
+  const byName = active.find(a => /μετρητ|cash/.test(normalizeKey(a.name)));
+  return byName ? byName.name : null;
+}
+
 // The parser and inferCategoryFromDescription speak the app's default
 // category names. A user who made their own categories ('🛒 ΔΙΑΤΡΟΦΗ',
 // '🚇 ΜΕΤΑΚΙΝΗΣΗ') has none of those, so each default name also lists words
@@ -287,7 +296,10 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
   // Automatic recording is free for everyone (since v1826); from 2027-01 a free
   // household records 30 a month automatically, then suggests (see below).
   const profileBase = `${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=`;
-  const profileRes = await fetch(profileBase + 'family_id', { headers });
+  // auto_record_withdrawals: 'transfer' (default) or 'expense'. Read with a
+  // fallback so the ingest keeps working before the column exists.
+  let profileRes = await fetch(profileBase + 'family_id,auto_record_withdrawals', { headers });
+  if (!profileRes || !profileRes.ok) profileRes = await fetch(profileBase + 'family_id', { headers });
   const profiles = profileRes && profileRes.ok ? await profileRes.json().catch(() => []) : [];
   const me = (Array.isArray(profiles) && profiles[0]) || {};
   // Family members record shared transactions by default (the app's default view
@@ -341,6 +353,19 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
     status: 'active'
   };
   if (familyId) row.family_id = familyId;
+
+  // An ATM withdrawal moves money from the bank to the wallet; it becomes an
+  // expense only when the cash is spent. Recorded as a transfer to the user's
+  // Cash account unless they chose 'expense' or have no Cash account.
+  const withdrawalTo = parsed.isCashWithdrawal && me.auto_record_withdrawals !== 'expense'
+    ? resolveCashAccountName(accounts, row.account_from)
+    : null;
+  if (withdrawalTo) {
+    row.type = 'transfer';
+    row.category = 'ΜΕΤΑΦΟΡΑ';
+    row.account_to = withdrawalTo;
+    row.note = 'Ανάληψη ATM';
+  }
 
   // The same payment often arrives twice: the bank app posts a generic alert
   // ("Eurobank Συναλλαγή", no merchant) and a card alert with the merchant, or the
@@ -404,7 +429,9 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
   }
   const created = await insertRes.json();
   const tx = (Array.isArray(created) && created[0]) || row;
-  const shared = isSharedForSettleUp({ familyId, accounts, categories, account: row.account_from, category: row.category, type: row.type });
+  const shared = row.type === 'transfer'
+    ? undefined
+    : isSharedForSettleUp({ familyId, accounts, categories, account: row.account_from, category: row.category, type: row.type });
   return {
     recorded: true,
     reason: 'OK',
@@ -418,6 +445,13 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
       note: tx.note,
       category: tx.category,
       account_from: tx.account_from,
+      // The phone's "recorded" notification and the in-app toast only display
+      // these fields, so a withdrawal reads "Eurobank → Μετρητά".
+      ...(row.type === 'transfer' ? {
+        account_to: tx.account_to || row.account_to,
+        account_from: `${tx.account_from} → ${tx.account_to || row.account_to}`,
+        category: 'Μεταφορά · δεν μετράει στα έξοδα'
+      } : {}),
       family_id: tx.family_id || null,
       bank: parsed.bank,
       shared
