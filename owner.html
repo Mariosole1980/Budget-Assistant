@@ -79,7 +79,7 @@
     .col .bar.green { background: linear-gradient(180deg, #6ee7b7, #059669); }
     .col .bar.zero { background: rgba(255,255,255,0.06); }
     .col .num { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 14px; }
-    .col .d { font-size: 10px; color: var(--faint); }
+    .col .d { font-size: 10px; color: var(--faint); min-height: 14px; white-space: nowrap; }
     .col.today .d { color: var(--text); font-weight: 700; }
 
     /* Funnel */
@@ -203,7 +203,7 @@
     return '<div class="chart">' + days.map(function (d, i) {
       var v = d[key] || 0;
       var dt = new Date(d.day);
-      var label = i === last ? 'Σήμ.' : dt.getDate() + '/' + (dt.getMonth() + 1);
+      var label = i === last ? 'Σήμ.' : ((last - i) % 2 === 0 ? String(dt.getDate()) : '');
       return '<div class="col' + (i === last ? ' today' : '') + '"><span class="num">' + (v || '') + '</span><div class="bar ' + (v ? color : 'zero') + '" style="height:' + Math.max(2, Math.round((v / max) * 100)) + '%"></div><span class="d">' + label + '</span></div>';
     }).join('') + '</div>';
   }
@@ -223,7 +223,7 @@
 
   var PAGE_NAMES = { '/': 'Αρχική', '/landing': 'Αρχική', '/pricing': 'Τιμές', '/tools': 'Εργαλεία', '/health-quiz': 'Τεστ οικονομικής υγείας',
     '/security': 'Ασφάλεια', '/download': 'Λήψη', '/privacy': 'Απόρρητο', '/delete-account': 'Διαγραφή λογαριασμού', '/app': 'Εφαρμογή (web)', '/index': 'Εφαρμογή (web)' };
-  var COUNTRY = { GR: '🇬🇷 Ελλάδα', CY: '🇨🇾 Κύπρος', DE: '🇩🇪 Γερμανία', GB: '🇬🇧 Ην. Βασίλειο', US: '🇺🇸 ΗΠΑ', NL: '🇳🇱 Ολλανδία', FR: '🇫🇷 Γαλλία', IT: '🇮🇹 Ιταλία', BG: '🇧🇬 Βουλγαρία', '??': 'Άγνωστη' };
+  var COUNTRY = { GR: 'Ελλάδα', CY: 'Κύπρος', DE: 'Γερμανία', GB: 'Ηνωμένο Βασίλειο', US: 'ΗΠΑ', NL: 'Ολλανδία', FR: 'Γαλλία', IT: 'Ιταλία', BG: 'Βουλγαρία', AL: 'Αλβανία', RO: 'Ρουμανία', BE: 'Βέλγιο', SE: 'Σουηδία', '??': 'Άγνωστη' };
   var DEVICE = { mobile: '📱 Κινητό', desktop: '💻 Υπολογιστής', tablet: '📟 Tablet', other: 'Άλλο' };
   var SOURCE = { direct: 'Απευθείας / άγνωστο', 'google.com': 'Google', 'facebook.com': 'Facebook', 'instagram.com': 'Instagram', 'tiktok.com': 'TikTok', 'youtube.com': 'YouTube', 'play.google.com': 'Google Play', 't.co': 'X (Twitter)', 'bing.com': 'Bing' };
   var REASONS = {
@@ -339,10 +339,16 @@
       '</div>');
 
     // Users
-    var userRows = usage && usage.users && usage.users.length
-      ? '<div class="scroll"><div class="list">' + usage.users.map(function (x) {
-          return '<div class="row"><span class="k">' + esc(x.display_name || x.email || '—') + '<small>' + esc(x.email || '') + '</small></span>' +
-            (x.premium_active ? '<span class="pill gold">PRO</span>' : '<span class="pill gray">Δωρεάν</span>') + '</div>';
+    var PLAN = { founders: ['Founders', 'gold'], pro: ['PRO', 'gold'], legacy: ['Premium', 'gold'], trial: ['Δοκιμή', 'amber'], free: ['Δωρεάν', 'gray'] };
+    var people = m.people || [];
+    var userRows = people.length
+      ? '<div class="scroll"><div class="list">' + people.map(function (x) {
+          var p = PLAN[x.plan] || PLAN.free;
+          var bits = ['μπήκε ' + ago(x.created_at), 'τελ. κίνηση ' + ago(x.last_tx), n(x.tx_30d) + ' κινήσεις/30ημ.'];
+          if (x.auto_30d) bits.push(n(x.auto_30d) + ' αυτόματες');
+          if (x.in_family) bits.push('οικογένεια');
+          return '<div class="row"><span class="k">' + esc(x.name || x.email || '—') + '<small>' + esc(x.email || '') + ' · ' + bits.join(' · ') + '</small></span><span>' +
+            (x.ai_plus ? '<span class="pill amber">AI Plus</span> ' : '') + '<span class="pill ' + p[1] + '">' + p[0] + '</span></span></div>';
         }).join('') + '</div></div>'
       : '<div class="empty">Η λίστα χρηστών δεν φόρτωσε.</div>';
     html += section('users', 'Χρήστες', '',
@@ -352,7 +358,7 @@
         kpi(n(u.active_30d), 'Ενεργοί, 30 ημέρες', n(u.active_7d) + ' σε 7 ημέρες · ' + pct(u.active_30d, u.total) + ' όλων', 'c-green') +
         kpi(pct(u.cohort_30_60_still_active, u.cohort_30_60), 'Μένουν μετά από 1 μήνα', n(u.cohort_30_60_still_active) + ' από ' + n(u.cohort_30_60) + ' που μπήκαν πριν 30–60 ημέρες', '') +
       '</div>' +
-      '<div class="card" style="margin-top:12px"><h3><span>Όλοι οι χρήστες</span><span>' + n(usage && usage.users_count) + '</span></h3>' + userRows + '</div>');
+      '<div class="card" style="margin-top:12px"><h3><span>Όλοι οι χρήστες · πρώτα όσοι έγραψαν πρόσφατα</span><span>' + n(people.length || u.total) + '</span></h3>' + userRows + '</div>');
 
     // Money
     html += section('money', 'Πληρωμές', '',

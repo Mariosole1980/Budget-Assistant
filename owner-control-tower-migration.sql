@@ -153,6 +153,21 @@ BEGIN
                 FROM public.feedback f LEFT JOIN public.profiles p ON p.id = f.user_id
                 ORDER BY f.created_at DESC LIMIT 15) s), '[]'::jsonb)
         ),
+        'people', COALESCE((SELECT jsonb_agg(row_to_json(s)) FROM (
+            SELECT p.display_name AS name, p.email, p.created_at,
+                   (SELECT max(t.created_at) FROM public.transactions t WHERE t.user_id = p.id) AS last_tx,
+                   (SELECT count(*) FROM tx WHERE tx.user_id = p.id AND tx.created_at >= now() - interval '30 days') AS tx_30d,
+                   (SELECT count(*) FROM tx WHERE tx.user_id = p.id AND tx.bank_transaction_id LIKE 'notif:%' AND tx.created_at >= now() - interval '30 days') AS auto_30d,
+                   CASE WHEN p.pro_plan = 'founders' THEN 'founders'
+                        WHEN p.pro_until > now() THEN 'pro'
+                        WHEN p.premium_active IS TRUE THEN 'legacy'
+                        WHEN p.pro_trial_until > now() THEN 'trial'
+                        ELSE 'free' END AS plan,
+                   (p.ai_plus_until > now()) AS ai_plus,
+                   (p.family_id IS NOT NULL) AS in_family
+            FROM public.profiles p
+            ORDER BY (SELECT max(t.created_at) FROM public.transactions t WHERE t.user_id = p.id) DESC NULLS LAST, p.created_at DESC
+            LIMIT 300) s), '[]'::jsonb),
         'auto_record', jsonb_build_object(
             'recorded_today', (SELECT count(*) FROM tx WHERE bank_transaction_id LIKE 'notif:%' AND created_at >= date_trunc('day', now())),
             'recorded_7d', (SELECT count(*) FROM tx WHERE bank_transaction_id LIKE 'notif:%' AND created_at >= now() - interval '7 days'),
