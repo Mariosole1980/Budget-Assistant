@@ -141,19 +141,30 @@ function updateAmountCurrencySymbol() {
 // right next to the number ("0,00 €") instead of apart at the left edge.
 // Every writer sets input.value directly (keypad, edit, receipt scan, voice),
 // so the value setter of this one element is wrapped to re-fit after each write.
-let _amountMeasureCtx = null;
+// Measured with a hidden span that has the input's own font, so the width is
+// the one the screen really draws. The app font arrives from the web after the
+// first paint (display=swap): a canvas measure taken before that used the
+// narrower fallback font and the last digit was cut ("0,0").
+let _amountMeasureSpan = null;
 function fitAmountInputWidth(input) {
   if (!input || typeof window === 'undefined' || typeof document === 'undefined') return;
   const modal = document.getElementById('transaction-modal');
   if (!modal || !modal.classList.contains('tx-v2')) { input.style.width = ''; return; }
   try {
-    if (!_amountMeasureCtx) _amountMeasureCtx = document.createElement('canvas').getContext('2d');
+    if (!_amountMeasureSpan) {
+      _amountMeasureSpan = document.createElement('span');
+      _amountMeasureSpan.setAttribute('aria-hidden', 'true');
+      _amountMeasureSpan.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;padding:0;border:0;';
+      document.body.appendChild(_amountMeasureSpan);
+    }
     const cs = window.getComputedStyle(input);
-    const text = input.value || input.placeholder || '0,00';
-    _amountMeasureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const spacing = parseFloat(cs.letterSpacing) || 0;
-    const w = _amountMeasureCtx.measureText(text).width + spacing * text.length + 6;
-    input.style.width = Math.ceil(w) + 'px';
+    const s = _amountMeasureSpan.style;
+    s.fontFamily = cs.fontFamily; s.fontSize = cs.fontSize; s.fontWeight = cs.fontWeight;
+    s.fontStyle = cs.fontStyle; s.letterSpacing = cs.letterSpacing; s.fontFeatureSettings = cs.fontFeatureSettings;
+    _amountMeasureSpan.textContent = input.value || input.placeholder || '0,00';
+    const w = _amountMeasureSpan.getBoundingClientRect().width;
+    // A little room (about a tenth of a digit) so rounding never clips the last one.
+    input.style.width = Math.ceil(w + parseFloat(cs.fontSize) * 0.12 + 4) + 'px';
   } catch (_) {
     input.style.width = '';
   }
@@ -173,6 +184,8 @@ function installAmountAutoWidth(input) {
   input.addEventListener('input', () => fitAmountInputWidth(input));
   // Fonts load late on a cold start; re-fit once they are ready.
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitAmountInputWidth(input)).catch(() => {});
+  // …and again each time a font finishes loading (the amount font is fetched only once it is used).
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => fitAmountInputWidth(input));
   fitAmountInputWidth(input);
 }
 
