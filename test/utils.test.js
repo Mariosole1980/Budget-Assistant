@@ -143,3 +143,9 @@ test('generateUUID produces unique values', () => {
     for (let i = 0; i < 100; i++) set.add(generateUUID());
     assert.strictEqual(set.size, 100);
 });
+
+test('formatShortDate reads a YYYY-MM-DD text date as that local day', () => {
+  assert.equal(formatShortDate('2026-12-03'), '3.12.26');
+  assert.equal(formatShortDate('2026-01-31T10:00:00'), '31.1.26');
+  assert.equal(formatShortDate('not a date'), '');
+});
