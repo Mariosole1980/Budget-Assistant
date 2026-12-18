@@ -631,3 +631,116 @@ test('a card payment in a foreign currency is recorded in that currency', async 
   assert.equal(log.inserts[0].amount, 6.2);
   assert.equal(log.inserts[0].currency, 'USD');
 });
+
+// ---------------------------------------------------------------------------
+// Klarna app: paid instalments only, the shop as the note, no second row for
+// the bank's "KLARNA*ZALANDO" card line
+// ---------------------------------------------------------------------------
+const KLARNA = 'com.myklarnamobile';
+
+test('Klarna: the app is in the supported packages', () => {
+  assert.equal(Parser.BANK_PACKAGES[KLARNA], 'Klarna');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const java = fs.readFileSync(path.join(__dirname, '../android/app/src/main/java/com/budgetassistant/app/BankNotificationListenerService.java'), 'utf8');
+  assert.match(java, /"com\.myklarnamobile"/, 'the Android listener must pass Klarna notifications on');
+});
+
+test('Klarna: paid instalments in Greek and English are recorded as expenses with the shop', () => {
+  const cases = [
+    ['Klarna', 'Η πληρωμή σου 25,00 € στο Zalando ολοκληρώθηκε', 25, 'Zalando'],
+    ['Πληρωμή ολοκληρώθηκε', 'Πλήρωσες 25,00 € στο Zalando.', 25, 'Zalando'],
+    ['Klarna', 'Λάβαμε την πληρωμή σου 33,33 € για την αγορά σου από IKEA. Η επόμενη δόση 33,33 € θα χρεωθεί στις 15 Ιαν.', 33.33, 'IKEA'],
+    ['Klarna', 'Η δόση 12,50 € για το H&M πληρώθηκε.', 12.5, 'H&M'],
+    ['Payment successful', 'You paid €25.00 to Zalando', 25, 'Zalando'],
+    ['Klarna', "We've received your payment of €25.00 for Zalando. Your next payment of €25.00 is due on 15 Jan.", 25, 'Zalando'],
+    ['Purchase confirmed', 'Your purchase of €100.00 at Zalando is confirmed. Your first payment of €25.00 has been made.', 25, 'Zalando'],
+    ['Thanks for your payment!', '€1,250.00 paid to Apple Store', 1250, 'Apple Store']
+  ];
+  for (const [title, text, amount, shop] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName: KLARNA, title, text });
+    assert.equal(r.ok, true, `should record: ${text} (got ${r.reason})`);
+    assert.equal(r.parsed.type, 'expense', text);
+    assert.equal(r.parsed.amount, amount, text);
+    assert.equal(r.parsed.currency, 'EUR', text);
+    assert.equal(r.parsed.merchant, shop, text);
+    assert.equal(r.parsed.bank, 'Klarna', text);
+  }
+});
+
+test('Klarna: reminders, upcoming and failed instalments, purchases and refunds are skipped', () => {
+  const cases = [
+    ['Klarna', 'Η επόμενη δόση 25 € θα χρεωθεί αύριο', 'FUTURE_OR_REMINDER'],
+    ['Υπενθύμιση', 'Η δόση σου 25,00 € για το Zalando λήγει σε 3 ημέρες', 'FUTURE_OR_REMINDER'],
+    ['Klarna', 'Your next payment of €25.00 to Zalando is due tomorrow', 'FUTURE_OR_REMINDER'],
+    ['Klarna', "We'll collect €25.00 for your Zalando purchase on 15 Jan", 'FUTURE_OR_REMINDER'],
+    ['Klarna', 'Your payment of €25.00 to Zalando is overdue', 'FUTURE_OR_REMINDER'],
+    ['Payment failed', "We couldn't collect your payment of €25.00 for Zalando. Please update your card.", 'DECLINED'],
+    ['Klarna', 'Η πληρωμή σου 25,00 € στο Zalando απέτυχε', 'DECLINED'],
+    ['Klarna', 'Pay in 4 at Zalando: €100.00, 4 payments of €25.00', 'NOT_A_PAYMENT'],
+    ['Klarna', 'Your refund of €25.00 from Zalando has been registered', 'NOT_A_PAYMENT'],
+    ['Klarna', 'Get 10% cashback at Zalando this weekend', 'NO_AMOUNT']
+  ];
+  for (const [title, text, reason] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName: KLARNA, title, text });
+    assert.equal(r.ok, false, `must not record: ${text}`);
+    assert.equal(r.reason, reason, text);
+  }
+});
+
+test('Klarna: bank line "KLARNA*ZALANDO" and Klarna app "Zalando" are one payment', async () => {
+  const { isSameRecording, isKlarnaBankNote, isWalletBankNote } = await import('../functions/api/_bank_notification_ingest.js');
+  assert.equal(isKlarnaBankNote('KLARNA*ZALANDO'), true);
+  assert.equal(isKlarnaBankNote('Zalando'), false);
+  assert.equal(isWalletBankNote('PAYPAL *WOLT'), true);
+  assert.equal(isSameRecording('KLARNA ZALANDO', 'Zalando', true), true);
+  assert.equal(isSameRecording('Zalando', 'KLARNA*ZALANDO', true), true);
+  assert.equal(isSameRecording('KLARNA BANK AB', 'Zalando', true), true, 'bank line without the shop');
+  assert.equal(isSameRecording('KLARNA*ZALANDO', 'Klarna', true), true, 'Klarna alert without the shop');
+  assert.equal(isSameRecording('KLARNA*IKEA', 'Zalando', true), false, 'different shops stay two rows');
+});
+
+test('Klarna: a card alert "KLARNA*ZALANDO" from the bank parses to that note', () => {
+  const r = Parser.classifyForAutoRecord({ packageName: 'com.EurobankEFG', title: 'Eurobank', text: 'Αγορά 25,00 EUR στην επιχείρηση KLARNA*ZALANDO με την κάρτα ...1234' });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.parsed.merchant, 'KLARNA ZALANDO');
+});
+
+test('Klarna after the bank alert: no second row, the shop name replaces "KLARNA ZALANDO"', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const bankRow = { id: 'tx-bank', user_id: USER, note: 'KLARNA ZALANDO', amount: 25, type: 'expense', status: 'active', bank_transaction_id: 'notif:bank', created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString() };
+  const log = fakeSupabase({ transactions: [bankRow] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({
+    packageName: KLARNA, key: '0|' + KLARNA + '|7|null|1', title: 'Klarna', text: 'Η πληρωμή σου 25,00 € στο Zalando ολοκληρώθηκε', when: Date.now()
+  }));
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_MERGED');
+  assert.equal(log.inserts.length, 0);
+  assert.equal(log.patches[0].body.note, 'Zalando');
+});
+
+test('Bank alert after Klarna: no second row, the Klarna shop name stays', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const appRow = { id: 'tx-klarna', user_id: USER, note: 'Zalando', amount: 25, type: 'expense', status: 'active', bank_transaction_id: 'notif:klarna', created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString() };
+  const log = fakeSupabase({ transactions: [appRow] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({
+    key: '0|com.EurobankEFG|8|null|2', text: 'Αγορά 25,00 EUR στην επιχείρηση KLARNA*ZALANDO με την κάρτα ...1234', when: Date.now()
+  }));
+  assert.equal(r.recorded, false);
+  assert.equal(r.reason, 'DUPLICATE_SIMILAR');
+  assert.equal(log.inserts.length, 0);
+  assert.equal(log.patches.length, 0);
+});
+
+test('Klarna: a paid instalment with no matching bank row is recorded once', async () => {
+  const { ingestBankNotification } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({ transactions: [] });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({
+    packageName: KLARNA, key: '0|' + KLARNA + '|9|null|3', title: 'Payment successful', text: 'You paid €25.00 to Zalando', when: Date.now()
+  }));
+  assert.equal(r.recorded, true, r.reason);
+  assert.equal(log.inserts.length, 1);
+  assert.equal(log.inserts[0].type, 'expense');
+  assert.equal(log.inserts[0].amount, 25);
+  assert.equal(log.inserts[0].note, 'Zalando');
+});
