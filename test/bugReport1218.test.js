@@ -193,3 +193,10 @@ test('a hand-entered 6,20 € does not hide an auto-recorded 6,20 USD', async ()
   assert.equal(await findManualDuplicate(DB, {}, { userId: USER, amount: 6.2, type: 'expense', date: DAY, currency: 'USD' }), null);
   assert.equal((await findManualDuplicate(DB, {}, { userId: USER, amount: 6.2, type: 'expense', date: DAY, currency: 'EUR' })).id, 'm');
 });
+
+test('"με την κάρτα που λήγει σε 1234" is a card, not an expiry reminder', () => {
+  const P = require('../js/bankNotificationParser.js');
+  const c = (text) => P.classifyForAutoRecord({ packageName: 'com.EurobankEFG', title: 'Eurobank', text });
+  assert.equal(c('Ανάληψη 50,00 EUR στο ATM με την κάρτα σου που λήγει σε 1234').ok, true);
+  assert.equal(c('Η δόση 120,00 € λήγει σε 3 ημέρες').reason, 'FUTURE_OR_REMINDER');
+});

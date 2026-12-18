@@ -97,6 +97,10 @@
         <receiver
             android:name=".BankNotificationSplitReceiver"
             android:exported="false" />
+        <!-- "Ήταν έξοδο" of an ATM withdrawal recorded as a transfer to Cash -->
+        <receiver
+            android:name=".BankNotificationExpenseReceiver"
+            android:exported="false" />
         <!-- "Καταχώριση" / "Απόρριψη" of a payment past the free monthly auto-recordings -->
         <receiver
             android:name=".BankNotificationSuggestionReceiver"

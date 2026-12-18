@@ -814,3 +814,21 @@ test('ordinary card purchases are not taken for withdrawals', async () => {
   assert.equal(p('Αγορά 15,50 EUR στην επιχείρηση SKLAVENITIS').isCashWithdrawal, false);
   assert.equal(p('Κατάθεση 100,00 € σε ATM').isCashWithdrawal, false, 'a deposit is income');
 });
+
+test('"Ήταν έξοδο" turns a recorded withdrawal into an expense', async () => {
+  const { ingestBankNotification, convertWithdrawalToExpense } = await import('../functions/api/_bank_notification_ingest.js');
+  const log = fakeSupabase({
+    accounts: [{ name: 'Μετρητά', type: 'cash' }, { name: 'Eurobank', type: 'bank' }],
+    categories: [{ name: '🍔 Φαγητό', type: 'expense' }, { name: '📦 Διάφορα', type: 'expense' }]
+  });
+  const r = await ingestBankNotification(DB, USER, sampleNotification({ text: 'Ανάληψη μετρητών 50,00 EUR από ATM EUROBANK' }));
+  assert.equal(log.inserts[0].type, 'transfer');
+  const out = await convertWithdrawalToExpense(DB, USER, r.transaction.id);
+  assert.equal(out.converted, true);
+  const patch = log.patches[log.patches.length - 1];
+  assert.equal(patch.body.type, 'expense');
+  assert.equal(patch.body.category, '📦 Διάφορα');
+  assert.equal(patch.body.account_to, null);
+  assert.match(patch.query, /type=eq\.transfer/);
+  assert.equal(out.transaction.account_from, 'Eurobank');
+});

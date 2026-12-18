@@ -11,7 +11,7 @@
 // completed payment/deposit (see classifyForAutoRecord); everything else is
 // ignored with a reason. Re-deliveries are idempotent.
 import { validateRequest, getSupabaseServiceConfig } from './_security.js';
-import { verifyDeviceToken, ingestBankNotification, undoNotificationTransaction, setNotificationTransactionSplit } from './_bank_notification_ingest.js';
+import { verifyDeviceToken, ingestBankNotification, undoNotificationTransaction, setNotificationTransactionSplit, convertWithdrawalToExpense } from './_bank_notification_ingest.js';
 import { acceptSuggestion, dismissSuggestion } from './_auto_record_limit.js';
 
 function json(body, status, headers) {
@@ -42,6 +42,10 @@ export async function onRequestPost(context) {
     }
     if (body.action === 'split') {
       const result = await setNotificationTransactionSplit(db, device.userId, String(body.transactionId || ''), body.split);
+      return json({ ok: true, ...result }, 200);
+    }
+    if (body.action === 'as_expense') {
+      const result = await convertWithdrawalToExpense(db, device.userId, String(body.transactionId || ''));
       return json({ ok: true, ...result }, 200);
     }
     if (body.action === 'accept') {

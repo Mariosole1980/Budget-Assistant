@@ -559,7 +559,8 @@
     { reason: 'NEEDS_APPROVAL', re: /(εγκρινετε|εγκρινε |επιβεβαιωστε|επιβεβαιωσε |approve (?:this|the|your)|confirm (?:this|the|your)|tap to (?:approve|confirm)|πατηστε για (?:εγκριση|επιβεβαιωση))/ },
     // "δωρο" only as a word ("ΔΩΡΟΘΕΟΣ ΚΑΒΑ" is a shop); a percentage only next to a discount word.
     { reason: 'PROMOTION', re: /(προσφορα|κερδισ|διαγωνισμ|(?:^|[^α-ω])δωρ(?:ο|α|ου|ων)(?![α-ω])|earn |\bwin\b|offer|promo|invite|προσκαλεσ|επιτοκι|interest rate|cashback up to|\d+\s?%\s*(?:επιστροφ|εκπτωσ|cashback|off\b|discount))/ },
-    { reason: 'FUTURE_OR_REMINDER', re: /(θα χρεωθ|θα πιστωθ|υπενθυμισ|ληγει|ληξη|προθεσμια|πληρωτε|reminder|is due|due (?:on|date)|will be (?:charged|debited|credited)|upcoming|scheduled)/ }
+    // "με την κάρτα που λήγει σε 1234" names the card, it is not an expiry reminder.
+    { reason: 'FUTURE_OR_REMINDER', re: /(θα χρεωθ|θα πιστωθ|υπενθυμισ|ληγει(?! σε \d{4}\b)|ληξη(?! σε \d{4}\b)|προθεσμια|πληρωτε|reminder|is due|due (?:on|date)|will be (?:charged|debited|credited)|upcoming|scheduled)/ }
   ];
 
   var AUTO_RECORD_MOVEMENT = /(αγορα|χρεωση|χρεωθηκε|πληρωμη|πληρωσατε|πληρωσες|ξοδεψατε|ξοδεψες|εγκριση συναλλαγης|εγκεκριμενη συναλλαγη|συναλλαγη με (?:την )?καρτα|αναληψη|καταθεση|πιστωση|πιστωθηκε|μεταφορα|εμβασμα|ελαβες|ελαβατε|λαβατε|εστειλες|στειλατε|μισθοδοσια|επιστροφη χρηματων|spent|you paid|paid|payment|purchase|withdrawal|withdrew|received|you sent|sent you|transfer|refund|card transaction|contactless|charged|debited|credited)|(?:€|eur)\s?\d[\d.,]*\s+(?:at|στο|στη|στην|σε|προς)\s|\d[\d.,]*\s?(?:€|eur)\s+(?:at|στο|στη|στην|σε|προς)\s/;

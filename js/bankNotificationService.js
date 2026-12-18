@@ -154,7 +154,7 @@
 
   function formatRecordedLine(tx) {
     var amount = Math.abs(Number(tx.amount) || 0).toFixed(2).replace('.', ',');
-    var sign = tx.type === 'income' ? '+' : '−';
+    var sign = tx.type === 'income' ? '+' : (tx.type === 'transfer' ? '' : '−');
     var unit = (!tx.currency || tx.currency === 'EUR') ? '€' : String(tx.currency).toUpperCase();
     return sign + amount + ' ' + unit + (tx.note ? ' · ' + tx.note : '');
   }

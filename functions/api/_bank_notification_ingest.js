@@ -652,6 +652,46 @@ export async function setNotificationTransactionSplit(db, userId, transactionId,
 }
 
 /**
+ * "Ήταν έξοδο" from the notification: an ATM withdrawal recorded as a transfer
+ * to Cash becomes an expense from the bank account, in the user's "misc"
+ * expense category. Only transfer rows this feature created.
+ */
+export async function convertWithdrawalToExpense(db, userId, transactionId) {
+  if (!transactionId) return { converted: false };
+  const headers = sbHeaders(db.serviceRoleKey);
+  const profRes = await fetch(`${db.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&limit=1&select=family_id`, { headers });
+  const prof = profRes.ok ? ((await profRes.json().catch(() => []))[0] || {}) : {};
+  const familyId = prof.family_id || null;
+  const owner = familyId
+    ? `or=(user_id.eq.${encodeURIComponent(userId)},family_id.eq.${encodeURIComponent(familyId)})`
+    : `user_id=eq.${encodeURIComponent(userId)}`;
+  const catRes = await fetch(`${db.supabaseUrl}/rest/v1/categories?${owner}&select=name,type`, { headers });
+  const categories = catRes.ok ? await catRes.json().catch(() => []) : [];
+  const category = resolveCategoryName(categories, { type: 'expense', suggestedCategory: '📦 Διάφορα', merchant: 'ATM' });
+  const res = await fetch(
+    `${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(transactionId)}` +
+    `&user_id=eq.${encodeURIComponent(userId)}&bank_transaction_id=like.${encodeURIComponent(NOTIFICATION_ID_PREFIX)}*` +
+    '&status=eq.active&type=eq.transfer',
+    {
+      method: 'PATCH',
+      headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+      body: JSON.stringify({ type: 'expense', category, account_to: null, updated_at: new Date().toISOString() })
+    }
+  );
+  if (!res.ok) return { converted: false };
+  const rows = await res.json().catch(() => []);
+  const tx = Array.isArray(rows) && rows[0];
+  if (!tx) return { converted: false };
+  return {
+    converted: true,
+    transaction: {
+      id: tx.id, date: tx.date, type: tx.type, amount: tx.amount, currency: tx.currency,
+      note: tx.note, category: tx.category, account_from: tx.account_from, family_id: tx.family_id || null
+    }
+  };
+}
+
+/**
  * "Αναίρεση" from the notification: move the auto-recorded row to the app's
  * trash (status 'deleted', restorable). Only rows this feature created.
  */

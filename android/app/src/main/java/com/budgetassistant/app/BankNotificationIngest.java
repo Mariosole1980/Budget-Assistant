@@ -282,6 +282,34 @@ public final class BankNotificationIngest {
         }
     }
 
+    /**
+     * "Ήταν έξοδο": turn an ATM withdrawal recorded as a transfer to Cash into
+     * an expense. Returns the updated transaction, or null. Blocking.
+     */
+    public static JSONObject asExpense(Context context, String transactionId) {
+        SharedPreferences p = prefs(context);
+        String token = p.getString(KEY_TOKEN, "");
+        String baseUrl = p.getString(KEY_BASE_URL, "");
+        if (token.isEmpty() || baseUrl.isEmpty() || transactionId == null || transactionId.isEmpty()) return null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "as_expense");
+            body.put("transactionId", transactionId);
+            HttpResult res = post(baseUrl + "/api/bank-notification", token, body);
+            JSONObject json = res.json();
+            if (res.status != 200 || json == null || !json.optBoolean("converted", false)) return null;
+            JSONObject tx = json.optJSONObject("transaction");
+            JSONObject payload = new JSONObject();
+            payload.put("id", transactionId);
+            payload.put("splitChanged", true);
+            broadcastRecorded(context, payload);
+            return tx;
+        } catch (Exception e) {
+            Log.w(TAG, "As-expense failed: " + e.getMessage());
+            return null;
+        }
+    }
+
     /** Undo an auto-recorded transaction (moves it to the app's trash). Blocking. */
     public static boolean undo(Context context, String transactionId) {
         SharedPreferences p = prefs(context);
@@ -436,7 +464,8 @@ public final class BankNotificationIngest {
 
     static String formatAmount(JSONObject tx) {
         double amount = Math.abs(tx.optDouble("amount", 0));
-        String sign = "income".equals(tx.optString("type")) ? "+" : "−";
+        String type = tx.optString("type");
+        String sign = "income".equals(type) ? "+" : ("transfer".equals(type) ? "" : "−");
         String currency = tx.optString("currency", "EUR");
         String unit = (currency.isEmpty() || "EUR".equalsIgnoreCase(currency)) ? "€" : currency.toUpperCase(Locale.ROOT);
         return sign + String.format(Locale.GERMANY, "%.2f", amount) + " " + unit;
@@ -527,6 +556,13 @@ public final class BankNotificationIngest {
                 toggle.putExtra(BankNotificationSplitReceiver.EXTRA_SPLIT, !shared);
                 PendingIntent togglePi = PendingIntent.getBroadcast(context, notifId ^ 0x5a5a5a5a, toggle, flags);
                 builder.addAction(0, shared ? "Προσωπικό" : "Κοινό", togglePi);
+            }
+            // ATM withdrawal recorded as a transfer to Cash: one tap makes it an expense.
+            if (!txId.isEmpty() && "transfer".equals(tx.optString("type"))) {
+                Intent asExpense = new Intent(context, BankNotificationExpenseReceiver.class);
+                asExpense.putExtra(BankNotificationExpenseReceiver.EXTRA_TRANSACTION, tx.toString());
+                PendingIntent asExpensePi = PendingIntent.getBroadcast(context, notifId ^ 0x3c3c3c3c, asExpense, flags);
+                builder.addAction(0, "Ήταν έξοδο", asExpensePi);
             }
             if (!txId.isEmpty()) {
                 builder.addAction(0, "Αναίρεση", undoPi);
