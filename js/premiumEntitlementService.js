@@ -320,6 +320,17 @@
     if (t.transfer_id && uuidRegex.test(String(t.transfer_id))) dbTx.transfer_id = t.transfer_id;
     if (t.transfer_rate !== undefined && t.transfer_rate !== null) dbTx.transfer_rate = t.transfer_rate;
 
+    // «Ποιος χρωστάει» (settle-up-form-migration.sql): Κοινό/Προσωπικό, who
+    // paid, who shares it. Sent only when the transaction carries them.
+    if (t.split === true || t.split === false) dbTx.split = t.split;
+    if (t.paid_by !== undefined) dbTx.paid_by = (t.paid_by && uuidRegex.test(String(t.paid_by))) ? t.paid_by : null;
+    if (t.split_with !== undefined) {
+      dbTx.split_with = Array.isArray(t.split_with)
+        ? t.split_with.filter(function (x) { return uuidRegex.test(String(x)); })
+        : null;
+      if (dbTx.split_with && !dbTx.split_with.length) dbTx.split_with = null;
+    }
+
     if (t.created_at) dbTx.created_at = t.created_at;
     if (t.updated_at) dbTx.updated_at = t.updated_at;
     if (t.deleted_at) dbTx.deleted_at = t.deleted_at;

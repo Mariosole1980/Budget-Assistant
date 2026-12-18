@@ -638,6 +638,12 @@
         t.family_id = state.userProfile ? state.userProfile.family_id : null;
       }
 
+      // «Ποιος χρωστάει»: Κοινό/Προσωπικό, who paid and who shares it, only
+      // for what the user changed in the form (nothing when Settle-Up is off).
+      if (type === 'expense' && typeof SettleUpFormView !== 'undefined') {
+        Object.assign(t, SettleUpFormView.read());
+      }
+
       // Multi-currency: compute base-currency fields (amount_base, rate_to_base, base_currency).
       // Always computed so new transactions are consistent with the schema, even when the
       // feature flag is off (EUR → 1:1).

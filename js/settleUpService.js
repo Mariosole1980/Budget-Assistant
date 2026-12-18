@@ -5,9 +5,11 @@
  *  - Only shared expenses count: transaction.split, else the category's
  *    split_default, else shared.
  *  - Payments from a joint account (accounts.is_joint) create no debt.
- *  - The payer is transaction.paid_by, else whoever recorded it (user_id); for
- *    auto-recorded card payments that is the card holder.
- *  - Each expense is split by the family's ratio (default equal shares).
+ *  - The payer is transaction.paid_by (a participant chosen in the form), else
+ *    whoever recorded it (user_id); for auto-recorded card payments that is
+ *    the card holder.
+ *  - Each expense is split by the family's ratio (default equal shares), or
+ *    only among transaction.split_with when it names some participants.
  *  - The balance is cumulative from the tracking start date, so an unpaid
  *    amount carries over to the next month; recorded settlements reduce it.
  *
@@ -63,6 +65,27 @@
     return out;
   }
 
+  /**
+   * Each participant's share of one expense. Normally the family ratio; when the
+   * expense names who it is shared with (split_with, «Μοιράζεται με»), only
+   * those participants share it, by the same ratio between them.
+   */
+  function sharesFor(tx, members, ratio) {
+    var out = {};
+    var ids = Array.isArray(tx && tx.split_with) ? tx.split_with : null;
+    var subset = ids ? members.filter(function (m) { return ids.indexOf(m.id) !== -1; }) : [];
+    if (!ids || !subset.length || subset.length === members.length) {
+      members.forEach(function (m) { out[m.id] = ratio[m.id]; });
+      return out;
+    }
+    var sum = 0;
+    subset.forEach(function (m) { sum += ratio[m.id]; });
+    members.forEach(function (m) { out[m.id] = 0; });
+    subset.forEach(function (m) { out[m.id] = sum > 0 ? ratio[m.id] / sum : 1 / subset.length; });
+    Object.defineProperty(out, '_subset', { value: subset.map(function (m) { return m.id; }), enumerable: false });
+    return out;
+  }
+
   /** Is this expense shared? Transaction override → category default → shared. */
   function isSharedExpense(tx, categoryDefaults) {
     if (tx.split === true || tx.split === false) return tx.split;
@@ -109,7 +132,8 @@
       if (!tx || tx.type !== 'expense' || tx.status === 'deleted' || tx.is_demo) return;
       var d = dateOnly(tx.date);
       if (!d || d < start || d > bounds.end) return;
-      var payer = tx.paid_by || tx.user_id;
+      // Who paid: the member chosen in the form («Πλήρωσε»), else whoever recorded it.
+      var payer = (tx.paid_by && memberIds[tx.paid_by]) ? tx.paid_by : tx.user_id;
       var inMonth = d >= bounds.start;
       if (!memberIds[payer]) { if (inMonth && others[payer]) month.otherCount++; return; }
 
@@ -118,15 +142,16 @@
 
       var amt = Math.abs(toBase ? Number(toBase(tx)) : Number(tx.amount)) || 0;
       if (!amt) return;
+      var shares = sharesFor(tx, members, ratio);
       var target = inMonth ? net : netBefore;
       target[payer] += amt;
-      members.forEach(function (m) { target[m.id] -= amt * ratio[m.id]; });
+      members.forEach(function (m) { target[m.id] -= amt * shares[m.id]; });
       if (inMonth) {
         month.total += amt;
         month.sharedCount++;
         paidMonth[payer] += amt;
-        members.forEach(function (m) { shareMonth[m.id] += amt * ratio[m.id]; });
-        month.items.push({ id: tx.id, date: d, note: tx.note || tx.description || tx.category || '', category: tx.category || '', payerId: payer, account: tx.account_from || '', amount: round2(amt) });
+        members.forEach(function (m) { shareMonth[m.id] += amt * shares[m.id]; });
+        month.items.push({ id: tx.id, date: d, note: tx.note || tx.description || tx.category || '', category: tx.category || '', payerId: payer, account: tx.account_from || '', amount: round2(amt), withIds: shares._subset || null });
       }
     });
 
@@ -687,6 +712,90 @@
     }
   }
 
+  // ---------------- transaction form & list helpers ----------------
+
+  /**
+   * What the transaction form needs: null when Settle-Up is off, else the
+   * participants (me first), my id and the normalised family ratio.
+   */
+  var _ctxCache = null;
+  function formContext() {
+    // The transaction list asks once per row: reuse the answer for a moment.
+    var now = Date.now();
+    if (_ctxCache && now - _ctxCache.at < 1000) return _ctxCache.val;
+    var val = buildFormContext();
+    _ctxCache = { at: now, val: val };
+    return val;
+  }
+  function buildFormContext() {
+    if (!isEnabled()) return null;
+    var s = getSettings() || {};
+    var ids = participantIds(s);
+    var members = getMembers().filter(function (m) { return ids.indexOf(m.id) !== -1; });
+    var st = S();
+    return {
+      members: members,
+      myId: st.currentUser ? st.currentUser.id : null,
+      ratio: normalizeRatio(members, s.ratio)
+    };
+  }
+
+  /** The category's own Κοινό/Προσωπικό setting (true = shared). */
+  function categoryShared(categoryName) {
+    var key = normName(categoryName);
+    var cats = S().categories || [];
+    for (var i = 0; i < cats.length; i++) {
+      var c = cats[i];
+      if (c && c.name && normName(c.name) === key && (!c.type || c.type === 'expense') && (c.split_default === true || c.split_default === false)) return c.split_default;
+    }
+    return true;
+  }
+
+  /**
+   * Who owes whom for ONE shared expense, for the line under the form:
+   * [{ from, to, amount }] (names resolved by the caller).
+   */
+  function previewExpense(amount, payerId, withIds, ctx) {
+    ctx = ctx || formContext();
+    if (!ctx || !(amount > 0) || !payerId) return [];
+    var shares = sharesFor({ split_with: withIds || null }, ctx.members, ctx.ratio);
+    var out = [];
+    ctx.members.forEach(function (m) {
+      if (m.id === payerId) return;
+      var owe = round2(amount * shares[m.id]);
+      if (owe >= 0.01) out.push({ from: m.id, to: payerId, amount: owe });
+    });
+    return out;
+  }
+
+  /**
+   * Small pill for the transaction list, shown only when a transaction differs
+   * from what you would expect: marked Προσωπικό/Κοινό against its category,
+   * paid by someone other than who recorded it, or shared with only some.
+   */
+  function txBadgeHtml(t) {
+    if (!t || t.type !== 'expense') return '';
+    var ctx = formContext();
+    if (!ctx) return '';
+    var el = isEl();
+    var catShared = categoryShared(t.category);
+    var shared = (t.split === true || t.split === false) ? t.split : catShared;
+    if (!shared) {
+      if (catShared) return '<span class="su-pill su-pill-p">👤 ' + (el ? 'Προσωπικό' : 'Personal') + '</span>';
+      return '';
+    }
+    var parts = [];
+    if (!catShared) parts.push(el ? 'Κοινό' : 'Shared');
+    var name = function (id) { var m = ctx.members.filter(function (x) { return x.id === id; })[0]; return m ? m.name : ''; };
+    if (t.paid_by && t.paid_by !== t.user_id && name(t.paid_by)) parts.push((el ? 'πλήρωσε ' : 'paid by ') + name(t.paid_by));
+    if (Array.isArray(t.split_with)) {
+      var w = ctx.members.filter(function (m) { return t.split_with.indexOf(m.id) !== -1; });
+      if (w.length && w.length < ctx.members.length) parts.push((el ? 'με ' : 'with ') + w.map(function (m) { return m.name; }).join(', '));
+    }
+    if (!parts.length) return '';
+    return '<span class="su-pill">👥 ' + esc(parts.join(' · ')) + '</span>';
+  }
+
   var api = {
     computeSettleUp: computeSettleUp,
     minimalTransfers: minimalTransfers,
@@ -713,7 +822,12 @@
     setDraftRatio: setDraftRatio,
     customRatio: customRatio,
     saveSetup: saveSetup,
-    disable: disable
+    disable: disable,
+    sharesFor: sharesFor,
+    formContext: formContext,
+    categoryShared: categoryShared,
+    previewExpense: previewExpense,
+    txBadgeHtml: txBadgeHtml
   };
   return api;
 }));
