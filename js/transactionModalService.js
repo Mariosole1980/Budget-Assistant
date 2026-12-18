@@ -209,6 +209,7 @@ function openAddTransactionModal({ instant = false } = {}) {
       if (stillOpen && isNew) window.openCalculatorKeypad();
     }, 120);
   }
+  if (typeof SettleUpFormView !== 'undefined') SettleUpFormView.load(null);
 }
 window.openAddTransactionModal = openAddTransactionModal;
 
@@ -435,6 +436,7 @@ function openEditTransactionModal(t, { instant = false } = {}) {
   openModal('transaction-modal', { instant });
   updateAmountCurrencySymbol();
   setTimeout(() => initNoteAutocomplete(), 50);
+  if (typeof SettleUpFormView !== 'undefined') SettleUpFormView.load(t);
 }
 
   return {

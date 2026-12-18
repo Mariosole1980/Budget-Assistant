@@ -441,6 +441,9 @@
           ? ('<i class="fa-solid fa-arrows-rotate recurring-arrows-icon" title="' + (lang === 'el' ? 'Επαναλαμβανόμενη κίνηση' : 'Recurring transaction') + '"></i>')
           : '';
 
+        var suBadge = (typeof SettleUpService !== 'undefined' && typeof SettleUpService.txBadgeHtml === 'function')
+          ? SettleUpService.txBadgeHtml(t) : '';
+
         var txCurrLabel = typeof getTxCurrencyLabel === 'function' ? getTxCurrencyLabel(t) : '';
         var relBadge = typeof getReliabilityBadge === 'function' ? getReliabilityBadge(t) : '';
 
@@ -454,7 +457,7 @@
             '</div>' +
             '<div class="trans-details">' +
               '<span class="trans-title">' + escHtml(displayTitle) + recIcon + memberBadge + '</span>' +
-              '<span class="trans-acc-label">' + escHtml(accountText) + '</span>' +
+              '<span class="trans-acc-label">' + escHtml(accountText) + '</span>' + suBadge +
             '</div>' +
           '</div>' +
           '<div class="' + amountClass + '">' + getCurrSym() + ' ' + fmtDispAmt(dispAmt(t, displayCurrency), displayCurrency) + txCurrLabel + relBadge + '</div>';

@@ -46,6 +46,7 @@ const ASSETS = [
   'js/PremiumService.js',
   'js/SafeToSpendEngine.js',
   'js/settleUpService.js',
+  'js/settleUpFormView.js',
   'js/SubscriptionEngine.js',
   'js/safeToSpendView.js',
   'js/userGuide.js',
