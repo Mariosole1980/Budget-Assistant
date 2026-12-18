@@ -695,6 +695,7 @@
         var desc = function (id) { var l = label(id); return l && l.parentNode ? l.parentNode.querySelector('span:not(.settings-item-label)') : null; };
         setText(label('hub-row-notes'), wL('Σημειωματάριο & λίστες', 'Notes & lists'));
         setText(label('hub-row-cash-flow'), wL('Ημερολόγιο ροής χρημάτων', 'Cash flow calendar'));
+        setText(document.querySelector('#notes-manager-modal [data-i18n="notes_manager_title"]'), wL('Σημειωματάριο & λίστες', 'Notes & lists'));
         setText(desc('hub-row-preferences'), wL('Κύριο νόμισμα, γλώσσα & έξυπνος τίτλος', 'Main currency, language & smart title'));
         var quick = '';
         try { quick = window.WebReturnLock ? window.WebReturnLock.quickLabel(navigator.userAgent, !(window.state && window.state.lang === 'en')).replace(/^Είσοδος με |^Continue with /, '') : ''; } catch (e) { quick = ''; }
@@ -785,6 +786,10 @@
             new MutationObserver(function () {
                 var nt = document.querySelector('.desktop-sidebar-tools [data-tool="notes"]');
                 if (nt) nt.classList.toggle('on', nmo.classList.contains('active'));
+                // The top bar names the notepad while it is open, then the tab again.
+                var tt = document.querySelector('#app-heading-title .desktop-header-title-text');
+                if (nmo.classList.contains('active')) { if (tt) tt.textContent = wL('Σημειωματάριο', 'Notepad'); }
+                else updateDesktopTopbarTitle();
                 var ed = document.getElementById('note-editor-modal');
                 if (!nmo.classList.contains('active') && ed && ed.classList.contains('active') && typeof window.closeNoteEditor === 'function') window.closeNoteEditor();
             }).observe(nmo, { attributes: true, attributeFilter: ['class'] });
