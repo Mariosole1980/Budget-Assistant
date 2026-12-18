@@ -311,15 +311,20 @@
     var slot = document.getElementById('hub-pro-trial-slot');
     if (!slot) return;
     var i = info();
+    var card = slot.closest ? slot.closest('.premium-banner-card') : null;
+    if (card) card.classList.remove('ptr-has-cta');
     if (purchased()) { slot.innerHTML = ''; slot.hidden = true; return; }
     slot.hidden = false;
     if (i.active) {
-      slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">⏳ ' + L('Δοκιμή PRO · ' + i.daysLeft + (i.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα'), 'PRO trial · ' + i.daysLeft + (i.daysLeft === 1 ? ' day left' : ' days left')) + '</div>' +
+      slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line"><i class="fa-solid fa-hourglass-half"></i> ' + L('Δοκιμή PRO · ' + i.daysLeft + (i.daysLeft === 1 ? ' μέρα ακόμα' : ' μέρες ακόμα'), 'PRO trial · ' + i.daysLeft + (i.daysLeft === 1 ? ' day left' : ' days left')) + '</div>' +
         '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.buy()">' + L('Κράτα το PRO', 'Keep PRO') + '</button></div>';
       return;
     }
-    slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line">🛡 ' + L('Ανάλυση', 'Analysis') + ' · ⚖️ ' + L('Ποιος χρωστάει', 'Who owes whom') + ' · 📤 ' + L('Εξαγωγή', 'Export') + '</div>' +
-      (i.eligible || !i.signedIn
+    var trialCta = !!(i.eligible || !i.signedIn);
+    // The trial button is the one call to action here: hide the «Αναβάθμισε» pill next to it.
+    if (card && trialCta) card.classList.add('ptr-has-cta');
+    slot.innerHTML = '<div class="ptr-more"><div class="ptr-more-line"><i class="fa-solid fa-shield-halved"></i> ' + L('Ανάλυση', 'Analysis') + ' · <i class="fa-solid fa-scale-balanced"></i> ' + L('Ποιος χρωστάει', 'Who owes whom') + ' · <i class="fa-solid fa-file-export"></i> ' + L('Εξαγωγή', 'Export') + '</div>' +
+      (trialCta
         ? '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.openSheet(\'more\')">' + L('Δοκίμασε 7 μέρες δωρεάν', 'Try 7 days free') + '</button>'
         : '') + '</div>';
   }
