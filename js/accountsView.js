@@ -18,6 +18,217 @@
   var window = rootObj;
   var windowObj = rootObj;
 
+// ------------------------------------------------------------------
+// Financial Health window. Three layers, so it reads well for everyone:
+//   1. the score, its band and one plain sentence;
+//   2. one line per pillar with the real figure behind it;
+//   3. on tap, the exact inputs, the scale and the formula — for people who
+//      want to check the number themselves.
+// ------------------------------------------------------------------
+function renderFhsModal(fhs, srcCurrency) {
+  const root = document.getElementById('fhs2-root');
+  if (!root || !fhs) return;
+  const el = state.lang === 'el';
+  const L = (g, e) => (el ? g : e);
+  const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const money = (v) => `${getCurrencySymbol()} ${formatDisplayAmount(Math.abs(v) < 0.005 ? 0 : v, srcCurrency)}`;
+  const num1 = (v) => (Math.round(v * 10) / 10).toLocaleString(el ? 'el-GR' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pct = (v) => (Math.round(v * 1000) / 10).toLocaleString(el ? 'el-GR' : 'en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + '%';
+  const pts = (v) => (Math.round(v * 10) / 10).toLocaleString(el ? 'el-GR' : 'en-US', { maximumFractionDigits: 1 });
+  const mName = (key, short) => {
+    const m = ((key % 12) + 12) % 12;
+    const y = Math.floor(key / 12);
+    const n = typeof getMonthName === 'function' ? getMonthName(m, short) : String(m + 1);
+    return short ? n : `${n} ${y}`;
+  };
+  // «του Νοεμβρίου»: Greek needs the genitive after «του».
+  const GEN_EL = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
+  const EN_M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const mOf = (key) => { const m = ((key % 12) + 12) % 12; return el ? GEN_EL[m] : EN_M[m]; };
+  const span = (keys) => {
+    if (!keys || !keys.length) return '';
+    const y = Math.floor(keys[keys.length - 1] / 12);
+    if (keys.length === 1) return `${mName(keys[0], true)} ${y}`;
+    return `${mName(keys[0], true)} – ${mName(keys[keys.length - 1], true)} ${y}`;
+  };
+  const basisEl = document.getElementById('fhs2-basis');
+
+  if (fhs.isNoData || typeof fhs.score !== 'number') {
+    if (basisEl) basisEl.textContent = '';
+    root.innerHTML = `<div class="fh-empty"><i class="fa-solid fa-chart-simple"></i><p>${L('Το σκορ βγαίνει μόλις καταγράψεις έσοδα και έξοδα. Μετά από έναν ολόκληρο μήνα γίνεται ακριβές.', 'Your score appears once you record income and expenses. After one full month it becomes accurate.')}</p></div>`;
+    return;
+  }
+
+  const d = fhs.details || {};
+  const score = Math.round(fhs.score);
+  const band = score >= 85 ? { k: 'ex', t: L('Εξαιρετική', 'Excellent') }
+    : score >= 70 ? { k: 'good', t: L('Καλή', 'Good') }
+      : score >= 50 ? { k: 'mid', t: L('Μέτρια', 'Fair') }
+        : { k: 'low', t: L('Χρειάζεται προσοχή', 'Needs attention') };
+  if (basisEl) {
+    basisEl.textContent = d.provisional
+      ? L('Προσωρινό · με βάση τον τρέχοντα μήνα', 'Provisional · based on the current month')
+      : L('Με βάση ', 'Based on ') + span(d.basisKeys);
+  }
+
+  // Sentence a non-expert can read in two seconds.
+  const sr = d.savingsRate;
+  const life = fhs.lifestyleRunway || 0;
+  let s1;
+  if (sr == null) s1 = L('Δεν έχεις καταγράψει έσοδα', 'No income recorded');
+  else if (sr >= 0.5) s1 = L('Κρατάς πάνω από τα μισά σου έσοδα', 'You keep more than half of your income');
+  else if (sr >= 0.2) s1 = L('Κρατάς ένα υγιές μέρος των εσόδων σου', 'You keep a healthy share of your income');
+  else if (sr > 0) s1 = L('Κρατάς λίγα από τα έσοδά σου', 'You keep a small part of your income');
+  else s1 = L('Ξοδεύεις όσα βγάζεις ή και παραπάνω', 'You spend all you earn or more');
+  let s2;
+  if (life >= 12) s2 = L('το μαξιλάρι σου καλύπτει πάνω από έναν χρόνο', 'your cushion covers more than a year');
+  else if (life >= 6) s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες`, `your cushion lasts ${num1(life)} months`);
+  else if (life >= 3) s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες — ο στόχος είναι 6`, `your cushion lasts ${num1(life)} months — the goal is 6`);
+  else s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες, κάτω από το ελάχιστο των 3`, `your cushion lasts ${num1(life)} months, under the minimum of 3`);
+  const summary = `${s1}${L(' και ', ' and ')}${s2}.`;
+
+  let delta = '';
+  if (typeof fhs.prevScore === 'number') {
+    const dv = score - Math.round(fhs.prevScore);
+    const cls = dv > 0 ? 'up' : (dv < 0 ? 'down' : 'flat');
+    const icon = dv > 0 ? 'fa-arrow-up' : (dv < 0 ? 'fa-arrow-down' : 'fa-minus');
+    const txt = dv === 0 ? L('Ίδιο με πριν έναν μήνα', 'Same as a month ago')
+      : `${dv > 0 ? '+' : '−'}${Math.abs(dv)} ${L('από πριν έναν μήνα', 'since a month ago')}`;
+    delta = `<span class="fh-delta ${cls}"><i class="fa-solid ${icon}"></i>${txt}</span>`;
+  }
+
+  const R = 44, C = 2 * Math.PI * R;
+  const ring = `<div class="fh-ring fh-${band.k}"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="${R}" class="trk"/><circle cx="52" cy="52" r="${R}" class="val" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - score / 100)).toFixed(2)}"/></svg><div class="fh-ring-n">${score}<small>/100</small></div></div>`;
+
+  const scale = `<div class="fh-scale" aria-hidden="true"><div class="seg low"></div><div class="seg mid"></div><div class="seg good"></div><div class="seg ex"></div><i class="mk" style="left:${Math.min(100, Math.max(0, score))}%"></i></div>
+    <div class="fh-scale-l"><span>0</span><span style="left:50%">50</span><span style="left:70%">70</span><span style="left:85%">85</span><span style="left:100%">100</span></div>`;
+
+  // Scale strip used inside each pillar's details: ticks at the thresholds and the user's position.
+  const strip = (pos, ticks) => `<div class="fh-strip"><div class="fill" style="width:${Math.min(100, Math.max(0, pos))}%"></div>${ticks.map(t => `<span class="tk" style="left:${t.at}%"><b>${esc(t.top)}</b><em>${esc(t.bot)}</em></span>`).join('')}</div>`;
+  const kv = (rows) => `<dl class="fh-kv">${rows.map(r => `<div${r.total ? ' class="tot"' : ''}><dt>${r.k}</dt><dd>${r.v}</dd></div>`).join('')}</dl>`;
+
+  // --- Pillar 1: savings
+  const p1 = {
+    id: 'sav', icon: 'fa-piggy-bank', name: L('Αποταμίευση', 'Savings'), max: 40, got: fhs.weightedSavings, frac: fhs.savingsRateScore / 100,
+    line: sr == null ? L('Δεν υπάρχουν έσοδα για να μετρηθεί.', 'No income to measure.')
+      : L(`Κρατάς το <strong>${pct(Math.max(sr, -9.99))}</strong> των εσόδων σου`, `You keep <strong>${pct(Math.max(sr, -9.99))}</strong> of your income`) + (d.provisional ? L(' (τρέχων μήνας).', ' (current month).') : L(` (${span(d.basisKeys)}).`, ` (${span(d.basisKeys)}).`)),
+    more: kv([
+      { k: L('Έσοδα', 'Income'), v: money(d.income || 0) },
+      { k: L('Έξοδα', 'Expenses'), v: money(d.expense || 0) },
+      { k: L('Έμειναν', 'Kept'), v: money((d.income || 0) - (d.expense || 0)), total: true },
+      { k: L('Ποσοστό αποταμίευσης', 'Savings rate'), v: sr == null ? '—' : pct(sr) }
+    ]) + strip((sr == null ? 0 : Math.max(0, sr)) / 0.4 * 100, [
+      { at: 25, top: '10%', bot: L('20 μον.', '20 pts') }, { at: 50, top: '20%', bot: L('32 μον.', '32 pts') }, { at: 100, top: '40%+', bot: L('40 μον.', '40 pts') }
+    ]) + `<p class="fh-note">${L('Μετράνε μόνο οι ολόκληροι μήνες. Ο τρέχων μήνας μπαίνει όταν κλείσει, γιατί στην αρχή του μήνα ο μισθός έχει μπει αλλά τα περισσότερα έξοδα όχι.', 'Only complete months count. The running month joins when it ends, because early in a month the salary is in but most spending is not.')}</p>`
+  };
+
+  // --- Pillar 2: cushion
+  const surv = fhs.survivalRunway || 0;
+  const p2 = {
+    id: 'cush', icon: 'fa-shield-halved', name: L('Μαξιλάρι ασφαλείας', 'Safety cushion'), max: 40, got: fhs.weightedEmergency, frac: fhs.emergencyFundScore / 100,
+    line: L(`Όσα έχεις μαζέψει καλύπτουν <strong>${num1(life)} μήνες</strong> όπως ζεις τώρα, ή <strong>${num1(surv)}</strong> μόνο με τα απαραίτητα.`,
+      `What you have saved covers <strong>${num1(life)} months</strong> as you live now, or <strong>${num1(surv)}</strong> on essentials only.`),
+    more: kv([
+      { k: L('Αρχικά υπόλοιπα πορτοφολιών', 'Wallet opening balances'), v: money(d.openingBalances || 0) },
+      { k: L('Έσοδα − έξοδα, από την αρχή', 'Income − expenses, all time'), v: money(d.netAllTime || 0) },
+      { k: L('Διαθέσιμα', 'Available'), v: money(fhs.liquidBalance || 0), total: true },
+      { k: L('Μέσα έξοδα τον μήνα', 'Average monthly spending'), v: money(d.avgMonthlyExpense || 0) },
+      { k: L('Από αυτά απαραίτητα', 'Of which essentials'), v: money(d.avgEssentialMonthlyExpense || 0) + (d.essentialEstimated ? ' *' : '') }
+    ]) + strip(Math.min(12, life) / 12 * 100, [
+      { at: 25, top: L('3 μ.', '3 mo'), bot: L('20 μον.', '20 pts') }, { at: 50, top: L('6 μ.', '6 mo'), bot: L('32 μον.', '32 pts') }, { at: 100, top: L('12 μ.', '12 mo'), bot: L('40 μον.', '40 pts') }
+    ]) + `<p class="fh-note">${L('Απαραίτητα: σπίτι, λογαριασμοί, τρόφιμα, υγεία, φόροι, δάνεια, ασφάλειες, μετακίνηση, εκπαίδευση — από το όνομα της κατηγορίας.', 'Essentials: housing, bills, food, health, taxes, loans, insurance, transport, education — from the category name.')}${d.essentialEstimated ? L(' * Δεν βρέθηκαν τέτοιες κατηγορίες, οπότε υπολογίζονται στο 75% των εξόδων.', ' * No such categories found, so they are taken as 75% of spending.') : ''} ${L('Μετράει μόνο ό,τι υπάρχει στην εφαρμογή· χρήματα εκτός της μπαίνουν ως αρχικό υπόλοιπο σε πορτοφόλι.', 'Only what is in the app counts; money kept elsewhere goes in as a wallet opening balance.')}</p>`
+  };
+
+  // --- Pillar 3: stability
+  let line3, more3;
+  if (d.stabilityProvisional) {
+    line3 = L('Χρειάζονται τουλάχιστον δύο ολόκληροι μήνες για σύγκριση. Ως τότε μετράει αν τα έξοδα μένουν κάτω από τα έσοδα.', 'At least two complete months are needed to compare. Until then it checks that spending stays under income.');
+    more3 = '';
+  } else {
+    const dev = d.expenseDeviation || 0;
+    const absPct = pct(Math.abs(dev));
+    line3 = dev <= 0.05
+      ? (dev < 0
+        ? L(`Τα έξοδα του ${mOf(d.lastMonthKey)} ήταν <strong>${absPct} κάτω</strong> από τον μέσο όρο των προηγούμενων μηνών.`,
+          `Spending in ${mOf(d.lastMonthKey)} was <strong>${absPct} below</strong> the average of the months before.`)
+        : L(`Τα έξοδα του ${mOf(d.lastMonthKey)} ήταν στο ύψος του μέσου όρου των προηγούμενων μηνών.`,
+          `Spending in ${mOf(d.lastMonthKey)} was in line with the average of the months before.`))
+      : L(`Τα έξοδα του ${mOf(d.lastMonthKey)} ήταν <strong>${absPct} πάνω</strong> από τον μέσο όρο των προηγούμενων μηνών.`,
+        `Spending in ${mOf(d.lastMonthKey)} was <strong>${absPct} above</strong> the average of the months before.`);
+    more3 = kv([
+      { k: L('Έξοδα ', 'Spending in ') + mOf(d.lastMonthKey), v: money(d.lastMonthExpense || 0) },
+      { k: L('Μέσος όρος ', 'Average ') + span(d.baselineKeys), v: money(d.baselineExpense || 0) },
+      { k: L('Απόκλιση', 'Difference'), v: (dev > 0 ? '+' : dev < 0 ? '−' : '') + absPct, total: true }
+    ]) + `<p class="fh-note">${L('Έως +5% από τα συνηθισμένα παίρνει όλες τις μονάδες. Κάθε 1% πάνω από αυτό αφαιρεί 0,4 μονάδες, άρα στο +55% μηδενίζει.', 'Up to +5% over the usual earns full points. Every 1% above that takes 0.4 points off, reaching zero at +55%.')}</p>`;
+  }
+  const p3 = { id: 'stab', icon: 'fa-chart-line', name: L('Σταθερότητα εξόδων', 'Spending stability'), max: 20, got: fhs.weightedTrend, frac: fhs.expenseTrendScore / 100, line: line3, more: more3 };
+
+  const pillar = (p) => {
+    const tone = p.frac >= 0.8 ? 'ok' : (p.frac >= 0.5 ? 'warn' : 'bad');
+    return `<div class="fh-p" data-p="${p.id}">
+      <button type="button" class="fh-p-head" ${p.more ? `onclick="this.parentNode.classList.toggle('open')"` : ''} aria-expanded="false">
+        <span class="fh-p-ic"><i class="fa-solid ${p.icon}"></i></span>
+        <span class="fh-p-name">${p.name}</span>
+        <span class="fh-p-pts"><b>${pts(p.got)}</b>/${p.max}</span>
+        ${p.more ? '<i class="fa-solid fa-chevron-down fh-p-chev"></i>' : ''}
+      </button>
+      <div class="fh-p-bar ${tone}"><div style="width:${Math.round(p.frac * 100)}%"></div></div>
+      <p class="fh-p-line">${p.line}</p>
+      ${p.more ? `<div class="fh-p-more">${p.more}</div>` : ''}
+    </div>`;
+  };
+
+  // One concrete next step: the pillar with most points still to gain.
+  const gains = [
+    { p: p1, gap: 40 - fhs.weightedSavings },
+    { p: p2, gap: 40 - fhs.weightedEmergency },
+    { p: p3, gap: 20 - fhs.weightedTrend }
+  ].sort((a, b) => b.gap - a.gap);
+  let tip;
+  const top = gains[0];
+  if (top.gap < 0.5) {
+    tip = L('Όλοι οι δείκτες είναι στο μέγιστο. Κράτα αυτόν τον ρυθμό — το σκορ ξαναμετριέται κάθε φορά που κλείνει ένας μήνας.', 'Every pillar is at its maximum. Keep this pace — the score is measured again each time a month closes.');
+  } else if (top.p.id === 'cush') {
+    const target = life < 3 ? 3 : (life < 6 ? 6 : 12);
+    const need = Math.max(0, target * (d.avgMonthlyExpense || 0) - Math.max(0, fhs.liquidBalance || 0));
+    tip = L(`Για μαξιλάρι <strong>${target} μηνών</strong> χρειάζεσαι ακόμα <strong>${money(need)}</strong>. Μια σταθερή μεταφορά κάθε μήνα σε ξεχωριστό λογαριασμό το κάνει χωρίς να το σκέφτεσαι.`,
+      `For a <strong>${target}-month</strong> cushion you need another <strong>${money(need)}</strong>. A fixed monthly transfer to a separate account gets you there without thinking about it.`);
+  } else if (top.p.id === 'sav') {
+    const goal = (sr == null || sr < 0.2) ? 0.2 : 0.4;
+    const months = (d.basisKeys && d.basisKeys.length) || 1;
+    const extra = Math.max(0, (goal * (d.income || 0) - ((d.income || 0) - (d.expense || 0))) / months);
+    tip = L(`Αν κρατάς το <strong>${pct(goal)}</strong> των εσόδων σου — περίπου <strong>${money(extra)}</strong> περισσότερα τον μήνα — ανεβαίνεις στις ${goal >= 0.4 ? 40 : 32} μονάδες.`,
+      `Keeping <strong>${pct(goal)}</strong> of your income — about <strong>${money(extra)}</strong> more a month — takes you to ${goal >= 0.4 ? 40 : 32} points.`);
+  } else {
+    tip = d.stabilityProvisional
+      ? L('Κράτα τα έξοδα κάτω από τα έσοδα και κατέγραψε όλο τον μήνα· στο τέλος του επόμενου μήνα η σύγκριση γίνεται ακριβής.', 'Keep spending under income and record the whole month; by the end of next month the comparison becomes exact.')
+      : L(`Τα έξοδα του ${mOf(d.lastMonthKey)} ήταν <strong>${money(Math.max(0, (d.lastMonthExpense || 0) - (d.baselineExpense || 0)))}</strong> πάνω από τα συνηθισμένα. Δες στα Στατιστικά ποια κατηγορία ανέβηκε.`,
+        `In ${mOf(d.lastMonthKey)} you spent <strong>${money(Math.max(0, (d.lastMonthExpense || 0) - (d.baselineExpense || 0)))}</strong> more than usual. Check Statistics for the category that rose.`);
+  }
+
+  const how = `<details class="fh-how"><summary><span>${L('Πώς υπολογίζεται', 'How it is calculated')}</span><i class="fa-solid fa-chevron-down"></i></summary>
+    <div class="fh-formula">${L('Σκορ', 'Score')} = 0,4 × ${L('Αποταμίευση', 'Savings')} + 0,4 × ${L('Μαξιλάρι', 'Cushion')} + 0,2 × ${L('Σταθερότητα', 'Stability')}</div>
+    <p>${L('Κάθε δείκτης βαθμολογείται από 0 έως 100 και μετά πολλαπλασιάζεται με το βάρος του. Οι καμπύλες είναι γραμμικές ανάμεσα στα όρια που βλέπεις στις λεπτομέρειες κάθε δείκτη.', 'Each pillar is scored 0–100 and then multiplied by its weight. Between the thresholds shown in each pillar\'s details the curves are linear.')}</p>
+    <p>${L('<strong>Αποταμίευση</strong> = (έσοδα − έξοδα) ÷ έσοδα, στους έως 3 τελευταίους ολόκληρους μήνες. <strong>Μαξιλάρι</strong> = διαθέσιμα ÷ μέσα μηνιαία έξοδα των ίδιων μηνών. <strong>Σταθερότητα</strong> = έξοδα του τελευταίου ολόκληρου μήνα σε σχέση με τον μέσο όρο των έως 3 προηγούμενων.', '<strong>Savings</strong> = (income − expenses) ÷ income over the last up to 3 complete months. <strong>Cushion</strong> = available money ÷ average monthly spending of the same months. <strong>Stability</strong> = last complete month\'s spending against the average of the up to 3 before it.')}</p>
+    <p>${L('Οι μεταφορές ανάμεσα στα πορτοφόλια σου δεν μετράνε ως έσοδα ή έξοδα. Οι μελλοντικές κινήσεις μετράνε όταν φτάσει η ημερομηνία τους.', 'Transfers between your wallets are not income or spending. Future-dated entries count once their date arrives.')}</p>
+    <p class="fh-disc">${L('Ο δείκτης σε βοηθά να βλέπεις την πορεία σου. Δεν είναι επενδυτική ή πιστωτική αξιολόγηση.', 'The score helps you follow your progress. It is not an investment or credit rating.')}</p>
+  </details>`;
+
+  root.innerHTML = `
+    <section class="fh-hero">
+      ${ring}
+      <div class="fh-hero-txt">
+        <div class="fh-band fh-${band.k}">${band.t}${fhs.isTemporary ? `<span class="fh-prov">${L('προσωρινό', 'provisional')}</span>` : ''}</div>
+        <p class="fh-sum">${summary}</p>
+        ${delta}
+      </div>
+    </section>
+    ${scale}
+    <section class="fh-pillars">${pillar(p1)}${pillar(p2)}${pillar(p3)}</section>
+    <section class="fh-tip"><div class="fh-tip-h"><i class="fa-solid fa-location-arrow"></i>${L('Επόμενο βήμα', 'Next step')}</div><p>${tip}</p></section>
+    ${how}`;
+}
+
 function renderAccountsTab() {
   const assetsEl = document.getElementById('accounts-assets-list');
   const liabEl = document.getElementById('accounts-liabilities-list');
@@ -178,7 +389,7 @@ function renderAccountsTab() {
   const labelEl = document.getElementById('fhs-label');
   const hintEl = document.getElementById('fhs-hint');
 
-  const scoreStr = typeof fhs.score === 'number' ? fhs.score.toFixed(1) + '%' : (fhs.displayScore || '--');
+  const scoreStr = typeof fhs.score === 'number' ? Math.round(fhs.score) + '/100' : (fhs.displayScore || '--');
   if (scoreEl) scoreEl.textContent = scoreStr;
   if (labelEl) labelEl.textContent = fhs.label;
   if (hintEl) {
@@ -197,135 +408,8 @@ function renderAccountsTab() {
     }
   }
 
-  // Update modal contents dynamically
-  const modalScoreCircle = document.getElementById('fhs-modal-score-circle');
-  const modalScoreLabel = document.getElementById('fhs-modal-score-label');
-  const modalScoreValText = document.getElementById('fhs-modal-score-val-text');
-
-  if (modalScoreValText) {
-    modalScoreValText.textContent = scoreStr;
-  } else if (modalScoreCircle) {
-    modalScoreCircle.textContent = scoreStr;
-  }
-  if (modalScoreLabel) modalScoreLabel.textContent = fhs.label;
-
-  const savingsValEl = document.getElementById('fhs-breakdown-savings-val');
-  const savingsBarEl = document.getElementById('fhs-breakdown-savings-bar');
-  const savingsDescEl = document.getElementById('fhs-breakdown-savings-desc');
-  if (savingsValEl) savingsValEl.textContent = `${fhs.weightedSavings.toFixed(1)} / 40`;
-  if (savingsBarEl) savingsBarEl.style.width = `${fhs.savingsRateScore}%`;
-  if (savingsDescEl) {
-    const srPct = Math.round(fhs.savingsRate * 1000) / 10;
-    savingsDescEl.textContent = state.lang === 'el'
-      ? `Τρέχων ρυθμός αποταμίευσης: ${srPct}% (Στόχος: >20% για καλό σκορ, 40% για άριστο)`
-      : `Current savings rate: ${srPct}% (Target: >20% for good, 40% for perfect)`;
-  }
-
-  const emergencyValEl = document.getElementById('fhs-breakdown-emergency-val');
-  const emergencyBarEl = document.getElementById('fhs-breakdown-emergency-bar');
-  const emergencyDescEl = document.getElementById('fhs-breakdown-emergency-desc');
-  if (emergencyValEl) emergencyValEl.textContent = `${fhs.weightedEmergency.toFixed(1)} / 40`;
-  if (emergencyBarEl) emergencyBarEl.style.width = `${fhs.emergencyFundScore}%`;
-  if (emergencyDescEl) {
-    const survVal = Math.round((fhs.survivalRunway || 0) * 10) / 10;
-    const lifeVal = Math.round((fhs.lifestyleRunway || 0) * 10) / 10;
-    const survColor = survVal >= 6 ? '#66bb6a' : (survVal >= 3 ? '#ffa726' : '#ff5b5b');
-    const lifeColor = lifeVal >= 6 ? '#66bb6a' : (lifeVal >= 3 ? '#ffa726' : '#ff5b5b');
-
-    if (state.lang === 'el') {
-      emergencyDescEl.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 11px; line-height: 1.4;">
-          <div>🚨 <strong>Βασική Επιβίωση:</strong> <span style="color: ${survColor}; font-weight: 700;">${survVal.toFixed(1)} μήνες</span> <span style="color: var(--text-secondary); font-size: 9.5px;">(Αν κόψεις τα πάντα)</span></div>
-          <div>🛒 <strong>Τρέχουσα Ζωή:</strong> <span style="color: ${lifeColor}; font-weight: 700;">${lifeVal.toFixed(1)} μήνες</span> <span style="color: var(--text-secondary); font-size: 9.5px;">(Αν συνεχίσεις όπως τώρα)</span></div>
-        </div>
-      `;
-    } else {
-      emergencyDescEl.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 11px; line-height: 1.4;">
-          <div>🚨 <strong>Basic Survival:</strong> <span style="color: ${survColor}; font-weight: 700;">${survVal.toFixed(1)} months</span> <span style="color: var(--text-secondary); font-size: 9.5px;">(If you cut everything)</span></div>
-          <div>🛒 <strong>Current Lifestyle:</strong> <span style="color: ${lifeColor}; font-weight: 700;">${lifeVal.toFixed(1)} months</span> <span style="color: var(--text-secondary); font-size: 9.5px;">(If you continue as now)</span></div>
-        </div>
-      `;
-    }
-  }
-
-  const trendValEl = document.getElementById('fhs-breakdown-trend-val');
-  const trendBarEl = document.getElementById('fhs-breakdown-trend-bar');
-  const trendDescEl = document.getElementById('fhs-breakdown-trend-desc');
-  if (trendValEl) trendValEl.textContent = `${fhs.weightedTrend.toFixed(1)} / 20`;
-  if (trendBarEl) trendBarEl.style.width = `${fhs.expenseTrendScore}%`;
-  if (trendDescEl) {
-    if (fhs.isTemporary) {
-      trendDescEl.textContent = state.lang === 'el'
-        ? `Προσωρινό σκορ λόγω έλλειψης ιστορικού προηγούμενου μήνα.`
-        : `Temporary score due to lack of previous month history.`;
-    } else {
-      trendDescEl.textContent = state.lang === 'el'
-        ? `Βασίζεται στη σύγκριση των εξόδων αυτού του μήνα με τον προηγούμενο.`
-        : `Based on comparison of this month's expenses with the previous.`;
-    }
-  }
-
-  // Update collapsible explainability section details
-  const explainLiquidEl = document.getElementById('fhs-explain-liquid-balance');
-  const explainSurvivalEl = document.getElementById('fhs-explain-survival-months');
-  const explainLifestyleEl = document.getElementById('fhs-explain-lifestyle-months');
-
-  if (explainLiquidEl) {
-    explainLiquidEl.textContent = formatDisplayAmount(fhs.liquidBalance || 0, fhsSourceCurrency);
-  }
-  if (explainSurvivalEl) {
-    const survVal = Math.round((fhs.survivalRunway || 0) * 10) / 10;
-    explainSurvivalEl.textContent = state.lang === 'el' ? `${survVal.toFixed(1)} μήνες` : `${survVal.toFixed(1)} months`;
-  }
-  if (explainLifestyleEl) {
-    const lifeVal = Math.round((fhs.lifestyleRunway || 0) * 10) / 10;
-    explainLifestyleEl.textContent = state.lang === 'el' ? `${lifeVal.toFixed(1)} μήνες` : `${lifeVal.toFixed(1)} months`;
-  }
-
-  // Populate dynamic bullet points explaining the score
-  const bulletsEl = document.getElementById('fhs-explain-bullets');
-  if (bulletsEl) {
-    bulletsEl.innerHTML = '';
-
-    const srPct = Math.round((fhs.savingsRate || 0) * 1000) / 10;
-    const wSavings = (fhs.weightedSavings || 0).toFixed(1);
-    const wEmergency = (fhs.weightedEmergency || 0).toFixed(1);
-    const wTrend = (fhs.weightedTrend || 0).toFixed(1);
-    const mc = (fhs.monthsCovered || 0).toFixed(1);
-
-    let bullet1 = '';
-    let bullet2 = '';
-    let bullet3 = '';
-
-    if (state.lang === 'el') {
-      bullet1 = `<li>📈 <strong>Δείκτης Αποταμίευσης:</strong> Αποταμιεύσατε το <strong>${srPct}%</strong> των εσόδων σας, λαμβάνοντας <strong>${wSavings} / 40</strong> πόντους.</li>`;
-      bullet2 = `<li>🛡️ <strong>Ταμείο Έκτακτης Ανάγκης:</strong> Το διαθέσιμο υπόλοιπό σας καλύπτει <strong>${mc}</strong> μήνες τρέχουσας ζωής (Στόχος: 6+ μήνες), λαμβάνοντας <strong>${wEmergency} / 40</strong> πόντους.</li>`;
-
-      if (fhs.isTemporary) {
-        bullet3 = `<li>📊 <strong>Τάση Εξόδων:</strong> Προσωρινό σκορ <strong>${wTrend} / 20</strong> λόγω έλλειψης ιστορικού προηγούμενου μήνα.</li>`;
-      } else {
-        const trendText = fhs.expenseTrendScore >= 100
-          ? 'είναι χαμηλότερα από ή ίσα με τον προηγούμενο μήνα'
-          : 'αυξήθηκαν σε σχέση με τον προηγούμενο μήνα';
-        bullet3 = `<li>📊 <strong>Τάση Εξόδων:</strong> Τα έξοδά σας ${trendText}, λαμβάνοντας <strong>${wTrend} / 20</strong> πόντους.</li>`;
-      }
-    } else {
-      bullet1 = `<li>📈 <strong>Savings Rate:</strong> You saved <strong>${srPct}%</strong> of your income, receiving <strong>${wSavings} / 40</strong> points.</li>`;
-      bullet2 = `<li>🛡️ <strong>Emergency Fund:</strong> Your balance covers <strong>${mc}</strong> months of lifestyle expenses (Target: 6+ months), receiving <strong>${wEmergency} / 40</strong> points.</li>`;
-
-      if (fhs.isTemporary) {
-        bullet3 = `<li>📊 <strong>Expense Trend:</strong> Temporary score <strong>${wTrend} / 20</strong> due to lack of previous month history.</li>`;
-      } else {
-        const trendText = fhs.expenseTrendScore >= 100
-          ? 'are lower than or equal to the previous month'
-          : 'increased compared to the previous month';
-        bullet3 = `<li>📊 <strong>Expense Trend:</strong> Your expenses ${trendText}, receiving <strong>${wTrend} / 20</strong> points.</li>`;
-      }
-    }
-
-    bulletsEl.innerHTML = bullet1 + bullet2 + bullet3;
-  }
+  // Financial Health window (drawn whole; see renderFhsModal below)
+  try { renderFhsModal(fhs, fhsSourceCurrency); } catch (e) { console.warn('[FHS] render failed', e); }
 
   // --- SPENDING ADVISOR LOGIC ---
   const todayDate = new Date();

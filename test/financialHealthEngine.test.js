@@ -95,3 +95,71 @@ test('FinancialHealthEngine.calculateForecasting computes run-rate projections',
   assert.ok(forecast.bestCaseSavings >= forecast.projectedSavings);
   assert.ok(forecast.worstCaseSavings <= forecast.projectedSavings);
 });
+
+// --- v2 rules (Dec 2026): complete months, all-time cushion, month-vs-months stability ---
+function ym(ref, back) {
+  const d = new Date(ref.getFullYear(), ref.getMonth() - back, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+test('FHS v2: the running month does not inflate the savings rate', () => {
+  const ref = new Date(2026, 11, 18, 12);
+  const tx = [];
+  // Three complete months: 2000 in, 1600 out (20% kept).
+  [1, 2, 3].forEach(b => {
+    tx.push({ date: `${ym(ref, b)}-01`, type: 'income', amount: 2000, category: 'Μισθός' });
+    tx.push({ date: `${ym(ref, b)}-10`, type: 'expense', amount: 1600, category: 'Σπίτι' });
+  });
+  // Running month: salary in, almost nothing spent yet.
+  tx.push({ date: `${ym(ref, 0)}-01`, type: 'income', amount: 2000, category: 'Μισθός' });
+  tx.push({ date: `${ym(ref, 0)}-05`, type: 'expense', amount: 100, category: 'Καφές' });
+  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, [], true, ref);
+  assert.ok(Math.abs(r.savingsRate - 0.2) < 1e-9, `rate ${r.savingsRate}`);
+  assert.ok(Math.abs(r.savingsRateScore - 80) < 1e-9);
+  assert.strictEqual(r.details.provisional, false);
+  assert.strictEqual(r.details.basisKeys.length, 3);
+});
+
+test('FHS v2: the cushion keeps savings from earlier years and wallet opening balances', () => {
+  const ref = new Date(2027, 0, 10, 12); // 10 January: a new year has just started
+  const tx = [];
+  for (let b = 1; b <= 6; b++) {
+    tx.push({ date: `${ym(ref, b)}-01`, type: 'income', amount: 3000, category: 'Μισθός' });
+    tx.push({ date: `${ym(ref, b)}-03`, type: 'expense', amount: 1000, category: 'Ενοίκιο' });
+  }
+  const accounts = [{ name: 'Bank', type: 'bank', initial_balance: 1000 }, { name: 'Stocks', type: 'investment', initial_balance: 50000 }];
+  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, accounts, true, ref);
+  // 6 × 2000 saved + 1000 opening (investments left out) = 13000; spending 1000/month.
+  assert.strictEqual(r.liquidBalance, 13000);
+  assert.ok(Math.abs(r.lifestyleRunway - 13) < 1e-9);
+  assert.strictEqual(r.emergencyFundScore, 100);
+});
+
+test('FHS v2: stability compares the last complete month with the months before it', () => {
+  const ref = new Date(2026, 11, 18, 12);
+  const tx = [];
+  [2, 3, 4].forEach(b => tx.push({ date: `${ym(ref, b)}-10`, type: 'expense', amount: 1000, category: 'Σπίτι' }));
+  tx.push({ date: `${ym(ref, 1)}-10`, type: 'expense', amount: 1250, category: 'Σπίτι' }); // +25%
+  tx.push({ date: `${ym(ref, 0)}-02`, type: 'expense', amount: 10, category: 'Σπίτι' });
+  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, [], true, ref);
+  assert.strictEqual(r.details.stabilityProvisional, false);
+  assert.ok(Math.abs(r.details.expenseDeviation - 0.25) < 1e-9);
+  assert.ok(Math.abs(r.expenseTrendScore - 60) < 1e-6, `stability ${r.expenseTrendScore}`);
+});
+
+test('FHS v2: future-dated entries do not count yet', () => {
+  const ref = new Date(2026, 11, 18, 12);
+  const tx = [
+    { date: `${ym(ref, 1)}-01`, type: 'income', amount: 1000, category: 'Μισθός' },
+    { date: `${ym(ref, 1)}-02`, type: 'expense', amount: 500, category: 'Σπίτι' },
+    { date: `${ym(ref, 0)}-28`, type: 'expense', amount: 99999, category: 'Σπίτι' }
+  ];
+  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, [], true, ref);
+  assert.strictEqual(r.liquidBalance, 500);
+});
+
+test('FHS v2: classifyCategory treats bills, groceries and transport as essential', () => {
+  ['ΛΟΓΑΡΙΑΣΜΟΙ', '🍔 Τρόφιμα', 'ΜΕΤΑΦΟΡΕΣ', 'Βενζίνη', 'ΔΟΣΗ ΔΑΝΕΙΟΥ', 'ΕΝΦΙΑ'].forEach(c =>
+    assert.strictEqual(FinancialHealthEngine.classifyCategory(c).isEssential, true, c));
+  assert.strictEqual(FinancialHealthEngine.classifyCategory('Διασκέδαση').isEssential, false);
+});
