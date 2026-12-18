@@ -164,6 +164,11 @@ function toggleSearchFiltersPanel() {
 }
 
 function openSearchOverlay() {
+  // Wide web screens: the centered search window (js/searchWebView.js).
+  if (window.SearchWebView && window.SearchWebView.shouldUse()) {
+    window.SearchWebView.open();
+    return;
+  }
   ensureHistoryPushed();
   const overlay = document.getElementById('search-overlay');
   if (overlay) {
