@@ -50,6 +50,14 @@
   var ENGLISH_WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   // Greek or English variant for the current UI language.
+  // Day cells are narrow on a phone: 1.450 shows as «1,5k» so it is not cut off.
+  function _cfCellAmount(n) {
+    var abs = Math.abs(n);
+    if (abs < 1000) return String(Math.round(n));
+    var k = Math.round(abs / 100) / 10;
+    return (n < 0 ? '-' : '') + String(k).replace('.', ',') + 'k';
+  }
+
   function _L(el, en) {
     var st = (typeof state !== 'undefined' && state) ? state : (typeof window !== 'undefined' ? window.state : null);
     return (st && st.lang === 'en') ? en : el;
@@ -327,7 +335,7 @@
         if (d.netDay !== 0) {
           var isPos = d.netDay > 0;
           netDisplay = '<span class="cf-day-net ' + (isPos ? 'pos' : 'neg') + '">' +
-            (isPos ? '+' : '') + Math.round(d.netDay) + '€</span>';
+            (isPos ? '+' : '') + _cfCellAmount(d.netDay) + '€</span>';
         }
 
         var dotsHtml = '';

@@ -162,7 +162,10 @@
     if (typeof document !== 'undefined') {
       const countEl = document.getElementById('recurring-templates-count-val');
       if (countEl) {
-        countEl.textContent = appState.recurringTemplates ? appState.recurringTemplates.length : 0;
+        const recCount = appState.recurringTemplates ? appState.recurringTemplates.length : 0;
+        countEl.textContent = recCount;
+        // A «0» badge says nothing: show the count only when there is something.
+        countEl.style.display = recCount ? '' : 'none';
       }
       const trashCount = appState.trashTransactions ? appState.trashTransactions.length : 0;
       const hubTrashCountEl = document.getElementById('hub-trash-count');
