@@ -15796,3 +15796,5 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
 .fm-leave { font-size: 13px !important; }
 .fm-h + .fm-m, .fm-h + .fm-a, .iv-sec + .fm-a { border-top: 0; padding-top: 2px; }
 .fm .fm-btn-ghost, .iv .fm-btn-ghost { border: 1px solid rgba(148,163,184,0.35) !important; background: transparent !important; }
+.chart-center-val { transition: opacity 0.15s ease; }
+.chart-center-val.is-dimmed { opacity: 0; animation: none; visibility: hidden; }

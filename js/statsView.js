@@ -1461,9 +1461,20 @@ function renderSubcategoryTransactions(category, subcategory) {
 window.openStatsTransactionsModal = openStatsTransactionsModal;
 window.closeStatsTransactionsModal = closeStatsTransactionsModal;
 
+// The chart is drawn on a canvas, so a category icon can only be shown there
+// when it is plain text (an emoji). Font Awesome icons are HTML or class
+// names ("fa-solid fa-house") and would be printed literally; leave them out.
+function chartLabelIcon(icon) {
+  const raw = String(icon || '').trim();
+  if (!raw || raw.includes('<') || /\bfa-/.test(raw)) return '';
+  return raw;
+}
+
 function renderChart(dataList) {
   const ctx = document.getElementById('statsChart').getContext('2d');
   if (statsChartInstance) statsChartInstance.destroy();
+  const centerEl = document.getElementById('chart-center-val');
+  if (centerEl) centerEl.classList.remove('is-dimmed');
 
   // Assign neon colors preserving original category color hints
   const colors = dataList.map((d, i) => NEON_PALETTE[i % NEON_PALETTE.length]);
@@ -1475,7 +1486,7 @@ function renderChart(dataList) {
   statsChartInstance = new Chart(ctx, {
     type: 'doughnut',
     data: {
-      labels: dataList.map(d => `${d.icon} ${getCategoryDisplayName(d.name)}`),
+      labels: dataList.map(d => `${chartLabelIcon(d.icon)} ${getCategoryDisplayName(d.name)}`.trim()),
       datasets: [{
         data: dataList.map(d => d.amount),
         backgroundColor: bgColors,
@@ -1522,7 +1533,19 @@ function renderChart(dataList) {
         },
         datalabels: { display: false }
       }
-    }
+    },
+    // The total in the middle is HTML laid over the canvas, so it would show
+    // through the tooltip; hide it exactly while the tooltip is on screen.
+    plugins: [{
+      id: 'hideCenterUnderTooltip',
+      afterDraw: (chart) => {
+        const center = document.getElementById('chart-center-val');
+        if (!center) return;
+        const tip = chart.tooltip;
+        const open = !!(tip && tip.opacity > 0 && tip.getActiveElements && tip.getActiveElements().length);
+        center.classList.toggle('is-dimmed', open);
+      }
+    }]
   });
 
   // Also update the stats breakdown list colors to match neon palette
