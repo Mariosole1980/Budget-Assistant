@@ -413,6 +413,55 @@ function collectPermanentlyDeletedNoteIds() {
 }
 window.collectPermanentlyDeletedNoteIds = collectPermanentlyDeletedNoteIds;
 
+// writeSyncTombstones / fetchTombstonesForTable live inside the
+// SupabaseRealtimeService UMD module and are NOT browser globals, so a bare
+// `typeof writeSyncTombstones` check was always false: permanent note deletes
+// never reached the cloud and other devices kept re-uploading the notes.
+function _notesRealtimeFn(name) {
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window[name] === 'function') return window[name];
+      const svc = window.SupabaseRealtimeService;
+      if (svc && typeof svc[name] === 'function') return svc[name];
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
+function _notesTombstoneWriter() { return _notesRealtimeFn('writeSyncTombstones'); }
+const _NOTE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function _isNoteUuid(id) { return _NOTE_UUID_RE.test(String(id || '')); }
+
+// Two-way exchange of permanent-delete markers for notes:
+//  - markers other devices wrote are applied here (note removed locally, so it
+//    is never re-uploaded);
+//  - deletions made here that the cloud does not know yet (older app versions
+//    never wrote them) are written now.
+// Returns the set of note ids that must stay deleted. Best-effort.
+async function exchangeNoteTombstones(localDeletedIds) {
+  const result = new Set(localDeletedIds || []);
+  const fetchFn = _notesRealtimeFn('fetchTombstonesForTable');
+  if (!fetchFn || !state.supabaseClient || !state.currentUser) return result;
+  let cloudIds;
+  try {
+    const rows = await fetchFn('notes');
+    cloudIds = new Set((rows || []).map(r => String(r.row_id)));
+  } catch (e) {
+    console.warn('[NotesSync] could not read note tombstones:', e);
+    return result;
+  }
+  const incoming = Array.from(cloudIds).filter(id => !result.has(id));
+  if (incoming.length > 0) {
+    recordPermanentlyDeletedNoteIds(incoming, { writeCloudTombstone: false });
+    incoming.forEach(id => result.add(id));
+  }
+  const missing = Array.from(localDeletedIds || []).filter(id => _isNoteUuid(id) && !cloudIds.has(id));
+  const tombFn = _notesTombstoneWriter();
+  if (missing.length > 0 && tombFn) {
+    try { await tombFn('notes', missing); } catch (e) { /* best-effort */ }
+  }
+  return result;
+}
+
 function recordPermanentlyDeletedNoteIds(ids, { writeCloudTombstone = true } = {}) {
   if (!ids || ids.length === 0) return;
   const idSet = new Set(ids.map(id => String(id)));
@@ -457,8 +506,9 @@ function recordPermanentlyDeletedNoteIds(ids, { writeCloudTombstone = true } = {
   }
 
   // 5. Best-effort cloud sync tombstone write
-  if (writeCloudTombstone && typeof writeSyncTombstones === 'function' && state.supabaseClient && state.currentUser) {
-    writeSyncTombstones('notes', Array.from(idSet)).catch(err => {
+  const tombFn = _notesTombstoneWriter();
+  if (writeCloudTombstone && tombFn && state.supabaseClient && state.currentUser) {
+    tombFn('notes', Array.from(idSet).filter(_isNoteUuid)).catch(err => {
       console.warn('[NotesService] Failed to write permanent-delete note tombstone to cloud:', err);
     });
   }
@@ -1627,6 +1677,10 @@ async function syncNotes() {
         }
       });
     } catch (e) { }
+
+    // Apply deletions made on other devices and publish ours (see
+    // exchangeNoteTombstones) before anything is merged or re-uploaded.
+    pendingDeleteNoteIds = await exchangeNoteTombstones(pendingDeleteNoteIds);
 
     // Clean up orphaned remote notes that were permanently deleted locally
     const orphanedCloudIds = (remoteNotes || [])
