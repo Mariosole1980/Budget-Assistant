@@ -24,6 +24,117 @@ function openTrashBinModal() {
   openModal('trash-bin-modal');
 }
 
+// ------------------------------------------------------------------
+// Deleted recurring series («🔄 Όλη η σειρά») in the cloud
+// (trash-groups-migration.sql). The phone that deletes a series keeps the full
+// backup in its own bin; a copy goes to the cloud so the web app and other
+// phones see it too. Restoring stays on the phone that deleted it (the
+// recurring logic is frozen); a permanent delete from anywhere removes it
+// everywhere. Nothing here changes how series are created or deleted.
+// ------------------------------------------------------------------
+var TRASH_GROUPS_TABLE = 'trash_groups';
+
+function _trashGroupCloudId(group) {
+  if (group && group.cloud_id) return String(group.cloud_id);
+  var uid = state.currentUser ? state.currentUser.id : 'anon';
+  return uid + ':' + String(group.id);
+}
+
+function _trashGroupPayload(group) {
+  var copy = Object.assign({}, group);
+  delete copy._cloud;
+  delete copy._remote;
+  return copy;
+}
+
+/**
+ * Merge this device's series with the cloud copy:
+ *  - a local series not yet in the cloud is uploaded (then marked _cloud);
+ *  - a local series that was in the cloud but is gone was restored or deleted
+ *    on another device, so it leaves this bin too;
+ *  - a cloud series this device does not have is shown, marked _remote
+ *    (restore only on the phone that deleted it).
+ * Any cloud error (e.g. table not created yet) keeps the local list unchanged.
+ */
+async function syncTrashGroupsWithCloud(localGroups) {
+  if (!state.supabaseClient || !state.currentUser) return localGroups;
+  var res;
+  try {
+    res = await promiseTimeout(
+      state.supabaseClient.from(TRASH_GROUPS_TABLE).select('id,user_id,payload,deleted_at').order('deleted_at', { ascending: false }).limit(100),
+      15000
+    );
+  } catch (e) { return localGroups; }
+  if (!res || res.error || !Array.isArray(res.data)) return localGroups;
+
+  var cloudById = {};
+  res.data.forEach(function (row) { if (row && row.id) cloudById[String(row.id)] = row; });
+
+  var truncated = res.data.length >= 100;
+  var out = [];
+  var seen = {};
+  var toUpload = [];
+  var familyId = state.userProfile ? state.userProfile.family_id : null;
+  localGroups.forEach(function (g) {
+    var cid = _trashGroupCloudId(g);
+    if (cloudById[cid]) {
+      seen[cid] = true;
+      out.push(Object.assign({}, g, { cloud_id: cid, _cloud: true }));
+    } else if (g._cloud && !truncated) {
+      // Restored or permanently deleted on another device: drop it here too.
+    } else if (g._cloud) {
+      out.push(g); // the cloud list was cut at its limit: keep it to be safe
+    } else {
+      out.push(g);
+      toUpload.push(g);
+    }
+  });
+
+  if (toUpload.length) {
+    var rows = toUpload.map(function (g) {
+      return {
+        id: _trashGroupCloudId(g),
+        user_id: state.currentUser.id,
+        family_id: familyId || null,
+        payload: _trashGroupPayload(g),
+        deleted_at: g.deleted_at || new Date().toISOString()
+      };
+    });
+    try {
+      var up = await promiseTimeout(state.supabaseClient.from(TRASH_GROUPS_TABLE).upsert(rows, { onConflict: 'id' }), 15000);
+      if (up && !up.error) {
+        out = out.map(function (g) {
+          return toUpload.indexOf(g) !== -1 ? Object.assign({}, g, { cloud_id: _trashGroupCloudId(g), _cloud: true }) : g;
+        });
+        rows.forEach(function (r) { seen[r.id] = true; });
+      }
+    } catch (e) { /* stays local; uploaded on a later open */ }
+  }
+
+  res.data.forEach(function (row) {
+    var cid = String(row.id);
+    if (seen[cid] || !row.payload || typeof row.payload !== 'object') return;
+    out.push(Object.assign({}, row.payload, {
+      is_recurring_group: true,
+      cloud_id: cid,
+      deleted_at: row.payload.deleted_at || row.deleted_at,
+      _cloud: true,
+      _remote: true
+    }));
+  });
+  return out;
+}
+
+/** Remove series from the cloud bin (restored / permanently deleted). */
+function removeTrashGroupsFromCloud(groups) {
+  if (!state.supabaseClient || !state.currentUser) return Promise.resolve();
+  var ids = (groups || []).filter(function (g) { return g && g.is_recurring_group; }).map(_trashGroupCloudId);
+  if (!ids.length) return Promise.resolve();
+  return Promise.resolve(state.supabaseClient.from(TRASH_GROUPS_TABLE).delete().in('id', ids))
+    .then(function (r) { if (r && r.error) console.warn('[Trash] cloud series delete failed:', r.error); })
+    .catch(function (e) { console.warn('[Trash] cloud series delete failed:', e); });
+}
+
 // Fetch deleted transactions (status='deleted') from the cloud into the local
 // trash bin. This replaces the legacy deleted_transactions + tombstone mechanism:
 // the trash is now a simple query on the transactions table, so it stays
@@ -54,7 +165,12 @@ async function fetchTrashFromCloud() {
     // only returns individual soft-deleted transactions, so without merging them
     // back in, a recurring group deleted moments ago would vanish from the trash
     // the next time it is opened (until the user leaves and re-enters the tab).
-    const recurringGroups = (state.trashTransactions || []).filter(t => t && t.is_recurring_group);
+    let recurringGroups = (state.trashTransactions || []).filter(t => t && t.is_recurring_group);
+    try {
+      recurringGroups = await syncTrashGroupsWithCloud(recurringGroups);
+    } catch (groupErr) {
+      console.warn('[Trash] series cloud sync failed:', groupErr);
+    }
 
     // IMPORTANT: The Supabase DB may be EMPTY (all data is local on device). The
     // cloud query above returns only soft-deleted rows that exist in the cloud.
@@ -134,9 +250,11 @@ async function renderTrashBinList() {
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <button class="restore-btn" onclick="restoreTrashGroup('${t.id}')" style="background: var(--primary); border: none; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 8px; transition: opacity 0.2s; outline: none;">
+            ${t._remote
+              ? `<span style="font-size: 11px; color: var(--text-secondary); max-width: 110px; text-align: right; line-height: 1.25;">${lang === 'el' ? 'Επαναφορά από το κινητό που τη διέγραψε' : 'Restore on the phone that deleted it'}</span>`
+              : `<button class="restore-btn" onclick="restoreTrashGroup('${t.id}')" style="background: var(--primary); border: none; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 8px; transition: opacity 0.2s; outline: none;">
               ${restoreText}
-            </button>
+            </button>`}
             <button onclick="deleteSingleTrashItem('${t.id}')" style="background: transparent; border: none; color: var(--danger); font-size: 13px; cursor: pointer; padding: 6px; border-radius: 6px;" title="${(TRANSLATIONS[lang] && TRANSLATIONS[lang]['permanent_delete']) || 'Οριστική Διαγραφή'}">
               <i class="fa-solid fa-trash-can"></i>
             </button>
@@ -349,6 +467,8 @@ async function emptyTrashBin() {
     localStorage.setItem('dismissed_recovered_templates', JSON.stringify(dismissed));
   } catch (e) { }
 
+  removeTrashGroupsFromCloud(itemsBeingEmptied);
+
   state.trashTransactions = [];
   localStorage.setItem('deleted_transactions_trash', JSON.stringify(state.trashTransactions));
 
@@ -371,6 +491,7 @@ async function deleteSingleTrashItem(id) {
 
   state.trashTransactions.splice(itemIndex, 1);
   localStorage.setItem('deleted_transactions_trash', JSON.stringify(state.trashTransactions));
+  if (item.is_recurring_group) removeTrashGroupsFromCloud([item]);
 
   // Hard-delete the transaction row(s) from the cloud (permanent delete).
   const idsToDelete = Array.isArray(item.affectedTransactionIds) && item.affectedTransactionIds.length > 0
@@ -408,6 +529,8 @@ async function restoreTrashGroup(groupId) {
 
   const group = state.trashTransactions[groupIndex];
   const lang = state.lang || 'el';
+  // A series deleted on another device: its restore belongs to that phone.
+  if (group._remote) return;
 
   if (group.templateBackup) {
     const existingIdx = (state.recurringTemplates || []).findIndex(t => String(t.id) === String(group.templateId));
@@ -459,6 +582,7 @@ async function restoreTrashGroup(groupId) {
 
   state.trashTransactions.splice(groupIndex, 1);
   localStorage.setItem('deleted_transactions_trash', JSON.stringify(state.trashTransactions));
+  removeTrashGroupsFromCloud([group]);
 
   if (state.isSupabaseEnabled && state.supabaseClient && state.currentUser) {
     if (group.templateBackup) {
@@ -518,6 +642,8 @@ window.restoreTrashGroup = restoreTrashGroup;
     restoreTransaction: restoreTransaction,
     emptyTrashBin: emptyTrashBin,
     deleteSingleTrashItem: deleteSingleTrashItem,
-    restoreTrashGroup: restoreTrashGroup
+    restoreTrashGroup: restoreTrashGroup,
+    syncTrashGroupsWithCloud: syncTrashGroupsWithCloud,
+    removeTrashGroupsFromCloud: removeTrashGroupsFromCloud
   };
 }));
