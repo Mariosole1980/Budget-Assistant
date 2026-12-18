@@ -628,6 +628,87 @@
             '<svg viewBox="0 -4 ' + W + ' ' + (H + 26) + '" preserveAspectRatio="none">' + svg + '</svg>';
     }
 
+    /**
+     * Web "Περισσότερα": one band on top (profile + PRO) and the four groups
+     * in two balanced columns, so everything fits on one screen. Web-only
+     * wording (no PIN/biometrics, no theme, Greek words), the Play Store
+     * rating row is hidden, and the build shows at the bottom. The phone app
+     * keeps its own layout. Safe to run again (language change, tab visit).
+     */
+    function arrangeWebMore() {
+        if (!isWebMode()) return;
+        var screen = document.getElementById('more-screen');
+        var content = screen && screen.querySelector('.more-scroll-content');
+        var groups = screen && screen.querySelector('.settings-groups-container');
+        var profile = screen && screen.querySelector('.profile-header-card');
+        var premium = groups && groups.querySelector('.premium-banner-card');
+        if (!content || !groups || !profile) return;
+        content.classList.add('wm-on');
+        if (!groups.id) groups.id = 'wm-groups';
+
+        if (!content.querySelector('.wm-top')) {
+            var top = document.createElement('div');
+            top.className = 'wm-top';
+            top.id = 'wm-top';
+            profile.parentNode.insertBefore(top, profile);
+            top.appendChild(profile);
+            if (premium) top.appendChild(premium);
+        }
+        if (!groups.querySelector('.wm-col')) {
+            var heads = Array.prototype.slice.call(groups.querySelectorAll(':scope > .settings-group-heading'));
+            var pairs = heads.map(function (h) {
+                var card = h.nextElementSibling;
+                return { key: h.getAttribute('data-i18n') || '', head: h, card: card && card.classList.contains('settings-group-card') ? card : null };
+            });
+            var colL = document.createElement('div'); colL.className = 'wm-col';
+            var colR = document.createElement('div'); colR.className = 'wm-col';
+            var put = function (col, key) {
+                var p = pairs.filter(function (x) { return x.key === key; })[0];
+                if (!p) return;
+                var box = document.createElement('div'); box.className = 'wm-group';
+                box.appendChild(p.head);
+                if (p.card) box.appendChild(p.card);
+                col.appendChild(box);
+                p.done = true;
+            };
+            put(colL, 'settings_group_financial');
+            put(colL, 'settings_group_support');
+            put(colR, 'settings_group_preferences');
+            put(colR, 'settings_group_security_data');
+            // anything unexpected goes to the shorter column
+            pairs.forEach(function (p) {
+                if (p.done) return;
+                var box = document.createElement('div'); box.className = 'wm-group';
+                box.appendChild(p.head); if (p.card) box.appendChild(p.card);
+                (colL.childElementCount <= colR.childElementCount ? colL : colR).appendChild(box);
+            });
+            groups.appendChild(colL);
+            groups.appendChild(colR);
+            // Notes last: it is also in the sidebar.
+            var notes = document.getElementById('hub-row-notes');
+            if (notes && notes.parentNode) notes.parentNode.appendChild(notes);
+        }
+
+        var setText = function (el, text) { if (el) { el.removeAttribute('data-i18n'); el.textContent = text; } };
+        var row = function (id) { return document.getElementById(id); };
+        var label = function (id) { var r = row(id); return r && r.querySelector('.settings-item-label'); };
+        var desc = function (id) { var l = label(id); return l && l.parentNode ? l.parentNode.querySelector('span:not(.settings-item-label)') : null; };
+        setText(label('hub-row-notes'), wL('Σημειωματάριο & λίστες', 'Notes & lists'));
+        setText(label('hub-row-cash-flow'), wL('Ημερολόγιο ροής χρημάτων', 'Cash flow calendar'));
+        setText(desc('hub-row-preferences'), wL('Κύριο νόμισμα, γλώσσα & έξυπνος τίτλος', 'Main currency, language & smart title'));
+        var quick = '';
+        try { quick = window.WebReturnLock ? window.WebReturnLock.quickLabel(navigator.userAgent, !(window.state && window.state.lang === 'en')).replace(/^Είσοδος με |^Continue with /, '') : ''; } catch (e) { quick = ''; }
+        setText(desc('hub-row-security'), quick
+            ? quick + ' ' + wL('& πότε κλειδώνει στο web', '& when the web locks')
+            : wL('Γρήγορη είσοδος & πότε κλειδώνει στο web', 'Quick sign-in & when the web locks'));
+        // Play Store rating row: hidden on the web by desktop.css (#hub-row-rate).
+
+        var ver = content.querySelector('.wm-ver');
+        if (!ver) { ver = document.createElement('div'); ver.className = 'wm-ver'; ver.id = 'wm-ver'; groups.parentNode.insertBefore(ver, groups.nextSibling); }
+        var vb = document.getElementById('user-guide-version-badge');
+        ver.textContent = 'Budget Assistant · ' + wL('Έκδοση web', 'Web version') + ' ' + (vb ? vb.textContent.trim() : '');
+    }
+
     function initWebShell() {
         // Profile badge opens the menu (capture phase: before the app's own handler).
         document.addEventListener('click', function (e) {
@@ -731,6 +812,15 @@
         if (addSpan) { addSpan.removeAttribute('data-i18n'); addSpan.textContent = wL('Νέα κίνηση', 'New transaction'); }
         var searchSpan = document.querySelector('.desktop-topbar-search span');
         if (searchSpan) { searchSpan.removeAttribute('data-i18n'); searchSpan.textContent = wL('Αναζήτηση κινήσεων', 'Search transactions'); }
+
+        // More tab: two-column layout and web wording; again after a language change.
+        try { arrangeWebMore(); } catch (e) { /* never block the shell */ }
+        if (typeof window.applyLanguage === 'function' && !window.applyLanguage._webMore) {
+            var origLang = window.applyLanguage;
+            var langWrapped = function () { var r = origLang.apply(this, arguments); try { arrangeWebMore(); } catch (e) { } return r; };
+            langWrapped._webMore = true;
+            window.applyLanguage = langWrapped;
+        }
         var aiTxt = document.querySelector('#header-ai-pill-btn .header-ai-text');
         var aiIco = document.querySelector('#header-ai-pill-btn .header-ai-icon');
         if (aiIco && !aiIco.getAttribute('data-web')) {
