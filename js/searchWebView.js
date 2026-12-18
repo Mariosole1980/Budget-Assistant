@@ -8,7 +8,7 @@
  * open on the right. Nothing is listed until you type or pick a filter (recent
  * searches and quick filters are shown instead). Results that already happened
  * come first, one line each, grouped by month; future ones (recurring
- * instalments not yet due) stay behind "Δείξε και τις N μελλοντικές". The
+ * instalments not yet due) stay behind "+N έρχονται" in the summary line. The
  * word you typed is highlighted in the name. ↑ ↓ move, Enter opens, Esc closes.
  * "Επιλογή πολλών" opens the classic overlay in select mode for bulk actions.
  */
@@ -392,13 +392,22 @@
     var m = buildModel(list, ymd(new Date()), amt);
     S.lastCount = m.done.length + m.future.length;
     var html = '<div class="sw-sum"><span><b>' + m.done.length + '</b> ' +
-      (isEl ? (m.done.length === 1 ? 'κίνηση έγινε' : 'κινήσεις έγιναν') : (m.done.length === 1 ? 'transaction' : 'transactions')) + '</span><span class="sw-tot">' +
+      (isEl ? (m.done.length === 1 ? 'κίνηση έγινε' : 'κινήσεις έγιναν') : (m.done.length === 1 ? 'transaction' : 'transactions')) + '</span>' +
+      (m.future.length ? '<button type="button" class="sw-up' + (S.showFuture ? ' on' : '') + '" data-act="future">' +
+        (S.showFuture ? (isEl ? 'Κρύψε όσες έρχονται' : 'Hide upcoming') : '+' + m.future.length + ' ' + (isEl ? (m.future.length === 1 ? 'έρχεται' : 'έρχονται') : 'upcoming')) + '</button>' : '') +
+      '<span class="sw-tot">' +
       (m.income ? (isEl ? 'Έσοδα ' : 'Income ') + '<b class="inc">' + money(m.income) + '</b>' : '') + (m.income && m.expense ? ' · ' : '') +
       (m.expense ? (isEl ? 'Έξοδα ' : 'Expenses ') + '<b class="exp">' + money(m.expense) + '</b>' : '') +
       '</span>' + (S.lastCount ? '<button type="button" class="sw-bulk" data-act="bulk">' + (isEl ? 'Επιλογή πολλών' : 'Select several') + '</button>' : '') + '</div>';
     if (!S.lastCount) {
       html += '<div class="sw-empty"><i class="fa-solid fa-magnifying-glass"></i><b>' + (isEl ? 'Δεν βρέθηκε κάτι' : 'Nothing found') + '</b><span>' +
         (isEl ? 'Δοκίμασε άλλη λέξη ή ' : 'Try another word or ') + '<button type="button" data-act="reset">' + (isEl ? 'καθάρισε τα φίλτρα' : 'clear the filters') + '</button></span></div>';
+    }
+    // Upcoming ones (recurring not yet due, instalments) sit on top when opened
+    // from the summary line; the totals above count only what already happened.
+    if (m.future.length && S.showFuture) {
+      html += '<div class="sw-month sw-month-up"><span>' + (isEl ? 'Έρχονται' : 'Upcoming') + '</span><span>' + m.future.length + '</span></div>' +
+        m.future.slice(0, 200).map(function (t) { return rowHtml(t, q, isEl, true); }).join('');
     }
     var shown = m.done.slice(0, S.limit);
     byMonth(shown, amt).forEach(function (g) {
@@ -407,16 +416,6 @@
     if (m.done.length > S.limit) {
       html += '<button type="button" class="sw-link" data-act="more">' +
         (isEl ? 'Δείξε περισσότερες (' + (m.done.length - S.limit) + ' ακόμα)' : 'Show more (' + (m.done.length - S.limit) + ' left)') + '</button>';
-    }
-    if (m.future.length) {
-      if (S.showFuture) {
-        html += '<div class="sw-month"><span>' + (isEl ? 'Μελλοντικές' : 'Upcoming') + '</span><span></span></div>' +
-          m.future.slice(0, 200).map(function (t) { return rowHtml(t, q, isEl, true); }).join('') +
-          '<button type="button" class="sw-link" data-act="future">' + (isEl ? 'Κρύψε τις μελλοντικές' : 'Hide upcoming') + '</button>';
-      } else {
-        html += '<button type="button" class="sw-link" data-act="future">+ ' +
-          (isEl ? 'Δείξε και ' + (m.future.length === 1 ? 'τη 1 μελλοντική' : 'τις ' + m.future.length + ' μελλοντικές') : 'Show the ' + m.future.length + ' upcoming') + '</button>';
-      }
     }
     S.results.innerHTML = html;
     if (S.sel >= 0) setSel(S.sel);
