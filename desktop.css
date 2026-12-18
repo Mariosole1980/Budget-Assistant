@@ -1357,107 +1357,109 @@ html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
 /* More tab on the web: top band + two balanced columns          */
 /* (web-ui.js arrangeWebMore adds .wm-on and the wrappers)       */
 /* ------------------------------------------------------------ */
-html.web-mode #more-screen .more-scroll-content.wm-on {
-    display: block !important;
-    max-width: 1080px !important;
-    margin: 0 auto !important;
-}
-html.web-mode #more-screen .more-scroll-content.wm-on > #wm-top.wm-top {
-    flex-direction: row !important;
-    grid-column: auto !important;
-    width: auto !important;
-    display: flex !important;
-    align-items: center !important;
-    gap: 12px !important;
-    padding: 6px 8px 6px 6px !important;
-    border-radius: 20px !important;
-    background: linear-gradient(90deg, rgba(56, 189, 248, 0.10), rgba(74, 222, 128, 0.07)) !important;
-    border: 1px solid #263040 !important;
-    margin-bottom: 20px !important;
-}
-html.web-mode #more-screen .wm-on .wm-top .profile-header-card {
-    position: static !important;
-    flex: 1 !important;
-    min-width: 0 !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    text-align: left !important;
-    gap: 14px !important;
-    padding: 12px 14px !important;
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    border-radius: 14px !important;
-}
-html.web-mode #more-screen .wm-on .wm-top .profile-header-card .profile-avatar {
-    width: 52px !important;
-    height: 52px !important;
-    font-size: 19px !important;
-    box-shadow: none !important;
-    flex: none !important;
-}
-html.web-mode #more-screen .wm-on .wm-top .premium-banner-card {
-    flex: none !important;
-    max-width: 460px !important;
-    margin: 0 !important;
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-html.web-mode #more-screen .wm-on .wm-top .premium-banner-card .settings-list-item {
-    border: 0 !important;
-    border-radius: 14px !important;
-    padding: 10px 14px !important;
-}
-html.web-mode #more-screen .more-scroll-content.wm-on > #wm-groups.settings-groups-container {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 20px !important;
-    align-items: start !important;
-}
-html.web-mode #more-screen .wm-on .wm-col {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 20px !important;
-    min-width: 0 !important;
-}
-html.web-mode #more-screen .wm-on .wm-group {
-    background: linear-gradient(180deg, #161a22, #13161d) !important;
-    border: 1px solid #262c38 !important;
-    border-radius: 20px !important;
-    padding: 10px !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18) !important;
-}
-html.web-mode #more-screen .wm-on .wm-group .settings-group-heading {
-    margin: 0 !important;
-    padding: 10px 14px 8px !important;
-    font-size: 11px !important;
-    letter-spacing: .07em !important;
-}
-html.web-mode #more-screen .wm-on .wm-group .settings-group-card {
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-}
-html.web-mode #more-screen .wm-on .wm-group .settings-list-item {
-    padding: 12px 14px !important;
-    border-radius: 12px !important;
-    border-bottom: 0 !important;
-}
-html.web-mode #more-screen .wm-on .wm-group .settings-list-item + .settings-list-item {
-    border-top: 1px solid rgba(255, 255, 255, 0.035) !important;
-}
-html.web-mode #more-screen .wm-on .wm-group .settings-list-item:hover {
-    background: #1b2029 !important;
-}
-html.web-mode #more-screen .wm-on .settings-list-item .fa-chevron-right {
-    transition: transform .15s, color .15s !important;
-}
-html.web-mode #more-screen .wm-on .settings-list-item:hover .fa-chevron-right {
-    color: #7dd3fc !important;
-    transform: translateX(2px) !important;
+@media (min-width: 768px) {
+    html.web-mode #more-screen .more-scroll-content.wm-on {
+        display: block !important;
+        max-width: 1080px !important;
+        margin: 0 auto !important;
+    }
+    html.web-mode #more-screen .more-scroll-content.wm-on > #wm-top.wm-top {
+        flex-direction: row !important;
+        grid-column: auto !important;
+        width: auto !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 6px 8px 6px 6px !important;
+        border-radius: 20px !important;
+        background: linear-gradient(90deg, rgba(56, 189, 248, 0.10), rgba(74, 222, 128, 0.07)) !important;
+        border: 1px solid #263040 !important;
+        margin-bottom: 20px !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-top .profile-header-card {
+        position: static !important;
+        flex: 1 !important;
+        min-width: 0 !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        text-align: left !important;
+        gap: 14px !important;
+        padding: 12px 14px !important;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        border-radius: 14px !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-top .profile-header-card .profile-avatar {
+        width: 52px !important;
+        height: 52px !important;
+        font-size: 19px !important;
+        box-shadow: none !important;
+        flex: none !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-top .premium-banner-card {
+        flex: none !important;
+        max-width: 460px !important;
+        margin: 0 !important;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-top .premium-banner-card .settings-list-item {
+        border: 0 !important;
+        border-radius: 14px !important;
+        padding: 10px 14px !important;
+    }
+    html.web-mode #more-screen .more-scroll-content.wm-on > #wm-groups.settings-groups-container {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 20px !important;
+        align-items: start !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-col {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 20px !important;
+        min-width: 0 !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group {
+        background: linear-gradient(180deg, #161a22, #13161d) !important;
+        border: 1px solid #262c38 !important;
+        border-radius: 20px !important;
+        padding: 10px !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18) !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group .settings-group-heading {
+        margin: 0 !important;
+        padding: 10px 14px 8px !important;
+        font-size: 11px !important;
+        letter-spacing: .07em !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group .settings-group-card {
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group .settings-list-item {
+        padding: 12px 14px !important;
+        border-radius: 12px !important;
+        border-bottom: 0 !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group .settings-list-item + .settings-list-item {
+        border-top: 1px solid rgba(255, 255, 255, 0.035) !important;
+    }
+    html.web-mode #more-screen .wm-on .wm-group .settings-list-item:hover {
+        background: #1b2029 !important;
+    }
+    html.web-mode #more-screen .wm-on .settings-list-item .fa-chevron-right {
+        transition: transform .15s, color .15s !important;
+    }
+    html.web-mode #more-screen .wm-on .settings-list-item:hover .fa-chevron-right {
+        color: #7dd3fc !important;
+        transform: translateX(2px) !important;
+    }
 }
 html.web-mode #more-screen .wm-on #hub-row-rate.settings-list-item {
     display: none !important;
@@ -1471,6 +1473,16 @@ html.web-mode #more-screen .more-scroll-content.wm-on > #wm-ver.wm-ver {
 }
 @media (max-width: 1099px) {
     html.web-mode #more-screen .more-scroll-content.wm-on > #wm-groups.settings-groups-container { grid-template-columns: 1fr !important; }
+}
+
+/* Monthly chart card on the Overview: also styled on narrow (phone browser) screens */
+@media (max-width: 767px) {
+    html.web-mode .web-ov-chart { background: var(--bg-card, #1a1e27); border: 1px solid var(--border, #242a36); border-radius: 20px; padding: 16px 16px 12px; margin: 0 0 16px; }
+    html.web-mode .web-ov-chart .wov-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font: 700 11.5px Inter, sans-serif; letter-spacing: .08em; color: #8b95a7; margin-bottom: 14px; }
+    html.web-mode .web-ov-chart .wov-h span { display: flex; align-items: center; gap: 6px; letter-spacing: 0; font-weight: 600; }
+    html.web-mode .web-ov-chart .wov-h i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-left: 8px; }
+    html.web-mode .web-ov-chart svg { width: 100%; height: 170px; display: block; overflow: visible; }
+    html.web-mode .web-ov-chart svg text { fill: #6b7486; font: 500 10px Inter, sans-serif; }
 }
 
 /* Overview on the web: the screen is taller than the window, so it must scroll
