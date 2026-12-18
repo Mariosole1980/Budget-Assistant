@@ -34,7 +34,8 @@ test('invite message: code in plain sight, public link, Play link and the 3 step
 test('join errors are explained in plain words', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js', 'partnerSyncService.js'), 'utf8');
   const start = src.indexOf('function friendlyFamilyJoinError');
-  const end = src.indexOf('\n}\n', start) + 2;
+  const m = /\r?\n\}\r?\n/.exec(src.slice(start));
+  const end = start + m.index + m[0].length;
   const fn = new Function('state', src.slice(start, end) + '; return friendlyFamilyJoinError;');
   const f = fn({ lang: 'el' });
   assert.match(f({ message: 'Family member limit reached. Upgrade to Premium to add more members.' }), /PRO σε κάποιο μέλος του σπιτιού/);
