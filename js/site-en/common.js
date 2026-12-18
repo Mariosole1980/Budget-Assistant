@@ -14,7 +14,7 @@ window.BA_SITE_EN_COMMON = {
   'ΔΥΝΑΤΟΤΗΤΕΣ': 'FEATURES',
   'ΣΕΛΙΔΕΣ': 'PAGES',
   'Οδηγοί & Άρθρα': 'Guides & Articles',
-  'Λήψη Android App (APK)': 'Download Android App (APK)',
+  'Λήψη Android App': 'Get the Android App',
   'Live Demo (χωρίς λογαριασμό)': 'Live Demo (no account)',
   'Είσοδος στην Εφαρμογή': 'Sign in to the App',
   'PRO 14,99 € μία φορά': 'PRO €14.99 one-time',
