@@ -728,6 +728,7 @@
   <script src="js/bankNotificationParser.js"></script>
   <script src="js/bankNotificationService.js"></script>
   <script src="js/growthPromptsService.js"></script>
+  <script src="js/autoRecordLimitService.js"></script>
       <script src="app.js?v=1856"></script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
@@ -1118,6 +1119,8 @@
         <div class="trans-scroll-content">
           <!-- Family notifications on the web app / iPhone (js/webPushService.js) -->
           <div id="web-push-prompt-slot" hidden></div>
+          <!-- Payments waiting past the free monthly auto-recordings (js/autoRecordLimitService.js) -->
+          <div id="auto-record-pending-slot" hidden></div>
           <!-- Auto-record set-up / stopped, weekly tips (js/growthPromptsService.js) -->
           <div id="growth-prompt-slot" hidden></div>
           <!-- PRO trial nudge (js/proTrialService.js) -->
@@ -2879,6 +2882,8 @@
                       <button data-i18n="ui_enable" type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
                         onclick="openBankNotificationAccess()">Ενεργοποίηση</button>
                     </div>
+                    <!-- Free: 30 automatic recordings a month per household (js/autoRecordLimitService.js) -->
+                    <div id="bank-notif-usage" class="bank-notif-usage" hidden></div>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="settings-bank-notifications-toggle"

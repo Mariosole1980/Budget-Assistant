@@ -130,6 +130,13 @@ function handleQuickAction(action) {
           }
         }
         break;
+      case 'AUTO_RECORD_PENDING':
+        // "⏳ Περιμένει επιβεβαίωση" notification: the payments waiting past the free 30.
+        if (window.AutoRecordLimitService) window.AutoRecordLimitService.openSheet();
+        break;
+      case 'AUTO_RECORD_PRO':
+        if (window.AutoRecordLimitService) window.AutoRecordLimitService.openPro();
+        break;
       default:
         console.warn('[QuickAction] Unknown action:', action);
     }

@@ -222,6 +222,9 @@
           : (isEl ? 'Περιμένει την πρώτη κίνηση' : 'Waiting for the first transaction');
         btn.hidden = true;
         showListenerHealth(plugin, pill, meta, btn, isEl);
+        if (typeof window !== 'undefined' && window.AutoRecordLimitService) {
+          try { window.AutoRecordLimitService.refresh(); } catch (e) { /* ignore */ }
+        }
       } else {
         pill.className = 'bank-notif-pill is-warn';
         pill.textContent = isEl ? '⚠ Λείπει η άδεια ειδοποιήσεων' : '⚠ Notification access missing';
@@ -277,6 +280,12 @@
 
   /** Native event: the listener recorded (or undid) a transaction server-side. */
   function handleRecordedEvent(payload) {
+    var limits = typeof window !== 'undefined' ? window.AutoRecordLimitService : null;
+    if (limits && typeof limits.onNativeEvent === 'function') {
+      try { limits.onNativeEvent(payload); } catch (e) { /* ignore */ }
+    }
+    // A payment past the free monthly allowance: waiting for "Καταχώριση", not recorded.
+    if (payload && (payload.suggested || payload.suggestionDismissed)) return;
     refreshTransactionsFromCloud();
     if (!payload || payload.undone || payload.splitChanged) return;
     rememberLastRecorded(payload);
@@ -844,7 +853,7 @@
    * Settings toggle handler with Android Notification Access permission check.
    */
   function handleToggleBankNotifications(checked) {
-    // Automatic recording is free for everyone.
+    // Automatic recording is free (30 a month per free household, then one-tap suggestions).
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('bank_notifications_reader_enabled', checked ? 'true' : 'false');
     }

@@ -97,6 +97,10 @@
         <receiver
             android:name=".BankNotificationSplitReceiver"
             android:exported="false" />
+        <!-- "Καταχώριση" / "Απόρριψη" of a payment past the free monthly auto-recordings -->
+        <receiver
+            android:name=".BankNotificationSuggestionReceiver"
+            android:exported="false" />
 
         <!-- Bank Push Notification Listener Service for Greek Banks & Revolut -->
         <service
