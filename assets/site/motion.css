@@ -298,9 +298,9 @@ nav .mnav .wrap{padding:10px 20px 18px}
 
 /* Header fits on every width: a wider row on big screens, and the menu button
    (with every link inside it) as soon as the links no longer fit in one row. */
-nav > .wrap,.topbar .wrap{max-width:1320px}
+nav > .wrap,.topbar .wrap{max-width:1400px}
 nav .links{gap:20px;flex:none}
-@media (max-width:1279px){
+@media (max-width:1439px){
   nav .links{display:none}
   .burger{display:flex}
   .mnav.open{display:block}
