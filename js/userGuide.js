@@ -93,7 +93,7 @@ const USER_GUIDE_DATA = {
           <div class="guide-feature-box">
             <h5 style="margin:0 0 6px; color:var(--accent);">✨ Τι νέο υπάρχει στις τελευταίες εκδόσεις:</h5>
             <ul style="margin:0; padding-left:18px;">
-              <li><strong>🏦 Αυτόματη Καταγραφή από Τράπεζες (Android):</strong> Αυτόματη ανάγνωση push ειδοποιήσεων από Eurobank, winbank (Πειραιώς), Alpha Bank, Εθνική Τράπεζα (NBG), Revolut και PayPal με έξυπνη συμπλήρωση ποσού, εμπόρου και κατηγορίας με 1 πάτημα (λειτουργεί και με κλειστή εφαρμογή).</li>
+              <li><strong>🏦 Αυτόματη Καταγραφή από Τράπεζες (Android):</strong> Αυτόματη ανάγνωση push ειδοποιήσεων από Eurobank, winbank (Πειραιώς), Alpha Bank, Εθνική Τράπεζα (NBG), Revolut, PayPal και Klarna με έξυπνη συμπλήρωση ποσού, εμπόρου και κατηγορίας με 1 πάτημα (λειτουργεί και με κλειστή εφαρμογή).</li>
               <li><strong>📅 Ημερολόγιο Cash Flow & Πρόβλεψη Ροής:</strong> Οπτική επισκόπηση ημερήσιων εισπράξεων/δαπανών, πρόβλεψη υπολοίπου τέλους μήνα (Projected Balance), παρακολούθηση προσεχών πάγιων οφειλών και ανάλυση κινήσεων ανά ημέρα.</li>
               <li><strong>🛡️ Ασφαλές Ποσό για Έξοδα (Safe-to-Spend) & What-If:</strong> Υπολογισμός πραγματικά διαθέσιμου ποσού για καθημερινές αγορές αφού αφαιρεθούν πάγια και αποταμίευση, με προσομοιωτή μελλοντικών αγορών.</li>
               <li><strong>🔔 Βελτιστοποιημένα Εικονίδια & Ειδοποιήσεις:</strong> Νέο ενιαίο σκούρο εικονίδιο (#0F1217) χωρίς λευκά περιθώρια, μεγεθυμένο σύμβολο και άμεσες ειδοποιήσεις καταγραφής.</li>
@@ -232,9 +232,9 @@ const USER_GUIDE_DATA = {
         content: `
           <div class="guide-feature-box">
             <h5 style="margin:0 0 6px; color:var(--accent);">🏦 Αυτόματη Καταγραφή από Push Ειδοποιήσεις Τραπεζών (Android):</h5>
-            <p style="margin:0 0 6px;">Το Budget Assistant διαβάζει αυτόματα τις ειδοποιήσεις συναλλαγών από τις μεγαλύτερες ελληνικές τράπεζες και τη Revolut:</p>
+            <p style="margin:0 0 6px;">Το Budget Assistant διαβάζει αυτόματα τις ειδοποιήσεις συναλλαγών από τις μεγαλύτερες ελληνικές τράπεζες, τη Revolut, το PayPal και το Klarna:</p>
             <ul class="guide-step-list">
-              <li><strong>Υποστηριζόμενες Τράπεζες:</strong> Eurobank, winbank (Τράπεζα Πειραιώς), Alpha Bank, Εθνική Τράπεζα (NBG), Revolut και PayPal (πληρωμές σε ευρώ).</li>
+              <li><strong>Υποστηριζόμενες Τράπεζες:</strong> Eurobank, winbank (Τράπεζα Πειραιώς), Alpha Bank, Εθνική Τράπεζα (NBG), Revolut, PayPal (πληρωμές σε ευρώ) και Klarna (πληρωμένες δόσεις).</li>
               <li><strong>Ενεργοποίηση:</strong> Πηγαίνετε στις <em>Ρυθμίσεις -> Ειδοποιήσεις -> Αυτόματη Καταγραφή από Τράπεζες</em> και ενεργοποιήστε το διακόπτη.</li>
               <li><strong>Άδεια Android:</strong> Απαιτείται παραχώρηση της άδειας «Πρόσβαση σε Ειδοποιήσεις» (Notification Access) στις ρυθμίσεις του Android.</li>
               <li><strong>1-Tap Καταγραφή:</strong> Μόλις κάνετε μια αγορά, το app διαβάζει το ποσό, τον έμπορο (π.χ. Σκλαβενίτης, Efood, Wolt, Shell) και προτείνει την κατηγορία με έτοιμη φόρμα για αποθήκευση με 1 κλικ.</li>
@@ -376,7 +376,7 @@ const USER_GUIDE_DATA = {
           <div class="guide-feature-box">
             <h5 style="margin:0 0 6px; color:var(--primary);">✨ What's new in the latest releases:</h5>
             <ul style="margin:0; padding-left:18px;">
-              <li><strong>🏦 Bank Notification Auto-Capture (Android):</strong> Automatic detection of push transaction alerts from Eurobank, winbank (Piraeus), Alpha Bank, NBG, Revolut and PayPal with auto-predicted merchant, amount & category, and 1-tap logging (even when the app is closed).</li>
+              <li><strong>🏦 Bank Notification Auto-Capture (Android):</strong> Automatic detection of push transaction alerts from Eurobank, winbank (Piraeus), Alpha Bank, NBG, Revolut, PayPal and Klarna with auto-predicted merchant, amount & category, and 1-tap logging (even when the app is closed).</li>
               <li><strong>📅 Cash Flow Calendar & Forecast:</strong> Interactive daily cash flow map, month-end projected balance, upcoming recurring bills tracker, and day drawer breakdown.</li>
               <li><strong>🛡️ Safe-to-Spend & What-If Simulator:</strong> Real-time calculation of daily spending allowance after recurring bills and savings targets, with instant What-If purchase simulator.</li>
               <li><strong>🔔 Redesigned Notification & App Icons:</strong> Clean dark icon design (#0F1217) without white borders, enlarged neon logo symbol, and instant Android notification alerts.</li>
@@ -510,9 +510,9 @@ const USER_GUIDE_DATA = {
         content: `
           <div class="guide-feature-box">
             <h5 style="margin:0 0 6px; color:var(--accent);">🏦 Bank Push Notification Auto-Capture (Android):</h5>
-            <p style="margin:0 0 6px;">Budget Assistant automatically captures push payment alerts from Greek banks, Revolut and PayPal:</p>
+            <p style="margin:0 0 6px;">Budget Assistant automatically captures push payment alerts from Greek banks, Revolut, PayPal and Klarna:</p>
             <ul class="guide-step-list">
-              <li><strong>Supported Banks:</strong> Eurobank, winbank (Piraeus Bank), Alpha Bank, National Bank of Greece (NBG), Revolut and PayPal (payments in euro).</li>
+              <li><strong>Supported Banks:</strong> Eurobank, winbank (Piraeus Bank), Alpha Bank, National Bank of Greece (NBG), Revolut, PayPal (payments in euro) and Klarna (paid instalments).</li>
               <li><strong>Activation:</strong> Enable the toggle under <em>Settings -> Notifications -> Bank Notifications Reader</em>.</li>
               <li><strong>Android Permission:</strong> Grant "Notification Access" in Android Settings when prompted.</li>
               <li><strong>1-Tap Review:</strong> When a payment occurs, the app extracts the merchant name, amount, and suggests a category for 1-tap confirmation.</li>

@@ -102,10 +102,6 @@
         const owe = el.querySelector('.owe b');
         if (owe) count(owe, 0, 218.85, 1400, fmt);
       }
-      if (el.id === 'plans') {
-        const bar = document.getElementById('founders-bar');
-        // the real width comes from /api/founders (inline script in landing.html)
-      }
     });
   }, { threshold: .25 });
   document.querySelectorAll('.rv, #flow, #fam, #plans').forEach(el => io.observe(el));

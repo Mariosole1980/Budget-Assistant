@@ -1137,8 +1137,8 @@ function foundersFullNotice() {
   loadFoundersStatus(true).then(function () { updatePremiumUI(); });
   showSyncToast(
     state.lang === 'el'
-      ? 'Οι 50 θέσεις Founders μόλις εξαντλήθηκαν. Διάλεξε ένα από τα άλλα πακέτα.'
-      : 'The 50 Founders places have just run out. Please pick another plan.',
+      ? 'Οι θέσεις Founders μόλις εξαντλήθηκαν. Διάλεξε ένα από τα άλλα πακέτα.'
+      : 'The Founders places have just run out. Please pick another plan.',
     5000
   );
 }

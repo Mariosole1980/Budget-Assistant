@@ -181,7 +181,8 @@ test('plan list: Founders open on Android — three plans, Founders first and ch
   const order = [...html.matchAll(/data-plan="(\w+)"/g)].map(m => m[1]);
   assert.deepEqual(order, ['founders', 'yearly', 'lifetime']);
   assert.match(html, /class="pm-plan sel" data-plan="founders"/);
-  assert.match(html, /Απομένουν 37 από 50 θέσεις/);
+  assert.match(html, /Απομένουν 37 θέσεις/);
+  assert.doesNotMatch(html, /από 50|pm-plan-bar/, 'never show how many are taken');
   assert.match(html, /Για πάντα/);
   assert.doesNotMatch(html, /Ισόβιο/);
   assert.doesNotMatch(html, /ΠΡΟΤΕΙΝΟΜΕΝΟ/);
@@ -194,7 +195,7 @@ test('plan list: Founders full — yearly recommended and chosen, Founders shown
   assert.match(html, /class="pm-plan sel" data-plan="yearly"/);
   assert.match(html, /ΠΡΟΤΕΙΝΟΜΕΝΟ/);
   assert.match(html, /Περίπου 1,08 € τον μήνα/);
-  assert.match(html, /Και οι 50 θέσεις δόθηκαν/);
+  assert.match(html, /Οι θέσεις εξαντλήθηκαν/);
 });
 
 test('plan list: on the web the yearly plan is not offered and the note says where to get it', () => {
