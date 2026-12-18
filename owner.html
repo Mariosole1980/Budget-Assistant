@@ -4,149 +4,516 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Αριθμοί · Budget Assistant</title>
+  <meta name="theme-color" content="#0a0d14">
+  <title>Πύργος ελέγχου · Budget Assistant</title>
   <link rel="icon" type="image/png" href="icon-192.png">
   <style>
-    :root { --bg:#0b0e14; --card:#151a24; --line:rgba(255,255,255,0.07); --text:#e6e9ef; --muted:#8b93a7; --blue:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#f87171; }
+    :root {
+      --bg: #0a0d14; --panel: #11151f; --panel2: #151a26; --line: rgba(255,255,255,0.06); --line2: rgba(255,255,255,0.1);
+      --text: #e8ebf2; --muted: #8a93a6; --faint: #5d6578;
+      --blue: #38bdf8; --indigo: #818cf8; --green: #34d399; --amber: #fbbf24; --red: #f87171; --pink: #f472b6;
+    }
     * { box-sizing: border-box; }
-    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-    main { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
-    h1 { font-size: 22px; margin: 0 0 4px; }
-    .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
-    h2 { font-size: 15px; margin: 26px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-    .tile { background:var(--card); border:1px solid var(--line); border-radius: 14px; padding: 14px; }
-    .tile .v { font-size: 28px; font-weight: 700; }
-    .tile .l { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-    .tile .h { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
-    .bars { background:var(--card); border:1px solid var(--line); border-radius:14px; padding: 14px; display:flex; align-items:flex-end; gap:6px; height: 150px; }
-    .bar { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:4px; }
-    .bar i { display:block; width:100%; background: var(--blue); border-radius: 5px 5px 2px 2px; min-height: 2px; }
-    .bar b { font-size: 11px; font-weight:600; }
-    .bar span { font-size: 10px; color: var(--muted); }
-    table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size: 13.5px; }
-    th, td { padding: 9px 12px; text-align:left; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; }
-    td.n { text-align:right; font-variant-numeric: tabular-nums; }
-    tr:last-child td { border-bottom: 0; }
-    .tag { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight:600; }
-    .tag.ok { background: rgba(52,211,153,.12); color: var(--green); }
-    .tag.check { background: rgba(251,191,36,.14); color: var(--amber); }
-    .msg { background:var(--card); border:1px solid var(--line); border-radius:14px; padding: 18px; }
-    a { color: var(--blue); }
-    code { color: var(--amber); }
+    html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+    body { margin: 0; background: radial-gradient(1200px 600px at 10% -10%, rgba(56,189,248,0.07), transparent 60%), radial-gradient(900px 500px at 100% 0%, rgba(129,140,248,0.06), transparent 60%), var(--bg);
+      color: var(--text); font: 14.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 60px; }
+
+    /* Top bar */
+    .top { position: sticky; top: 0; z-index: 10; background: rgba(10,13,20,0.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+    .top .wrap { display: flex; align-items: center; gap: 14px; padding-top: 12px; padding-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+    .brand img { width: 28px; height: 28px; border-radius: 8px; }
+    .nav { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 13px; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+    .nav a:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52,211,153,0.6); animation: pulse 2s infinite; }
+    .dot.off { background: var(--faint); animation: none; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,0.5); } 70% { box-shadow: 0 0 0 8px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+    .btn { background: rgba(255,255,255,0.06); border: 1px solid var(--line2); color: var(--text); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+    .btn:hover { background: rgba(255,255,255,0.1); }
+
+    /* Sections */
+    section { margin-top: 30px; }
+    .sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .sec-h h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .sec-h .note { color: var(--faint); font-size: 12.5px; }
+    .grid { display: grid; gap: 12px; }
+    .g2 { grid-template-columns: repeat(2, 1fr); }
+    .g3 { grid-template-columns: repeat(3, 1fr); }
+    .g4 { grid-template-columns: repeat(4, 1fr); }
+    .g5 { grid-template-columns: repeat(5, 1fr); }
+    @media (max-width: 960px) { .g4, .g5 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 620px) { .g2, .g3, .g4, .g5 { grid-template-columns: 1fr 1fr; } .live span.t { display: none; } }
+    .card { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-width: 0; }
+    .card h3 { margin: 0 0 12px; font-size: 13px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+
+    /* KPIs */
+    .kpi .v { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .kpi .l { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+    .kpi .s { color: var(--faint); font-size: 12px; margin-top: 6px; }
+    .kpi.hero { position: relative; overflow: hidden; }
+    .kpi.hero::after { content: ""; position: absolute; inset: auto -30% -60% auto; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(56,189,248,0.16), transparent 70%); }
+    .c-blue { color: var(--blue); } .c-green { color: var(--green); } .c-amber { color: var(--amber); } .c-red { color: var(--red); } .c-indigo { color: var(--indigo); } .c-pink { color: var(--pink); }
+
+    /* Attention */
+    .alerts { display: flex; flex-direction: column; gap: 8px; }
+    .alert { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+    .alert .ic { flex: 0 0 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; }
+    .alert.red .ic { background: rgba(248,113,113,0.14); }
+    .alert.amber .ic { background: rgba(251,191,36,0.14); }
+    .alert.ok .ic { background: rgba(52,211,153,0.14); }
+    .alert b { display: block; font-size: 14px; }
+    .alert span { color: var(--muted); font-size: 12.5px; }
+    .alert.red { border-color: rgba(248,113,113,0.3); }
+    .alert.amber { border-color: rgba(251,191,36,0.25); }
+
+    /* Charts */
+    .chart { display: flex; align-items: flex-end; gap: 5px; height: 130px; padding-top: 18px; }
+    .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 5px; min-width: 0; }
+    .col .bar { width: 100%; max-width: 30px; border-radius: 6px 6px 3px 3px; min-height: 3px; position: relative; }
+    .col .bar.blue { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .col .bar.indigo { background: linear-gradient(180deg, #a5b4fc, #6366f1); }
+    .col .bar.green { background: linear-gradient(180deg, #6ee7b7, #059669); }
+    .col .bar.zero { background: rgba(255,255,255,0.06); }
+    .col .num { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 14px; }
+    .col .d { font-size: 10px; color: var(--faint); }
+    .col.today .d { color: var(--text); font-weight: 700; }
+
+    /* Funnel */
+    .funnel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 620px) { .funnel { grid-template-columns: 1fr 1fr; } }
+    .step { padding: 14px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+    .step .v { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .step .l { color: var(--muted); font-size: 12.5px; }
+    .step .r { color: var(--faint); font-size: 11.5px; margin-top: 6px; }
+    .step .meter { height: 5px; background: rgba(255,255,255,0.06); border-radius: 99px; margin-top: 10px; overflow: hidden; }
+    .step .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), var(--indigo)); border-radius: 99px; }
+
+    /* Lists & tables */
+    .list { display: flex; flex-direction: column; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+    .row:last-child { border-bottom: 0; }
+    .row .k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .k small { display: block; color: var(--faint); font-size: 11.5px; white-space: normal; }
+    .row .n { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hbar { height: 4px; background: rgba(255,255,255,0.05); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+    .hbar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; opacity: 0.8; }
+    .empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; }
+    .pill.green { background: rgba(52,211,153,0.12); color: var(--green); }
+    .pill.amber { background: rgba(251,191,36,0.13); color: var(--amber); }
+    .pill.red { background: rgba(248,113,113,0.13); color: var(--red); }
+    .pill.gray { background: rgba(255,255,255,0.06); color: var(--muted); }
+    .pill.gold { background: rgba(251,191,36,0.13); color: #fcd34d; }
+    code { color: var(--amber); font-size: 12.5px; }
+
+    /* Meters */
+    .meter-row { margin-bottom: 14px; }
+    .meter-row:last-child { margin-bottom: 0; }
+    .meter-row .top-l { display: flex; justify-content: space-between; font-size: 13px; }
+    .meter-row .top-l span { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .meter-row .m { height: 7px; background: rgba(255,255,255,0.06); border-radius: 99px; margin-top: 7px; overflow: hidden; }
+    .meter-row .m i { display: block; height: 100%; border-radius: 99px; }
+
+    /* Feedback */
+    .fb { padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .fb:last-child { border-bottom: 0; }
+    .fb .h { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+    .fb .stars { color: var(--amber); letter-spacing: 1px; }
+    .fb p { margin: 5px 0 0; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+
+    details summary { cursor: pointer; color: var(--muted); font-size: 13px; list-style: none; margin-top: 10px; }
+    details summary::-webkit-details-marker { display: none; }
+    .scroll { max-height: 320px; overflow-y: auto; margin-top: 8px; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .links a { color: var(--text); text-decoration: none; padding: 9px 13px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); font-size: 13px; }
+    .links a:hover { border-color: var(--line2); background: rgba(255,255,255,0.07); }
+    .msg { max-width: 520px; margin: 80px auto; text-align: center; color: var(--muted); }
+    .msg a { color: var(--blue); }
+    .muted { color: var(--muted); }
+    .skeleton { height: 90px; border-radius: 16px; background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.06), rgba(255,255,255,0.03)); background-size: 200% 100%; animation: sk 1.4s infinite; }
+    @keyframes sk { to { background-position: -200% 0; } }
   </style>
 </head>
 <body>
-<main>
-  <h1>Αριθμοί εφαρμογής</h1>
-  <div class="sub" id="when">Φόρτωση…</div>
-  <div id="out"></div>
-</main>
+  <div class="top">
+    <div class="wrap">
+      <div class="brand"><img src="icon-192.png" alt="">Πύργος ελέγχου</div>
+      <nav class="nav">
+        <a href="#attention">Προσοχή</a>
+        <a href="#today">Σήμερα</a>
+        <a href="#site">Website</a>
+        <a href="#users">Χρήστες</a>
+        <a href="#money">Πληρωμές</a>
+        <a href="#feedback">Σχόλια</a>
+        <a href="#health">Υγεία</a>
+        <a href="#limits">Όρια</a>
+      </nav>
+      <div class="live"><i class="dot" id="dot"></i><span class="t" id="updated">Φόρτωση…</span><button class="btn" id="refresh" type="button">Ανανέωση</button></div>
+    </div>
+  </div>
+
+  <div class="wrap" id="out">
+    <section><div class="grid g4"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></section>
+  </div>
+
 <script src="js/supabase.js"></script>
 <script>
 (function () {
+  'use strict';
   var URL_ = 'https://nnatvvahoeiemkfmzpwp.supabase.co';
   var KEY = 'sb_publishable_voBLw0kwLF07IWssRb4Q2w_sPlTUQNp';
+  var REFRESH_MS = 60000;
   var out = document.getElementById('out');
-  var when = document.getElementById('when');
+  var updated = document.getElementById('updated');
+  var dot = document.getElementById('dot');
+  var client = null, timer = null, loading = false;
 
-  // Expected reasons (balance alerts, codes, duplicates) vs. ones worth a look:
-  // a real payment may have been missed.
-  var REASONS = {
-    NO_AMOUNT: ['Χωρίς ποσό', 'ok'],
-    DECLINED: ['Απορρίφθηκε / ακυρώθηκε', 'ok'],
-    SECURITY_CODE: ['Κωδικός / σύνδεση', 'check'],
-    NEEDS_APPROVAL: ['Θέλει έγκριση', 'ok'],
-    PROMOTION: ['Προωθητικό', 'check'],
-    FUTURE_OR_REMINDER: ['Υπενθύμιση / μελλοντικό', 'check'],
-    NOT_A_TRANSACTION: ['Δεν μοιάζει με κίνηση', 'check'],
-    BALANCE: ['Υπόλοιπο', 'ok']
-  };
+  // The owner's own visits are not counted in the website numbers.
+  try { localStorage.setItem('ba_owner_no_count', '1'); } catch (e) {}
 
+  // ---------- helpers ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function tile(v, label, hint) {
-    return '<div class="tile"><div class="v">' + esc(v) + '</div><div class="l">' + esc(label) + '</div>' + (hint ? '<div class="h">' + esc(hint) + '</div>' : '') + '</div>';
-  }
+  function n(v) { return Number(v || 0).toLocaleString('el-GR'); }
   function pct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
-  function fmtDate(iso) {
-    try { return new Date(iso).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+  function ago(iso) {
+    if (!iso) return 'ποτέ';
+    var ms = Date.now() - new Date(iso).getTime();
+    if (!isFinite(ms)) return '—';
+    var m = Math.floor(ms / 60000);
+    if (m < 1) return 'μόλις τώρα';
+    if (m < 60) return 'πριν ' + m + ' λεπ.';
+    var h = Math.floor(m / 60);
+    if (h < 48) return 'πριν ' + h + ' ώρ.';
+    return 'πριν ' + Math.floor(h / 24) + ' ημ.';
+  }
+  function kpi(v, label, sub, cls, hero) {
+    return '<div class="card kpi' + (hero ? ' hero' : '') + '"><div class="v ' + (cls || '') + '">' + esc(v) + '</div><div class="l">' + esc(label) + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
+  }
+  function section(id, title, note, inner) {
+    return '<section id="' + id + '"><div class="sec-h"><h2>' + title + '</h2>' + (note ? '<span class="note">' + note + '</span>' : '') + '</div>' + inner + '</section>';
+  }
+  function card(title, inner, right) { return '<div class="card"><h3><span>' + title + '</span>' + (right ? '<span>' + right + '</span>' : '') + '</h3>' + inner + '</div>'; }
+  function chart(days, key, color) {
+    var max = Math.max.apply(null, days.map(function (d) { return d[key] || 0; }).concat([1]));
+    var last = days.length - 1;
+    return '<div class="chart">' + days.map(function (d, i) {
+      var v = d[key] || 0;
+      var dt = new Date(d.day);
+      var label = i === last ? 'Σήμ.' : dt.getDate() + '/' + (dt.getMonth() + 1);
+      return '<div class="col' + (i === last ? ' today' : '') + '"><span class="num">' + (v || '') + '</span><div class="bar ' + (v ? color : 'zero') + '" style="height:' + Math.max(2, Math.round((v / max) * 100)) + '%"></div><span class="d">' + label + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function barList(items, labelKey, valueKey, fmtLabel, sub) {
+    if (!items || !items.length) return '<div class="empty">Τίποτα ακόμα.</div>';
+    var max = Math.max.apply(null, items.map(function (x) { return x[valueKey] || 0; }).concat([1]));
+    return '<div class="list">' + items.map(function (x) {
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="k">' + (fmtLabel ? fmtLabel(x) : esc(x[labelKey])) +
+        '</span><span class="n">' + n(x[valueKey]) + (sub ? ' ' + sub : '') + '</span></div><div class="hbar"><i style="width:' + Math.round(((x[valueKey] || 0) / max) * 100) + '%"></i></div></div>';
+    }).join('') + '</div>';
+  }
+  function meter(label, used, limit, unit) {
+    var p = limit ? Math.min(100, (used / limit) * 100) : 0;
+    var color = p >= 80 ? 'var(--red)' : p >= 50 ? 'var(--amber)' : 'var(--green)';
+    return '<div class="meter-row"><div class="top-l"><b style="font-weight:600">' + label + '</b><span>' + used + ' / ' + limit + (unit ? ' ' + unit : '') + ' · ' + (p < 1 && p > 0 ? p.toFixed(1) : Math.round(p)) + '%</span></div><div class="m"><i style="width:' + Math.max(p, 0.5) + '%;background:' + color + '"></i></div></div>';
   }
 
-  function render(m) {
-    var u = m.users || {}, mo = m.money || {}, ar = m.auto_record || {};
-    when.textContent = 'Ενημέρωση: ' + fmtDate(m.generated_at) + ' · ανανέωσε τη σελίδα για νέα νούμερα';
+  var PAGE_NAMES = { '/': 'Αρχική', '/landing': 'Αρχική', '/pricing': 'Τιμές', '/tools': 'Εργαλεία', '/health-quiz': 'Τεστ οικονομικής υγείας',
+    '/security': 'Ασφάλεια', '/download': 'Λήψη', '/privacy': 'Απόρρητο', '/delete-account': 'Διαγραφή λογαριασμού', '/app': 'Εφαρμογή (web)', '/index': 'Εφαρμογή (web)' };
+  var COUNTRY = { GR: '🇬🇷 Ελλάδα', CY: '🇨🇾 Κύπρος', DE: '🇩🇪 Γερμανία', GB: '🇬🇧 Ην. Βασίλειο', US: '🇺🇸 ΗΠΑ', NL: '🇳🇱 Ολλανδία', FR: '🇫🇷 Γαλλία', IT: '🇮🇹 Ιταλία', BG: '🇧🇬 Βουλγαρία', '??': 'Άγνωστη' };
+  var DEVICE = { mobile: '📱 Κινητό', desktop: '💻 Υπολογιστής', tablet: '📟 Tablet', other: 'Άλλο' };
+  var SOURCE = { direct: 'Απευθείας / άγνωστο', 'google.com': 'Google', 'facebook.com': 'Facebook', 'instagram.com': 'Instagram', 'tiktok.com': 'TikTok', 'youtube.com': 'YouTube', 'play.google.com': 'Google Play', 't.co': 'X (Twitter)', 'bing.com': 'Bing' };
+  var REASONS = {
+    NO_AMOUNT: ['Χωρίς ποσό', 'green'], DECLINED: ['Απορρίφθηκε / ακυρώθηκε', 'green'], NEEDS_APPROVAL: ['Θέλει έγκριση', 'green'],
+    SECURITY_CODE: ['Κωδικός / σύνδεση', 'amber'], PROMOTION: ['Προωθητικό', 'amber'], FUTURE_OR_REMINDER: ['Υπενθύμιση / μελλοντικό', 'amber'],
+    NOT_A_TRANSACTION: ['Δεν μοιάζει με κίνηση', 'amber']
+  };
+  var CHECK_REASONS = { SECURITY_CODE: 1, PROMOTION: 1, FUTURE_OR_REMINDER: 1, NOT_A_TRANSACTION: 1 };
+
+  function deviceStatus(d) {
+    var stale = !d.health_checked_at || (Date.now() - new Date(d.health_checked_at).getTime()) > 3 * 86400000;
+    if (d.access_granted === false) return ['Χωρίς άδεια', 'amber'];
+    if (d.listener_connected === false) return ['Σταμάτησε', 'amber'];
+    if ((d.queued || 0) > 0) return ['Σε αναμονή', 'amber'];
+    if (stale) return ['Δεν απαντά', 'amber'];
+    return ['Ενεργή', 'green'];
+  }
+
+  // ---------- attention ----------
+  function attention(m, usage, health) {
+    var list = [];
+    var add = function (tone, icon, title, text) { list.push({ tone: tone, icon: icon, title: title, text: text }); };
+    var site = m.site || {}, u = m.users || {}, ar = m.auto_record || {}, fb = m.feedback || {};
+
+    if (health) {
+      if ((health.errors_24h || 0) > 20) add('red', '🐞', health.errors_24h + ' σφάλματα εφαρμογής το τελευταίο 24ωρο', 'Δες την ενότητα «Υγεία» για το ποιο σφάλμα και σε πόσους χρήστες.');
+      else if ((health.errors_24h || 0) > 0) add('amber', '🐞', health.errors_24h + ' σφάλματα εφαρμογής το τελευταίο 24ωρο', 'Λίγα, αλλά αξίζει μια ματιά στην ενότητα «Υγεία».');
+      var bad = (health.devices || []).filter(function (d) { return deviceStatus(d)[1] !== 'green'; });
+      if (bad.length) add('amber', '🏦', bad.length + ' κινητά με αυτόματη καταγραφή θέλουν προσοχή', bad.slice(0, 3).map(function (d) { return esc(d.name || '—') + ': ' + deviceStatus(d)[0]; }).join(' · '));
+      if ((health.duplicates || []).length) add('amber', '👯', (health.duplicates || []).length + ' πιθανές διπλές κινήσεις (14 ημέρες)', 'Ίδιο ποσό, ίδια μέρα, λίγα λεπτά διαφορά.');
+    }
+    var sus = (ar.skips || []).filter(function (s) { return CHECK_REASONS[s.reason]; });
+    var susN = sus.reduce(function (a, s) { return a + (s.n || 0); }, 0);
+    if (susN) add('amber', '🔎', susN + ' ειδοποιήσεις τραπεζών προσπεράστηκαν και ίσως ήταν πληρωμές', 'Δες «Τι προσπέρασε η αυτόματη καταγραφή» στην ενότητα «Υγεία».');
+    if ((fb.low_7d || 0) > 0) add('red', '💬', fb.low_7d + ' χαμηλές βαθμολογίες (1–2 ★) αυτή την εβδομάδα', 'Διάβασέ τες στην ενότητα «Σχόλια».');
+    if ((ar.suggestions_waiting || 0) > 0) add('amber', '⏳', ar.suggestions_waiting + ' πληρωμές περιμένουν «Καταχώριση» (πέρασαν το δωρεάν όριο)', 'Οι χρήστες αυτοί είναι υποψήφιοι για PRO.');
+    if (usage) {
+      var dbPct = usage.db_limit_bytes ? (usage.db_size_bytes / usage.db_limit_bytes) * 100 : 0;
+      if (dbPct >= 70) add(dbPct >= 90 ? 'red' : 'amber', '🗄️', 'Η βάση είναι στο ' + Math.round(dbPct) + '% του ορίου', 'Δες την ενότητα «Όρια».');
+      var aiPct = usage.ai_chat_platform_limit ? (usage.ai_chat_calls_month / usage.ai_chat_platform_limit) * 100 : 0;
+      if (aiPct >= 70) add('amber', '💬', 'Το AI chat είναι στο ' + Math.round(aiPct) + '% του μηνιαίου ορίου', '');
+      var scPct = usage.ai_scan_platform_limit ? (usage.ai_scan_calls_month / usage.ai_scan_platform_limit) * 100 : 0;
+      if (scPct >= 70) add('amber', '🧾', 'Οι σαρώσεις αποδείξεων είναι στο ' + Math.round(scPct) + '% του μηνιαίου ορίου', '');
+    }
+    if ((u.new_30d || 0) === 0) add('amber', '📉', 'Κανένας νέος λογαριασμός τις τελευταίες 30 ημέρες', 'Η εφαρμογή χρειάζεται προώθηση για να μεγαλώσει.');
+
+    if (!list.length) return '<div class="alerts"><div class="alert ok"><div class="ic">✓</div><div><b>Όλα καλά</b><span>Κανένα πρόβλημα αυτή τη στιγμή.</span></div></div></div>';
+    list.sort(function (a, b) { return (a.tone === 'red' ? 0 : 1) - (b.tone === 'red' ? 0 : 1); });
+    return '<div class="alerts">' + list.map(function (a) {
+      return '<div class="alert ' + a.tone + '"><div class="ic">' + a.icon + '</div><div><b>' + a.title + '</b>' + (a.text ? '<span>' + a.text + '</span>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  // ---------- render ----------
+  function render(m, usage, health) {
+    var u = m.users || {}, mo = m.money || {}, ar = m.auto_record || {}, site = m.site || {}, fb = m.feedback || {};
+    var days = m.by_day || [];
+    var paying = (mo.pro_active || 0) + (mo.ai_plus_active || 0) + (mo.play_subscriptions_active || 0);
     var html = '';
 
-    html += '<h2>Χρήστες</h2><div class="grid">' +
-      tile(u.total, 'Λογαριασμοί συνολικά', (u.families || 0) + ' οικογένειες') +
-      tile(u.new_7d, 'Νέοι, τελευταίες 7 ημέρες') +
-      tile(u.new_30d, 'Νέοι, τελευταίες 30 ημέρες') +
-      tile(u.active_7d, 'Ενεργοί, 7 ημέρες', 'έγραψαν τουλάχιστον μία κίνηση') +
-      tile(u.active_30d, 'Ενεργοί, 30 ημέρες', pct(u.active_30d, u.total) + ' όλων των λογαριασμών') +
-      tile(pct(u.cohort_30_60_still_active, u.cohort_30_60), 'Παραμονή μετά από 1 μήνα',
-        (u.cohort_30_60_still_active || 0) + ' από ' + (u.cohort_30_60 || 0) + ' που γράφτηκαν πριν 30–60 ημέρες είναι ακόμα ενεργοί') +
-      '</div>';
+    html += section('attention', 'Χρειάζεται προσοχή', '', attention(m, usage, health));
 
-    var days = m.new_by_day || [];
-    var max = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1]));
-    html += '<h2>Νέοι λογαριασμοί ανά ημέρα (14 ημέρες)</h2><div class="bars">' + days.map(function (d) {
-      var dt = new Date(d.day);
-      return '<div class="bar"><b>' + (d.n || '') + '</b><i style="height:' + Math.round((d.n / max) * 100) + '%"></i><span>' + dt.getDate() + '/' + (dt.getMonth() + 1) + '</span></div>';
+    html += section('today', 'Σήμερα', 'από τα μεσάνυχτα',
+      '<div class="grid g5">' +
+        kpi(n(site.now_5m), 'Στο site τώρα', 'τελευταία 5 λεπτά', 'c-green', true) +
+        kpi(n(site.visitors_today), 'Επισκέπτες site', n(site.views_today) + ' προβολές σελίδων', 'c-blue') +
+        kpi(n(u.new_today), 'Νέοι λογαριασμοί', n(u.new_7d) + ' την εβδομάδα', 'c-indigo') +
+        kpi(n(u.active_today), 'Ενεργοί χρήστες', 'έγραψαν κίνηση σήμερα', '') +
+        kpi(n(ar.recorded_today), 'Αυτόματες καταγραφές', n(ar.recorded_7d) + ' την εβδομάδα', '') +
+      '</div>' +
+      '<div class="grid g3" style="margin-top:12px">' +
+        card('Επισκέπτες site · 14 ημέρες', chart(days, 'visitors', 'blue')) +
+        card('Νέοι λογαριασμοί · 14 ημέρες', chart(days, 'signups', 'indigo')) +
+        card('Ενεργοί χρήστες · 14 ημέρες', chart(days, 'active', 'green')) +
+      '</div>');
+
+    // Website
+    var visitors = site.visitors_30d || 0, clicks = site.play_clicks_30d || 0, signups = u.new_30d || 0;
+    var funnel = '<div class="funnel">' + [
+      ['Επισκέπτες site', visitors, ''],
+      ['Πάτησαν «Google Play»', clicks, pct(clicks, visitors) + ' των επισκεπτών'],
+      ['Νέοι λογαριασμοί', signups, pct(signups, visitors) + ' των επισκεπτών'],
+      ['Πληρώνουν τώρα', paying, pct(paying, u.total) + ' όλων των λογαριασμών']
+    ].map(function (s, i) {
+      var base = Math.max(visitors, signups, 1);
+      return '<div class="step"><div class="v">' + n(s[1]) + '</div><div class="l">' + s[0] + '</div>' + (s[2] ? '<div class="r">' + s[2] + '</div>' : '') +
+        '<div class="meter"><i style="width:' + (i === 3 ? Math.min(100, (s[1] / Math.max(u.total, 1)) * 100) : Math.min(100, (s[1] / base) * 100)) + '%"></i></div></div>';
     }).join('') + '</div>';
+    var campaigns = site.campaigns || [];
+    var campInner = campaigns.length
+      ? '<div class="list">' + campaigns.map(function (c) {
+          return '<div class="row"><span class="k">' + esc(c.campaign) + '<small>' + esc(c.source || '') + ' · τελευταία επίσκεψη ' + ago(c.last_at) + '</small></span><span class="n">' + n(c.visitors) + ' επισκέπτες</span></div>';
+        }).join('') + '</div>'
+      : '<div class="empty">Καμία καμπάνια ακόμα. Στις χορηγούμενες βάλε στον σύνδεσμο κάτι σαν<br><code>?utm_source=facebook&amp;utm_campaign=xmas</code><br>και θα εμφανίζεται εδώ με τους επισκέπτες της.</div>';
+    var dev = site.devices || {};
+    var devList = Object.keys(dev).map(function (k) { return { k: k, v: dev[k] }; }).sort(function (a, b) { return b.v - a.v; });
+    html += section('site', 'Website', '30 ημέρες · χωρίς cookies, χωρίς IP',
+      '<div class="grid g4">' +
+        kpi(n(site.visitors_7d), 'Επισκέπτες, 7 ημέρες', '', 'c-blue') +
+        kpi(n(visitors), 'Επισκέπτες, 30 ημέρες', n(site.views_30d) + ' προβολές', '') +
+        kpi(n(site.play_clicks_7d), 'Κλικ «Google Play», 7 ημέρες', n(clicks) + ' σε 30 ημέρες', 'c-green') +
+        kpi(pct(clicks, visitors), 'Από επίσκεψη σε κλικ Play', '30 ημέρες', '') +
+      '</div>' +
+      '<div class="card" style="margin-top:12px"><h3><span>Από την επίσκεψη στην πληρωμή · 30 ημέρες</span></h3>' + funnel + '</div>' +
+      '<div class="grid g2" style="margin-top:12px">' +
+        card('Καμπάνιες (χορηγούμενες)', campInner) +
+        card('Από πού ήρθαν', barList(site.sources, 'source', 'visitors', function (x) { return esc(SOURCE[x.source] || x.source); })) +
+      '</div>' +
+      '<div class="grid g3" style="margin-top:12px">' +
+        card('Σελίδες', barList(site.pages, 'path', 'visitors', function (x) { return esc(PAGE_NAMES[x.path] || x.path); })) +
+        card('Χώρες', barList(site.countries, 'country', 'visitors', function (x) { return esc(COUNTRY[x.country] || x.country); })) +
+        card('Συσκευές', barList(devList, 'k', 'v', function (x) { return esc(DEVICE[x.k] || x.k); })) +
+      '</div>');
 
-    html += '<h2>Πληρωμές</h2><div class="grid">' +
-      tile(mo.pro_active, 'PRO ενεργό') +
-      tile(mo.founders, 'Founders') +
-      tile(mo.legacy_premium, 'Παλιό Premium') +
-      tile(mo.ai_plus_active, 'AI Plus ενεργό') +
-      tile(mo.trial_active, 'Σε δοκιμή PRO') +
-      tile(mo.play_subscriptions_active, 'Συνδρομές Play ενεργές',
-        Object.keys(mo.play_by_product || {}).map(function (k) { return k + ': ' + mo.play_by_product[k]; }).join(' · ')) +
-      '</div>';
+    // Users
+    var userRows = usage && usage.users && usage.users.length
+      ? '<div class="scroll"><div class="list">' + usage.users.map(function (x) {
+          return '<div class="row"><span class="k">' + esc(x.display_name || x.email || '—') + '<small>' + esc(x.email || '') + '</small></span>' +
+            (x.premium_active ? '<span class="pill gold">PRO</span>' : '<span class="pill gray">Δωρεάν</span>') + '</div>';
+        }).join('') + '</div></div>'
+      : '<div class="empty">Η λίστα χρηστών δεν φόρτωσε.</div>';
+    html += section('users', 'Χρήστες', '',
+      '<div class="grid g4">' +
+        kpi(n(u.total), 'Λογαριασμοί συνολικά', n(u.families) + ' οικογένειες', '') +
+        kpi(n(u.new_30d), 'Νέοι, 30 ημέρες', n(u.new_7d) + ' σε 7 ημέρες', 'c-indigo') +
+        kpi(n(u.active_30d), 'Ενεργοί, 30 ημέρες', n(u.active_7d) + ' σε 7 ημέρες · ' + pct(u.active_30d, u.total) + ' όλων', 'c-green') +
+        kpi(pct(u.cohort_30_60_still_active, u.cohort_30_60), 'Μένουν μετά από 1 μήνα', n(u.cohort_30_60_still_active) + ' από ' + n(u.cohort_30_60) + ' που μπήκαν πριν 30–60 ημέρες', '') +
+      '</div>' +
+      '<div class="card" style="margin-top:12px"><h3><span>Όλοι οι χρήστες</span><span>' + n(usage && usage.users_count) + '</span></h3>' + userRows + '</div>');
 
-    html += '<h2>Αυτόματη καταγραφή από τράπεζες</h2><div class="grid">' +
-      tile(ar.recorded_7d, 'Καταγράφηκαν, 7 ημέρες') +
-      tile(ar.recorded_30d, 'Καταγράφηκαν, 30 ημέρες', (ar.users_30d || 0) + ' χρήστες') +
-      tile(ar.skipped_30d, 'Προσπεράστηκαν, 30 ημέρες', 'ειδοποιήσεις τραπεζών που δεν έγιναν κίνηση') +
-      '</div>';
+    // Money
+    html += section('money', 'Πληρωμές', '',
+      '<div class="grid g5">' +
+        kpi(n(paying), 'Πληρώνουν τώρα', 'PRO, AI Plus, Play', paying ? 'c-green' : '', true) +
+        kpi(n(mo.pro_active), 'PRO ενεργό', '', 'c-amber') +
+        kpi(n(mo.ai_plus_active), 'AI Plus ενεργό', '', 'c-pink') +
+        kpi(n(mo.trial_active), 'Σε δοκιμή PRO', 'πιθανοί πελάτες', '') +
+        kpi(n(mo.founders) + ' / ' + n(mo.legacy_premium), 'Founders / Παλιό Premium', 'έχουν PRO για πάντα', '') +
+      '</div>' +
+      '<div class="grid g2" style="margin-top:12px">' +
+        card('Συνδρομές Google Play', (Object.keys(mo.play_by_product || {}).length
+          ? '<div class="list">' + Object.keys(mo.play_by_product).map(function (k) { return '<div class="row"><span class="k">' + esc(k) + '</span><span class="n">' + n(mo.play_by_product[k]) + '</span></div>'; }).join('') + '</div>'
+          : '<div class="empty">Καμία ενεργή συνδρομή Play.</div>'), n(mo.play_subscriptions_active)) +
+        card('Αυτόματη καταγραφή', '<div class="list">' +
+          '<div class="row"><span class="k">Καταγραφές, 30 ημέρες</span><span class="n">' + n(ar.recorded_30d) + '</span></div>' +
+          '<div class="row"><span class="k">Χρήστες που τη χρησιμοποιούν</span><span class="n">' + n(ar.users_30d) + '</span></div>' +
+          '<div class="row"><span class="k">Πληρωμές που περιμένουν «Καταχώριση»<small>πέρασαν το δωρεάν όριο των 30 τον μήνα</small></span><span class="n">' + n(ar.suggestions_waiting) + '</span></div>' +
+        '</div>') +
+      '</div>');
 
+    // Feedback
+    var latest = fb.latest || [];
+    var fbInner = latest.length
+      ? latest.map(function (f) {
+          var r = Math.max(1, Math.min(5, f.rating || 0));
+          return '<div class="fb"><div class="h"><span><span class="stars">' + '★★★★★'.slice(0, r) + '<span style="color:var(--faint)">' + '★★★★★'.slice(0, 5 - r) + '</span></span> &nbsp;' + esc(f.who || 'Χρήστης') + (f.type ? ' · ' + esc(f.type) : '') + '</span><span>' + ago(f.created_at) + '</span></div>' +
+            (f.comment ? '<p>' + esc(f.comment) + '</p>' : '') + '</div>';
+        }).join('')
+      : '<div class="empty">Κανένα σχόλιο ακόμα. Ό,τι στέλνουν οι χρήστες από «Αξιολόγηση & Σχόλια» θα εμφανίζεται εδώ.</div>';
+    html += section('feedback', 'Σχόλια & αξιολογήσεις', 'από μέσα από την εφαρμογή',
+      '<div class="grid g3">' +
+        kpi(fb.avg_30d != null ? String(fb.avg_30d).replace('.', ',') + ' ★' : '—', 'Μέση βαθμολογία, 30 ημέρες', '', 'c-amber') +
+        kpi(n(fb.count_30d), 'Σχόλια, 30 ημέρες', '', '') +
+        kpi(n(fb.low_7d), 'Χαμηλές (1–2 ★), 7 ημέρες', '', fb.low_7d ? 'c-red' : '') +
+      '</div>' +
+      '<div class="card" style="margin-top:12px"><h3><span>Τελευταία σχόλια</span><span><a style="color:var(--blue);text-decoration:none" target="_blank" rel="noopener" href="https://play.google.com/console/u/0/developers/5791035511030102363/app/4973691616279633666/user-feedback/reviews">Κριτικές Google Play ↗</a></span></h3>' + fbInner + '</div>');
+
+    // Health
+    var h = health || {};
+    var errors = h.errors || [];
+    var errInner = errors.length
+      ? '<div class="list">' + errors.slice(0, 10).map(function (e) {
+          return '<div class="row"><span class="k">' + esc(e.message || '') + '<small>' + esc([e.source, e.platform, e.app_version ? 'v' + e.app_version : '', ago(e.last_seen)].filter(Boolean).join(' · ')) + '</small></span><span class="n">×' + n(e.count) + ' · ' + n(e.users) + ' χρ.</span></div>';
+        }).join('') + '</div>'
+      : '<div class="empty" style="color:var(--green)">✓ Κανένα σφάλμα τις τελευταίες 7 ημέρες</div>';
+    var devices = h.devices || [];
+    var devInner = devices.length
+      ? '<div class="list">' + devices.map(function (d) {
+          var st = deviceStatus(d);
+          return '<div class="row"><span class="k">' + esc(d.name || '—') + '<small>Τελ. καταγραφή ' + ago(d.last_recorded) + ' · τελ. αναφορά ' + ago(d.health_checked_at) + (d.app_version ? ' · v' + esc(d.app_version) : '') + '</small></span><span class="pill ' + st[1] + '">' + st[0] + '</span></div>';
+        }).join('') + '</div>'
+      : '<div class="empty">Κανένα κινητό με αυτόματη καταγραφή.</div>';
+    var dupes = h.duplicates || [];
+    var dupInner = dupes.length
+      ? '<div class="list">' + dupes.slice(0, 10).map(function (x) {
+          return '<div class="row"><span class="k">' + esc(x.a_note || '—') + ' / ' + esc(x.b_note || '—') + '<small>' + esc(String(x.date || '')) + ' · ' + n(x.minutes_apart) + ' λεπτά διαφορά</small></span><span class="n">' + Number(x.amount || 0).toFixed(2).replace('.', ',') + ' €</span></div>';
+        }).join('') + '</div>'
+      : '<div class="empty" style="color:var(--green)">✓ Καμία πιθανή διπλή κίνηση (14 ημέρες)</div>';
+    var odd = h.odd || {};
+    var oddInner = '<div class="list">' +
+      '<div class="row"><span class="k">Ποσό μηδέν ή αρνητικό</span><span class="n">' + n(odd.non_positive_amounts) + '</span></div>' +
+      '<div class="row"><span class="k">Ημερομηνία πάνω από 6 χρόνια μπροστά</span><span class="n">' + n(odd.far_future_dates) + '</span></div>' +
+      '<div class="row"><span class="k">Χωρίς κατηγορία</span><span class="n">' + n(odd.missing_category) + '</span></div></div>';
     var skips = ar.skips || [];
-    html += '<h2>Τι προσπεράστηκε (30 ημέρες)</h2>';
-    if (!skips.length) {
-      html += '<div class="msg">Τίποτα ακόμα. Οι ειδοποιήσεις που δεν γίνονται κίνηση θα εμφανίζονται εδώ.</div>';
-    } else {
-      html += '<table><thead><tr><th>Τράπεζα</th><th>Λόγος</th><th>Λέξη που το σταμάτησε</th><th class="n">Φορές</th><th class="n">Χρήστες</th><th>Τελευταία</th></tr></thead><tbody>' +
-        skips.map(function (s) {
-          var r = REASONS[s.reason] || [s.reason, 'check'];
-          return '<tr><td>' + esc(s.bank || '—') + '</td><td><span class="tag ' + r[1] + '">' + esc(r[0]) + '</span></td><td><code>' + esc(s.matched || '—') +
-            '</code></td><td class="n">' + esc(s.n) + '</td><td class="n">' + esc(s.users) + '</td><td>' + esc(fmtDate(s.last_at)) + '</td></tr>';
-        }).join('') + '</tbody></table>' +
-        '<div class="sub" style="margin-top:8px">Κίτρινο: αξίζει έλεγχο, ίσως χάθηκε πραγματική πληρωμή. Πράσινο: αναμενόμενο (υπόλοιπα, απορρίψεις). Δεν κρατιέται το κείμενο της ειδοποίησης.</div>';
-    }
+    var skipInner = skips.length
+      ? '<div class="scroll"><div class="list">' + skips.map(function (s) {
+          var r = REASONS[s.reason] || [s.reason, 'amber'];
+          return '<div class="row"><span class="k">' + esc(s.bank || '—') + ' · <code>' + esc(s.matched || '—') + '</code><small>' + n(s.users) + ' χρήστες · ' + ago(s.last_at) + '</small></span><span><span class="pill ' + r[1] + '">' + esc(r[0]) + '</span> <span class="n">×' + n(s.n) + '</span></span></div>';
+        }).join('') + '</div></div><div class="empty" style="margin-top:8px">Κίτρινο: αξίζει έλεγχο, ίσως χάθηκε πληρωμή. Πράσινο: αναμενόμενο. Το κείμενο της ειδοποίησης δεν κρατιέται.</div>'
+      : '<div class="empty">Τίποτα ακόμα (καταγράφεται από 18/12).</div>';
+    html += section('health', 'Υγεία εφαρμογής', '',
+      '<div class="grid g2">' +
+        card('🐞 Σφάλματα εφαρμογής', errInner, '24ωρο: ' + n(h.errors_24h)) +
+        card('🏦 Κινητά με αυτόματη καταγραφή', devInner, n(devices.filter(function (d) { return deviceStatus(d)[1] === 'green'; }).length) + '/' + n(devices.length) + ' ενεργά') +
+        card('🔎 Τι προσπέρασε η αυτόματη καταγραφή · 30 ημέρες', skipInner, n(ar.skipped_30d)) +
+        card('👯 Πιθανές διπλές κινήσεις', dupInner, n(dupes.length)) +
+      '</div>' +
+      '<div class="grid g2" style="margin-top:12px">' + card('🧪 Έλεγχος δεδομένων', oddInner) + '</div>');
+
+    // Limits
+    var us = usage || {};
+    var dbMb = (us.db_size_bytes || 0) / 1048576, dbLimitMb = (us.db_limit_bytes || 524288000) / 1048576;
+    html += section('limits', 'Όρια & κόστος', 'δωρεάν πακέτα υπηρεσιών',
+      '<div class="grid g2">' +
+        card('Υποδομή',
+          meter('Βάση δεδομένων (Supabase)', dbMb.toFixed(1), dbLimitMb.toFixed(0), 'MB') +
+          meter('Χρήστες ανά μήνα (MAU)', us.users_count || 0, us.mau_limit || 50000, '')) +
+        card('AI',
+          meter('AI chat, αυτόν τον μήνα', us.ai_chat_calls_month || 0, us.ai_chat_platform_limit || 10000, '') +
+          meter('Σαρώσεις αποδείξεων, αυτόν τον μήνα', us.ai_scan_calls_month || 0, us.ai_scan_platform_limit || 10000, '') +
+          '<div class="empty">Όριο ανά χρήστη PRO: ' + n(us.ai_chat_user_limit || 50) + ' κλήσεις chat και ' + n(us.ai_scan_user_limit || 100) + ' σαρώσεις τον μήνα.</div>') +
+      '</div>' +
+      '<div class="card" style="margin-top:12px"><h3><span>Γρήγοροι σύνδεσμοι</span></h3><div class="links">' +
+        '<a target="_blank" rel="noopener" href="https://play.google.com/console/u/0/developers/5791035511030102363/app/4973691616279633666/app-dashboard">Google Play Console ↗</a>' +
+        '<a target="_blank" rel="noopener" href="https://play.google.com/console/u/0/developers/5791035511030102363/app/4973691616279633666/vitals/crashes">Play: σφάλματα & ANR ↗</a>' +
+        '<a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/nnatvvahoeiemkfmzpwp">Supabase ↗</a>' +
+        '<a target="_blank" rel="noopener" href="https://dash.cloudflare.com/">Cloudflare ↗</a>' +
+        '<a href="/">Άνοιγμα εφαρμογής</a>' +
+      '</div></div>');
+
     out.innerHTML = html;
   }
 
+  // ---------- data ----------
+  async function rpc(name) {
+    try {
+      var r = await client.rpc(name);
+      if (r.error || !r.data || r.data.error) return null;
+      return r.data;
+    } catch (e) { return null; }
+  }
+
   async function load() {
-    if (!window.supabase) { when.textContent = 'Δεν φόρτωσε η σύνδεση με τη βάση.'; return; }
-    var client = window.supabase.createClient(URL_, KEY, { auth: { flowType: 'implicit', autoRefreshToken: true, persistSession: true } });
+    if (loading) return;
+    loading = true;
+    try {
+      var results = await Promise.all([client.rpc('owner_metrics'), rpc('admin_get_usage'), rpc('admin_get_health')]);
+      var main = results[0];
+      if (main.error) {
+        dot.className = 'dot off';
+        updated.textContent = '';
+        out.innerHTML = '<div class="msg">' + (main.error.code === '42501'
+          ? 'Αυτή η σελίδα ανοίγει μόνο για τον ιδιοκτήτη της εφαρμογής.'
+          : 'Δεν φόρτωσαν τα νούμερα: ' + esc(main.error.message)) + '</div>';
+        return;
+      }
+      var y = window.scrollY;
+      render(main.data || {}, results[1], results[2]);
+      window.scrollTo(0, y);
+      dot.className = 'dot';
+      updated.textContent = 'Ζωντανά · ' + new Date().toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      dot.className = 'dot off';
+      updated.textContent = 'Χωρίς σύνδεση · θα ξαναδοκιμάσει';
+    } finally {
+      loading = false;
+    }
+  }
+
+  function schedule() {
+    clearInterval(timer);
+    timer = setInterval(function () { if (!document.hidden) load(); }, REFRESH_MS);
+  }
+
+  async function start() {
+    if (!window.supabase) { out.innerHTML = '<div class="msg">Δεν φόρτωσε η σύνδεση με τη βάση.</div>'; return; }
+    client = window.supabase.createClient(URL_, KEY, { auth: { flowType: 'implicit', autoRefreshToken: true, persistSession: true } });
     var s = await client.auth.getSession();
     if (!s || !s.data || !s.data.session) {
-      when.textContent = '';
-      out.innerHTML = '<div class="msg">Δεν είσαι συνδεδεμένος σε αυτόν τον browser. Άνοιξε πρώτα την <a href="/">εφαρμογή</a>, συνδέσου με τον λογαριασμό σου και γύρνα σε αυτή τη σελίδα.</div>';
+      dot.className = 'dot off';
+      updated.textContent = '';
+      out.innerHTML = '<div class="msg">Δεν είσαι συνδεδεμένος σε αυτόν τον browser.<br>Άνοιξε πρώτα την <a href="/">εφαρμογή</a>, συνδέσου και γύρνα εδώ.</div>';
       return;
     }
-    var res = await client.rpc('owner_metrics');
-    if (res.error) {
-      when.textContent = '';
-      out.innerHTML = '<div class="msg">' + (res.error.code === '42501'
-        ? 'Αυτή η σελίδα ανοίγει μόνο για τον ιδιοκτήτη της εφαρμογής.'
-        : 'Δεν φόρτωσαν οι αριθμοί: ' + esc(res.error.message)) + '</div>';
-      return;
-    }
-    render(res.data || {});
+    await load();
+    schedule();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+    document.getElementById('refresh').addEventListener('click', load);
   }
-  load();
+  start();
 })();
 </script>
 </body>
