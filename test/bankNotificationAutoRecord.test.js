@@ -744,3 +744,25 @@ test('Klarna: a paid instalment with no matching bank row is recorded once', asy
   assert.equal(log.inserts[0].amount, 25);
   assert.equal(log.inserts[0].note, 'Zalando');
 });
+
+test('PayPal and Klarna: amount in the title, name in the text (real PayPal layout, 2026-12-16)', () => {
+  const PP = 'com.paypal.android.p2pmobile';
+  const cases = [
+    // As shown on the phone: title "You received €16.00 EUR", text "from Δημήτρης Σταυροπουλος".
+    [PP, 'You received €16.00 EUR', 'from Δημήτρης Σταυροπουλος', 'income', 16, 'Δημήτρης Σταυροπουλος'],
+    [PP, 'You sent €16.00 EUR', 'to Δημήτρης Σταυροπουλος', 'expense', 16, 'Δημήτρης Σταυροπουλος'],
+    [PP, 'You paid €11.22 EUR', 'to Wolt', 'expense', 11.22, 'Wolt'],
+    [PP, 'Πληρώσατε 11,22 € EUR', 'στο Wolt', 'expense', 11.22, 'Wolt'],
+    [KLARNA, 'You paid €25.00 EUR', 'to Zalando', 'expense', 25, 'Zalando'],
+    [KLARNA, 'Πληρώσατε 25,00 € EUR', 'στο Zalando', 'expense', 25, 'Zalando']
+  ];
+  for (const [packageName, title, text, type, amount, name] of cases) {
+    const r = Parser.classifyForAutoRecord({ packageName, title, text });
+    assert.equal(r.ok, true, `should record: ${title} / ${text} (got ${r.reason})`);
+    assert.equal(r.parsed.type, type, title);
+    assert.equal(r.parsed.amount, amount, title);
+    assert.equal(r.parsed.merchant, name, title);
+  }
+  const upcoming = Parser.classifyForAutoRecord({ packageName: KLARNA, title: 'Upcoming payment €25.00 EUR', text: 'to Zalando tomorrow' });
+  assert.equal(upcoming.ok, false);
+});
