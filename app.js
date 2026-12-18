@@ -1786,6 +1786,12 @@ function updateHeaderSyncIcon(state_) {
 }
 
 window.showSyncToast = showSyncToast;
+// Several screens (budgets in Stats, cash flow, Open Banking) call showToast(msg, type),
+// which never existed: saving a budget threw before it was synced to the cloud.
+function showToast(message, type) {
+  return showSyncToast(message, (type === 'error' || type === 'warning') ? 3500 : 2500);
+}
+window.showToast = showToast;
 window.updateHeaderSyncIcon = updateHeaderSyncIcon;
 
 function promiseTimeout(promise, ms) {

@@ -103,6 +103,12 @@
     // Date formatting
     // ============================================================
     function formatISODateLocal(date) {
+        // Older callers pass 'YYYY-MM-DD' text or a timestamp, not a Date.
+        if (!(date instanceof Date)) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ''));
+            date = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(date || Date.now());
+        }
+        if (isNaN(date.getTime())) date = new Date();
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, '0');
         const d = String(date.getDate()).padStart(2, '0');
