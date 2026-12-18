@@ -75,7 +75,8 @@ const BANK_KEYWORDS = {
   'Alpha Bank': ['alpha'],
   'Εθνική Τράπεζα': ['εθνικη', 'nbg', 'national bank'],
   'Revolut': ['revolut'],
-  'PayPal': ['paypal']
+  'PayPal': ['paypal'],
+  'Klarna': ['klarna']
 };
 
 const CARD_HINT_RE = /καρτ|card|pos|ανεπαφ|contactless/;
@@ -344,7 +345,7 @@ export async function ingestBankNotification(db, userId, notification) {
   const nearRows = await findNearDuplicates(db, headers, { userId, familyId, amount: row.amount, type: row.type, date: row.date, currency: row.currency }, now);
   const near = nearRows.find(r => isSameRecording(r.note, row.note, r.user_id === userId) || isSameMomentOwnRow(r, userId, now));
   if (near) {
-    const cleaner = !isGenericNote(row.note) && (isGenericNote(near.note) || (isPayPalBankNote(near.note) && !isPayPalBankNote(row.note)));
+    const cleaner = !isGenericNote(row.note) && (isGenericNote(near.note) || (isWalletBankNote(near.note) && !isWalletBankNote(row.note)));
     if (cleaner && near.user_id === userId) {
       await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
         method: 'PATCH',
@@ -418,13 +419,47 @@ export function isPayPalBankNote(note) {
   return /PAYPAL/.test(normalizeNote(note));
 }
 
+/** The bank's line for a Klarna payment: "KLARNA*ZALANDO", "KLARNA BANK AB". */
+export function isKlarnaBankNote(note) {
+  return /KLARNA/.test(normalizeNote(note));
+}
+
+// Apps that pay a shop from the user's card or account: the app names the shop,
+// the bank names the app and (usually) the shop.
+const WALLETS = [
+  { name: 'PAYPAL', test: isPayPalBankNote, filler: /PAYPAL/g },
+  // "KLARNA BANK AB", "KLARNA STOCKHOLM": Klarna's own name, not a shop.
+  { name: 'KLARNA', test: isKlarnaBankNote, filler: /KLARNA|BANKAB|BANK|STOCKHOLM|SWE?$|AB$/g }
+];
+
+function walletOf(note) {
+  return WALLETS.find(w => w.test(note)) || null;
+}
+
+// "Klarna" / "PayPal" alone is the app's alert without the shop, not a bank line.
+function isBareWalletName(note) {
+  const n = normalizeNote(note);
+  return WALLETS.some(w => w.name === n);
+}
+
+/** The bank's line for a payment made through PayPal or Klarna. */
+export function isWalletBankNote(note) {
+  return !!walletOf(note);
+}
+
 export function isSameRecording(existingNote, newNote, sameUser) {
   if (isGenericNote(existingNote) || isGenericNote(newNote)) return true;
-  // Paid with PayPal from a card: PayPal says "Wolt", the bank says "PAYPAL *WOLT".
-  if (isPayPalBankNote(existingNote) !== isPayPalBankNote(newNote)) {
-    const bank = normalizeNote(isPayPalBankNote(existingNote) ? existingNote : newNote).replace(/PAYPAL/g, '');
-    const app = normalizeNote(isPayPalBankNote(existingNote) ? newNote : existingNote);
-    return !bank || app === 'PAYPAL' || bank.includes(app) || app.includes(bank);
+  // Paid with PayPal or Klarna from a card: the app says "Wolt" / "Zalando",
+  // the bank says "PAYPAL *WOLT" / "KLARNA*ZALANDO".
+  // "PAYPAL" / "Klarna" alone (bank line or app alert without the shop) is like a generic note.
+  if (isBareWalletName(existingNote) !== isBareWalletName(newNote)) return true;
+  const existingWallet = walletOf(existingNote);
+  const newWallet = walletOf(newNote);
+  if (!existingWallet !== !newWallet) {
+    const wallet = existingWallet || newWallet;
+    const bank = normalizeNote(existingWallet ? existingNote : newNote).replace(wallet.filler, '');
+    const app = normalizeNote(existingWallet ? newNote : existingNote);
+    return !bank || app === wallet.name || bank.includes(app) || app.includes(bank);
   }
   return !sameUser && normalizeNote(existingNote) === normalizeNote(newNote);
 }

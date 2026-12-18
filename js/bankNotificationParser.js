@@ -8,6 +8,7 @@
  * - National Bank of Greece / NBG (gr.nbg.mobilebanking)
  * - Revolut (com.revolut.revolut)
  * - PayPal (com.paypal.android.p2pmobile), in EUR only
+ * - Klarna (com.myklarnamobile), paid instalments only
  *
  * Extracts: amount, type (expense/income), currency, merchant name, card suffix,
  * bank identifier, and predicts transaction category using a Greek merchant dictionary.
@@ -34,6 +35,7 @@
     'gr.winbank.mobile.redesign': 'Τράπεζα Πειραιώς',    // Piraeus app
     'com.revolut.revolut': 'Revolut',
     'com.paypal.android.p2pmobile': 'PayPal',
+    'com.myklarnamobile': 'Klarna',                      // Klarna (paid instalments only)
     // legacy ids
     'gr.eurobank.ebanking': 'Eurobank',
     'com.winbank.mobile': 'Τράπεζα Πειραιώς',
@@ -95,6 +97,7 @@
     if (combined.indexOf('alpha') !== -1) return 'Alpha Bank';
     if (combined.indexOf('εθνικη') !== -1 || combined.indexOf('nbg') !== -1) return 'Εθνική Τράπεζα';
     if (combined.indexOf('revolut') !== -1) return 'Revolut';
+    if (combined.indexOf('klarna') !== -1) return 'Klarna';
     return 'Τράπεζα';
   }
 
@@ -373,6 +376,113 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Klarna (com.myklarnamobile)
+  //
+  // Only instalments the user has actually paid are recorded, as expenses, with
+  // the shop as the note: "Η πληρωμή σου 25,00 € στο Zalando ολοκληρώθηκε",
+  // "You paid €25.00 to Zalando", "We've received your payment of €25.00 for
+  // Zalando". Purchases ("Pay in 4 at Zalando: €100.00"), reminders of the next
+  // instalment, failed payments and refunds are not: the money leaves only when
+  // an instalment is paid, and recording the purchase too would count it twice.
+  // A paid instalment that also mentions the next one ("Your next payment of
+  // €25.00 is due on 15 Jan") is recorded; that sentence is left out before the
+  // amount, the shop and the reminder words are read.
+  // ---------------------------------------------------------------------------
+  var KLARNA_PACKAGE = 'com.myklarnamobile';
+
+  // All on normalized text (lower case, no accents, final ς as σ).
+  var KLARNA_PAID_RE = /(you(?:'ve| have)? paid|payment (?:was |is |has been )?(?:successful|complete|completed|received|confirmed)|successful payment|we(?:'ve| have)? received your payment|thanks? (?:you )?for your payment|(?:instal?l?ment|payment)\b(?:[^.!?]|\.\d){0,40}\b(?:has been |was |is )?(?:paid|made|collected)\b|\bpaid (?:to|at|for)\b|paid off|πληρωσεσ|πληρωσατε|(?:πληρωμη|δοση)(?:[^.!?]|[.,]\d){0,60}(?:ολοκληρωθηκε|εγινε|πραγματοποιηθηκε|πληρωθηκε|εξοφληθηκε)|λαβαμε (?:την )?πληρωμη|ευχαριστουμε για την πληρωμη|επιτυχησ πληρωμη|επιτυχημενη πληρωμη|πληρωθηκε|εξοφληθηκε)/;
+  // A sentence about another instalment than the one just paid.
+  var KLARNA_OTHER_SENTENCE_RE = /(\bnext\b|upcoming|remaining|επομεν|υπολοιπ|απομεν|επερχομεν)/;
+  // Not paid yet. (The common reminder words are also in AUTO_RECORD_BLOCKERS.)
+  var KLARNA_SKIP_RE = /(θα (?:χρεωθ|πληρωθ|αφαιρεθ|εισπραχθ)|υπενθυμισ|αυριο|σε \d+ ημερ|ληγει|ληξη|προθεσμια|εκκρεμ|ληξιπροθεσμ|καθυστερ|πληρωσε (?:τωρα|εγκαιρα|μεχρι)|reminder|\bdue\b|tomorrow|in \d+ days?|will be (?:charged|collected|taken|debited)|we(?:'ll| will) (?:charge|collect|take)|scheduled|upcoming|pending|\boverdue\b|\blate\b|pay (?:now|by)\b)/;
+  var KLARNA_FAILED_RE = /(αποτυχ|απετυχ|ανεπιτυχ|απορριφθ|δεν (?:ηταν δυνατ|μπορεσαμε|ολοκληρωθηκε|πραγματοποιηθηκε|εγινε)|failed|unsuccessful|declined|could ?n[o']?t|was not (?:completed|successful)|didn't go through|insufficient)/;
+  var KLARNA_REFUND_RE = /(επιστροφ|refund|\breturn(?:ed)?\b|credited|πιστωθηκε)/;
+
+  // Shop name after "to/at/for/στο/σε/για/από", up to a verb, a date or the sentence end.
+  var KLARNA_SHOP_RE = /(?:^|\s)(?:to|at|for|from|στο|στον|στην|στη|σε|για|από|απο)\s+(.+?)(?=\s+(?:(?:ολοκληρ|έγινε|εγινε|πραγματοπ|πληρώθ|πληρωθ|εξοφλ|λήγ|ληγ|απέτυχ|απετυχ)\S*|(?:θα|was|is|are|will|has|have|with|using|on|via|με|μέσω|μεσω|στις|today|σήμερα|σημερα)(?=\s|$))|[.,!;:()\n\r]|\s+-\s|$)/gi;
+
+  function normKlarna(text) {
+    return normalizeText(text).replace(/ς/g, 'σ');
+  }
+
+  function klarnaSentences(text) {
+    return String(text || '').split(/(?<=[.!?])\s+|[\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function extractKlarnaShop(text) {
+    var m;
+    KLARNA_SHOP_RE.lastIndex = 0;
+    while ((m = KLARNA_SHOP_RE.exec(text)) !== null) {
+      var name = m[1]
+        .replace(/^(?:your|the|σου|σασ|σας|την αγορά σου|την αγορα σου|την αγορά σας|την αγορα σας|την αγορά|την αγορα|τον|την|τη|το)\s+/i, '')
+        .replace(/^(?:από|απο|στο|στον|στην|στη|σε|at|from)\s+/i, '')
+        .replace(/\s+(?:purchase|order|αγορά|αγορα|παραγγελία|παραγγελια)$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      var n = normKlarna(name);
+      var rejected = !name || /^[0-9€$£]/.test(name) ||
+        /^(?:klarna|eur|you|your|the|payment|instal?l?ment|purchase|order|πληρωμη|δοση|αγορα|τον|την|το|τη|σου|σασ|αυριο|tomorrow|today|σημερα)(?:\s|$)/.test(n);
+      if (rejected) { KLARNA_SHOP_RE.lastIndex = m.index + 1; continue; }
+      return name.length > 60 ? name.slice(0, 60).trim() : name;
+    }
+    return '';
+  }
+
+  /** @returns {null|object} parsed Klarna payment (with klarnaOk/klarnaReason). */
+  function parseKlarna(rawNotification) {
+    var title = String(rawNotification.title || '');
+    var text = String(rawNotification.bigText || rawNotification.text || '');
+    var full = (title + ' ' + text).trim();
+    if (!full) return null;
+    var normFull = normKlarna(full);
+    var paid = KLARNA_PAID_RE.test(normFull);
+
+    // A paid instalment: leave out the sentences about the next ones, and read
+    // the amount and the shop from the sentence that says it was paid
+    // ("Your purchase of €100.00 at Zalando is confirmed. Your first payment of
+    // €25.00 has been made." is 25 €).
+    var sentences = (title ? [title] : []).concat(klarnaSentences(text));
+    var own = paid ? sentences.filter(function (s) { return !KLARNA_OTHER_SENTENCE_RE.test(normKlarna(s)); }) : sentences;
+    if (!own.length) own = sentences;
+    var kept = own.join(' ');
+    var paidSentence = null;
+    for (var i = 0; paid && i < own.length; i++) {
+      if (KLARNA_PAID_RE.test(normKlarna(own[i])) && parseMoney(own[i])) { paidSentence = own[i]; break; }
+    }
+    var money = parseMoney(paidSentence || kept);
+    var norm = normKlarna(kept);
+
+    var reason = 'OK';
+    if (!money || !money.amount) reason = 'NO_AMOUNT';
+    else if (KLARNA_FAILED_RE.test(normFull)) reason = 'DECLINED';
+    else if (KLARNA_REFUND_RE.test(norm)) reason = 'NOT_A_PAYMENT';
+    else if (KLARNA_SKIP_RE.test(norm)) reason = 'FUTURE_OR_REMINDER';
+    else if (!paid) reason = 'NOT_A_PAYMENT'; // a purchase, an offer, a statement
+    if (reason === 'NO_AMOUNT') {
+      return { isValid: false, klarnaOk: false, klarnaReason: reason, bank: 'Klarna', packageName: KLARNA_PACKAGE, rawTitle: title, rawText: text };
+    }
+    var shop = (paidSentence && extractKlarnaShop(paidSentence)) || extractKlarnaShop(kept) || 'Klarna';
+    return {
+      isValid: true,
+      klarnaOk: reason === 'OK',
+      klarnaReason: reason,
+      bank: 'Klarna',
+      packageName: KLARNA_PACKAGE,
+      amount: money.amount,
+      currency: money.currency,
+      type: 'expense',
+      merchant: shop,
+      cardSuffix: null,
+      suggestedCategory: predictCategory(shop, kept),
+      rawTitle: title,
+      rawText: text,
+      klarnaText: kept,
+      timestamp: rawNotification.timestamp || Date.now()
+    };
+  }
+
   /**
    * Main parsing entry point.
    */
@@ -383,6 +493,10 @@
     if (pkg === PAYPAL_PACKAGE) {
       var pp = parsePayPal(rawNotification);
       return (pp && pp.isValid) ? pp : null;
+    }
+    if (pkg === KLARNA_PACKAGE) {
+      var kl = parseKlarna(rawNotification);
+      return (kl && kl.isValid) ? kl : null;
     }
     var title = String(rawNotification.title || '');
     var text = String(rawNotification.bigText || rawNotification.text || '');
@@ -460,6 +574,19 @@
       }
       return { ok: pp.paypalOk, reason: pp.paypalReason, parsed: pp };
     }
+    if (rawNotification && rawNotification.packageName === KLARNA_PACKAGE) {
+      var kl = parseKlarna(rawNotification);
+      if (!kl || !kl.isValid) return { ok: false, reason: 'NO_AMOUNT', parsed: null };
+      // The usual blockers, on the text without the sentences about the next instalment.
+      var klNorm = normalizeText(kl.klarnaText);
+      var klNormS = klNorm.replace(/ς/g, 'σ');
+      for (var k = 0; k < AUTO_RECORD_BLOCKERS.length; k++) {
+        if (AUTO_RECORD_BLOCKERS[k].re.test(klNorm) || AUTO_RECORD_BLOCKERS[k].re.test(klNormS)) {
+          return { ok: false, reason: AUTO_RECORD_BLOCKERS[k].reason, parsed: kl };
+        }
+      }
+      return { ok: kl.klarnaOk, reason: kl.klarnaReason, parsed: kl };
+    }
     var parsed = parse(rawNotification);
     if (!parsed || !parsed.isValid || !parsed.amount) {
       return { ok: false, reason: 'NO_AMOUNT', parsed: null };
@@ -483,6 +610,7 @@
     parseAmount: parseAmount,
     parseMoney: parseMoney,
     parsePayPal: parsePayPal,
+    parseKlarna: parseKlarna,
     detectBank: detectBank,
     detectTransactionType: detectTransactionType,
     extractMerchant: extractMerchant,

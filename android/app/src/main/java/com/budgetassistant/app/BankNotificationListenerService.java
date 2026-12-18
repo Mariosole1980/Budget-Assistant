@@ -116,6 +116,7 @@ public class BankNotificationListenerService extends NotificationListenerService
         "gr.winbank.mobile.redesign",   // Piraeus app
         "com.revolut.revolut",          // Revolut
         "com.paypal.android.p2pmobile", // PayPal (EUR only, see bankNotificationParser.js)
+        "com.myklarnamobile",           // Klarna (paid instalments only, see bankNotificationParser.js)
         // legacy ids
         "gr.eurobank.ebanking",
         "com.winbank.mobile",
