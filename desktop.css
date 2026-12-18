@@ -1471,3 +1471,10 @@ html.web-mode #more-screen .more-scroll-content.wm-on > #wm-ver.wm-ver {
 @media (max-width: 1099px) {
     html.web-mode #more-screen .more-scroll-content.wm-on > #wm-groups.settings-groups-container { grid-template-columns: 1fr !important; }
 }
+
+/* Overview on the web: the screen is taller than the window, so it must scroll
+   (style.css keeps overflow hidden for the phone, where an inner list scrolls). */
+html.web-mode #accounts-screen.active {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}

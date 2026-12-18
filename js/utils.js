@@ -110,6 +110,12 @@
     }
 
     function formatShortDate(date) {
+        // Transactions keep their date as 'YYYY-MM-DD' text: read it as a local day.
+        if (!(date instanceof Date)) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ''));
+            date = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(date);
+        }
+        if (isNaN(date.getTime())) return '';
         const d = date.getDate();
         const m = date.getMonth() + 1;
         const y = String(date.getFullYear()).slice(-2);
