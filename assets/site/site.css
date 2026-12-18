@@ -145,3 +145,5 @@ nav .links a,nav .cta,.brand{white-space:nowrap}
   .phones .p2{top:58px}
 }
 @media (max-width:1100px){ nav .links{display:none} nav .lang{margin-left:auto} }
+/* No rubber-band bounce at the top/bottom when scrolling fast (Edge/Chrome on Windows, Safari) */
+html,body{overscroll-behavior-y:none}
