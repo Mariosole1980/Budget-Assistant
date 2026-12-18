@@ -544,8 +544,8 @@
   // ---------------------------------------------------------------------------
   var AUTO_RECORD_BLOCKERS = [
     { reason: 'DECLINED', re: /(απορριφθ|απορριψη|αποριφθ|ανεπιτυχ|αποτυχ|δεν (?:ολοκληρωθηκε|εγκριθηκε|πραγματοποιηθηκε)|ακυρωθηκε|ακυρωση|ανεπαρκ|declined|rejected|failed|unsuccessful|insufficient|was not completed|cancell?ed|reversed)/ },
-    // "Αγορά με PIN" / "paid with PIN" is a payment, not a PIN message.
-    { reason: 'SECURITY_CODE', re: /(κωδικ|otp\b|one[- ]time|passcode|verification code|security code|(?<!με |with )\bpin\b|συνδεση στο|νεα συνδεση|login|sign[- ]in)/ },
+    // "Αγορά με PIN" / "Ανάληψη με χρήση PIN" / "paid with PIN" is a payment, not a PIN message.
+    { reason: 'SECURITY_CODE', re: /(κωδικ|otp\b|one[- ]time|passcode|verification code|security code|(?<!(?:με|μεσω|χρηση|with|using) )\bpin\b|συνδεση στο|νεα συνδεση|login|sign[- ]in)/ },
     { reason: 'NEEDS_APPROVAL', re: /(εγκρινετε|εγκρινε |επιβεβαιωστε|επιβεβαιωσε |approve (?:this|the|your)|confirm (?:this|the|your)|tap to (?:approve|confirm)|πατηστε για (?:εγκριση|επιβεβαιωση))/ },
     // "δωρο" only as a word ("ΔΩΡΟΘΕΟΣ ΚΑΒΑ" is a shop); a percentage only next to a discount word.
     { reason: 'PROMOTION', re: /(προσφορα|κερδισ|διαγωνισμ|(?:^|[^α-ω])δωρ(?:ο|α|ου|ων)(?![α-ω])|earn |\bwin\b|offer|promo|invite|προσκαλεσ|επιτοκι|interest rate|cashback up to|\d+\s?%\s*(?:επιστροφ|εκπτωσ|cashback|off\b|discount))/ },

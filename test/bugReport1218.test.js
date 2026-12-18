@@ -93,6 +93,8 @@ test('the shop name keeps its letters', () => {
 
 test('ordinary purchases are not mistaken for codes or promotions', () => {
   assert.equal(classify('Αγορά με PIN 30,00 € στο LIDL').ok, true);
+  assert.equal(classify('Ανάληψη μετρητών €50,00 από ATM ALPHA BANK με χρήση PIN.').ok, true);
+  assert.equal(classify('Ανάληψη 40,00 € μέσω PIN από ATM').ok, true);
   assert.equal(classify('Αγορά 25,00 € στο ΔΩΡΟΘΕΟΣ ΚΑΒΑ').ok, true);
   // the real ones are still skipped
   assert.equal(classify('Ο κωδικός PIN της κάρτας σας άλλαξε. Χρέωση 0,00 €').ok, false);
