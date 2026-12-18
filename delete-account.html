@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site/site.css?v=5">
+  <link rel="stylesheet" href="assets/site/site.css?v=8">
   <style>
     .doc{max-width:760px;margin:0 auto;padding:56px max(5vw,20px) 80px}
     .doc h1{font-size:clamp(32px,4.5vw,46px);margin-bottom:10px}
@@ -30,13 +30,19 @@
     hr{border:0;border-top:1px solid var(--line);margin:52px 0}
   </style>
   <style>.site-lang{color:var(--text-muted,#9ca3af);text-decoration:none;font-weight:600}.site-lang.active{color:#38bdf8}</style>
+  <link rel="stylesheet" href="/assets/site/sitenav.css?v=2">
 </head>
 <body>
-<nav><div class="wrap">
-  <a class="brand" href="/?landing=1"><img src="assets/site/logo-mark-sm.png" alt="">Budget Assistant</a>
-  <div class="links"><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a><a href="#" class="site-lang" data-site-lang="el" onclick="baSiteChoose('el');return false">EL</a><a href="#" class="site-lang" data-site-lang="en" onclick="baSiteChoose('en');return false">EN</a></div>
-  <a class="cta" href="/app">Άνοιγμα εφαρμογής</a>
-</div></nav>
+<nav class="ba-nav" id="ba-nav"><div class="ba-wrap">
+  <a class="ba-brand" href="/"><img src="/assets/site/logo-mark-sm.png" alt="">Budget Assistant</a>
+  <div class="ba-links"><a href="/#auto">Αυτόματη καταγραφή</a><a href="/#family">Κοινό ταμείο</a><a href="/#more">Λειτουργίες</a><a href="/pricing">Τιμές</a><a href="/#data">Τα δεδομένα σου</a></div>
+  <div class="ba-lang" role="group" aria-label="Language"><button type="button" data-site-lang="el" onclick="baSiteChoose('el')">EL</button><button type="button" data-site-lang="en" onclick="baSiteChoose('en')">EN</button></div>
+  <a class="ba-login" href="/app"><span class="ba-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.9-4.4 4.2-6.8 8.2-6.8s7.3 2.4 8.2 6.8z"/></svg></span><span>Σύνδεση</span></a>
+  <a class="ba-cta" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app">Κατέβασέ το</a>
+  <button type="button" class="ba-burger" aria-label="Μενού" aria-expanded="false" onclick="var n=document.getElementById('ba-nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><i></i><i></i><i></i></button>
+</div>
+<div class="ba-mnav"><div class="ba-wrap"><a href="/#auto">Αυτόματη καταγραφή</a><a href="/#family">Κοινό ταμείο</a><a href="/#more">Λειτουργίες</a><a href="/pricing">Τιμές</a><a href="/#data">Τα δεδομένα σου</a><a class="ba-m-login" href="/app"><span class="ba-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.9-4.4 4.2-6.8 8.2-6.8s7.3 2.4 8.2 6.8z"/></svg></span><span>Σύνδεση στην εφαρμογή</span></a><a class="ba-m-play" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app">Κατέβασέ το από το Google Play</a><div class="ba-lang" role="group" aria-label="Language"><button type="button" data-site-lang="el" onclick="baSiteChoose('el')">EL</button><button type="button" data-site-lang="en" onclick="baSiteChoose('en')">EN</button></div></div></div>
+</nav>
 
 <main class="doc">
   <p style="margin-bottom:18px"><a href="#en">English below</a></p>
@@ -51,7 +57,7 @@
   </ol>
 
   <h2>Με email</h2>
-  <p>Στείλε από το email του λογαριασμού σου στο <a href="mailto:budgetassistant2026@gmail.com?subject=%CE%94%CE%B9%CE%B1%CE%B3%CF%81%CE%B1%CF%86%CE%AE%20%CE%BB%CE%BF%CE%B3%CE%B1%CF%81%CE%B9%CE%B1%CF%83%CE%BC%CE%BF%CF%8D">budgetassistant2026@gmail.com</a> με θέμα «Διαγραφή λογαριασμού». Θα τον διαγράψουμε μέσα σε 30 ημέρες και θα σου απαντήσουμε όταν γίνει.</p>
+  <p>Στείλε από το email του λογαριασμού σου στο <a href="mailto:support@budgetassistant.org?subject=%CE%94%CE%B9%CE%B1%CE%B3%CF%81%CE%B1%CF%86%CE%AE%20%CE%BB%CE%BF%CE%B3%CE%B1%CF%81%CE%B9%CE%B1%CF%83%CE%BC%CE%BF%CF%8D">support@budgetassistant.org</a> με θέμα «Διαγραφή λογαριασμού». Θα τον διαγράψουμε μέσα σε 30 ημέρες και θα σου απαντήσουμε όταν γίνει.</p>
 
   <h2>Τι διαγράφεται</h2>
   <div class="box"><ul>
@@ -80,7 +86,7 @@
     <li>Tap <b>Delete Account</b> and confirm.</li>
   </ol>
   <h2>By email</h2>
-  <p>Write from your account’s email to <a href="mailto:budgetassistant2026@gmail.com?subject=Delete%20my%20account">budgetassistant2026@gmail.com</a> with the subject “Delete my account”. We delete it within 30 days and reply when it is done.</p>
+  <p>Write from your account’s email to <a href="mailto:support@budgetassistant.org?subject=Delete%20my%20account">support@budgetassistant.org</a> with the subject “Delete my account”. We delete it within 30 days and reply when it is done.</p>
   <h2>What is deleted</h2>
   <div class="box"><ul>
     <li>Your account (email, name, sign-in).</li>
@@ -95,7 +101,7 @@
   </ul></div>
   <p>To delete only some data and keep the account, delete transactions in the app (and empty the trash), or email us. More in the <a href="/privacy">privacy policy</a>.</p>
 </main>
-<footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a><a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a></div></footer>
+<footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/privacy">Απόρρητο</a><a href="mailto:support@budgetassistant.org">support@budgetassistant.org</a></div></footer>
 <script src="/js/siteVisit.js" defer></script>
 <!-- English for visitors who use it (js/siteI18n.js) -->
 <script src="/js/site-en/delete-account.js"></script>

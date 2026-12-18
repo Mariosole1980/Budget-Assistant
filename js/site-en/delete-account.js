@@ -1,6 +1,16 @@
 /* English for delete-account.html (see js/siteI18n.js). Keys are the Greek texts exactly as on the page. */
 window.BA_SITE_EN = {
   t: {
+  'Μενού': 'Menu',
+  'Αυτόματη καταγραφή': 'Auto-recording',
+  'Κοινό ταμείο': 'Shared budget',
+  'Λειτουργίες': 'Features',
+  'Τιμές': 'Pricing',
+  'Τα δεδομένα σου': 'Your data',
+  'Σύνδεση': 'Sign in',
+  'Κατέβασέ το': 'Get the app',
+  'Σύνδεση στην εφαρμογή': 'Sign in to the app',
+  'Κατέβασέ το από το Google Play': 'Get it on Google Play',
     'Διαγραφή λογαριασμού — Budget Assistant': 'Delete your account — Budget Assistant',
     'Πώς διαγράφεις τον λογαριασμό σου στο Budget Assistant και ποια δεδομένα διαγράφονται.': 'How to delete your Budget Assistant account and which data is deleted.',
     'Αρχική': 'Home',

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site/site.css?v=5">
+  <link rel="stylesheet" href="assets/site/site.css?v=8">
   <style>
     .doc{max-width:780px;margin:0 auto;padding:56px max(5vw,20px) 80px}
     .doc h1{font-size:clamp(32px,4.5vw,46px);margin-bottom:8px}
@@ -34,13 +34,19 @@
     .switch a{font-size:14px;color:var(--mute)}
     hr{border:0;border-top:1px solid var(--line);margin:56px 0}
   </style>
+  <link rel="stylesheet" href="/assets/site/sitenav.css?v=2">
 </head>
 <body>
-<nav><div class="wrap">
-  <a class="brand" href="/?landing=1"><img src="assets/site/logo-mark-sm.png" alt="">Budget Assistant</a>
-  <div class="links"><a href="/?landing=1">Αρχική</a><a href="/pricing">Τιμές</a><a href="/security">Ασφάλεια</a></div>
-  <a class="cta" href="/app">Άνοιγμα εφαρμογής</a>
-</div></nav>
+<nav class="ba-nav" id="ba-nav"><div class="ba-wrap">
+  <a class="ba-brand" href="/"><img src="/assets/site/logo-mark-sm.png" alt="">Budget Assistant</a>
+  <div class="ba-links"><a href="/#auto">Αυτόματη καταγραφή</a><a href="/#family">Κοινό ταμείο</a><a href="/#more">Λειτουργίες</a><a href="/pricing">Τιμές</a><a href="/#data">Τα δεδομένα σου</a></div>
+  
+  <a class="ba-login" href="/app"><span class="ba-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.9-4.4 4.2-6.8 8.2-6.8s7.3 2.4 8.2 6.8z"/></svg></span><span>Σύνδεση</span></a>
+  <a class="ba-cta" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app">Κατέβασέ το</a>
+  <button type="button" class="ba-burger" aria-label="Μενού" aria-expanded="false" onclick="var n=document.getElementById('ba-nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><i></i><i></i><i></i></button>
+</div>
+<div class="ba-mnav"><div class="ba-wrap"><a href="/#auto">Αυτόματη καταγραφή</a><a href="/#family">Κοινό ταμείο</a><a href="/#more">Λειτουργίες</a><a href="/pricing">Τιμές</a><a href="/#data">Τα δεδομένα σου</a><a class="ba-m-login" href="/app"><span class="ba-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.9-4.4 4.2-6.8 8.2-6.8s7.3 2.4 8.2 6.8z"/></svg></span><span>Σύνδεση στην εφαρμογή</span></a><a class="ba-m-play" href="https://play.google.com/store/apps/details?id=com.budgetassistant.app">Κατέβασέ το από το Google Play</a></div></div>
+</nav>
 
 <main class="doc">
   <div class="switch"><a href="#en">English version below</a></div>
@@ -59,7 +65,7 @@
   </div>
 
   <h2>1. Ποιοι είμαστε</h2>
-  <p>Το Budget Assistant αναπτύσσεται από τη MKlogic, που είναι και υπεύθυνη επεξεργασίας των δεδομένων σου. Για οτιδήποτε αφορά τα δεδομένα σου γράψε στο <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>.</p>
+  <p>Το Budget Assistant αναπτύσσεται από τη MKlogic, που είναι και υπεύθυνη επεξεργασίας των δεδομένων σου. Για οτιδήποτε αφορά τα δεδομένα σου γράψε στο <a href="mailto:support@budgetassistant.org">support@budgetassistant.org</a>.</p>
 
   <h2>2. Ποια δεδομένα επεξεργαζόμαστε</h2>
   <h3>Λογαριασμός</h3>
@@ -149,7 +155,7 @@
     </ul>
   </div>
   <h2>1. Who we are</h2>
-  <p>Budget Assistant is developed by MKlogic, the controller of your data. Contact: <a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a>.</p>
+  <p>Budget Assistant is developed by MKlogic, the controller of your data. Contact: <a href="mailto:support@budgetassistant.org">support@budgetassistant.org</a>.</p>
   <h2>2. Data we process</h2>
   <p><b>Account</b>: email, name and, with Google sign-in, the profile photo Google provides. In guest mode data stays on your device only.</p>
   <p><b>What you enter</b>: transactions, accounts and balances, categories, budgets, recurring items, savings goals, notes and settings.</p>
@@ -186,7 +192,7 @@
   <h2>11. Changes</h2>
   <p>If something important changes we will update this page and its date, and tell you in the app where needed.</p>
 </main>
-<footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/security">Ασφάλεια</a><a href="mailto:budgetassistant2026@gmail.com">budgetassistant2026@gmail.com</a></div></footer>
+<footer><div class="wrap"><span>© 2026 Budget Assistant</span><a href="/?landing=1">Αρχική</a><a href="/security">Ασφάλεια</a><a href="mailto:support@budgetassistant.org">support@budgetassistant.org</a></div></footer>
 <script src="/js/siteVisit.js" defer></script>
 </body>
 </html>

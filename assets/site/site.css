@@ -147,3 +147,20 @@ nav .links a,nav .cta,.brand{white-space:nowrap}
 @media (max-width:1100px){ nav .links{display:none} nav .lang{margin-left:auto} }
 /* No rubber-band bounce at the top/bottom when scrolling fast (Edge/Chrome on Windows, Safari) */
 html,body{overscroll-behavior-y:none}
+/* "Your data": six cards with icons and links underneath */
+.trust.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:30px 0 0;font-size:inherit;color:inherit}
+.trust.six > div{display:block}
+.trust .dic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(56,189,248,.12);margin-bottom:12px}
+.trust .dic svg{width:22px;height:22px;stroke:#7dd3fc;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.data-more{margin-top:22px;display:flex;gap:10px 24px;flex-wrap:wrap;font-size:15px}
+.data-more a{color:var(--sky);font-weight:600}
+.data-more a:hover{text-decoration:underline}
+@media (max-width:1000px){.trust.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.trust.six{grid-template-columns:minmax(0,1fr)}}
+/* EL/EN in the menu (the top bar is gone); on phones it moves into the menu list */
+nav .lang{flex:none}
+.mnav .m-lang{align-self:flex-start;margin-top:14px}
+.mnav .m-lang button{padding:7px 14px;font-size:14px}
+@media (min-width:601px){.mnav .m-lang{display:none}}
+@media (max-width:600px){nav > .wrap > .lang{display:none}}
+@media (min-width:601px) and (max-width:1279px){nav > .wrap > .lang{margin-left:auto}nav > .wrap > .login{margin-left:0}}

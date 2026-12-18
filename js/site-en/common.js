@@ -1,5 +1,14 @@
 /* English for the menu and footer shared by the website pages (see js/siteI18n.js). */
 window.BA_SITE_EN_COMMON = {
+  'Αυτόματη καταγραφή': 'Auto-recording',
+  'Κοινό ταμείο': 'Shared budget',
+  'Λειτουργίες': 'Features',
+  'Τιμές': 'Pricing',
+  'Τα δεδομένα σου': 'Your data',
+  'Σύνδεση': 'Sign in',
+  'Κατέβασέ το': 'Get the app',
+  'Σύνδεση στην εφαρμογή': 'Sign in to the app',
+  'Κατέβασέ το από το Google Play': 'Get it on Google Play',
   'Δυνατότητες': 'Features',
   'Αυτόματη Καταγραφή & AI': 'Auto-recording & AI',
   'Ειδοποιήσεις τραπεζών & σάρωση αποδείξεων': 'Bank notifications & receipt scanning',
