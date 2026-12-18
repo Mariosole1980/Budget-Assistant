@@ -20,6 +20,9 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Set once the recycle-bin count has been pulled from the cloud this session.
+  let _trashCountLoaded = false;
+
   
   function deduplicateCategories() {
     if (typeof window !== 'undefined' && typeof window.deduplicateCategories === 'function' && window.deduplicateCategories !== deduplicateCategories) {
@@ -273,6 +276,19 @@ async function loadData() {
         } catch (reconcileErr) {
           console.warn('[DataIntegrity] reconcileStaleTombstones failed in loadData:', reconcileErr);
         }
+      }
+
+      // Recycle bin count: on a device that never opened the bin (e.g. the web
+      // app) the «Κάδος Ανακύκλωσης» badge showed 0 although the cloud held
+      // deleted transactions. Pull the bin once per session in the background
+      // so the badge is right before the bin is opened.
+      if (!_trashCountLoaded) {
+        _trashCountLoaded = true;
+        setTimeout(() => {
+          const fetchTrash = (typeof fetchTrashFromCloud === 'function') ? fetchTrashFromCloud
+            : ((typeof window !== 'undefined' && typeof window.fetchTrashFromCloud === 'function') ? window.fetchTrashFromCloud : null);
+          if (fetchTrash) Promise.resolve(fetchTrash()).catch(() => { /* best effort */ });
+        }, 2500);
       }
 
       let categories = catsRes.data || [];
