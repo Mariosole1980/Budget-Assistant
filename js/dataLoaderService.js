@@ -634,6 +634,24 @@ function loadOfflineData() {
     } catch (e) {
       state.transactions = [];
     }
+    // The guest's own transactions (offline_guest_transactions, no owner) belong
+    // to this guest session too: without them a refresh or a language change
+    // (which reloads the page) showed an empty list.
+    try {
+      const getGuestTxs = (typeof getOfflineGuestTransactions === 'function')
+        ? getOfflineGuestTransactions
+        : ((typeof window !== 'undefined' && typeof window.getOfflineGuestTransactions === 'function') ? window.getOfflineGuestTransactions : null);
+      const guestTxs = getGuestTxs ? getGuestTxs() : [];
+      const seen = new Set(state.transactions.map(t => String(t.id)));
+      guestTxs.forEach(t => {
+        if (t && !t.user_id && !seen.has(String(t.id))) {
+          seen.add(String(t.id));
+          state.transactions.push(t);
+        }
+      });
+    } catch (e) {
+      console.warn('Failed to load guest transactions:', e);
+    }
     try {
       const cachedBudgets = JSON.parse(localStorage.getItem('cached_budgets') || '[]');
       state.budgets = Array.isArray(cachedBudgets) ? cachedBudgets.filter(isDemoItem) : [];

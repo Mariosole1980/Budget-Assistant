@@ -382,7 +382,7 @@ function recomputePendingAmountBase() {
   state.transactions.forEach((tx) => {
     if (!tx || tx.currency === baseCurrency) return;
     if (tx.rate_to_base != null && tx.amount_base != null) return; // already resolved
-    const rate = CurrencyService.getRate(tx.currency, baseCurrency, tx.date);
+    const rate = CurrencyService.getRate(baseCurrency, tx.currency, tx.date); // units of tx.currency per 1 base
     if (rate == null || rate <= 0) return;
     tx.rate_to_base = rate;
     tx.amount_base = CurrencyService.round(Number(tx.amount) / rate, 4);

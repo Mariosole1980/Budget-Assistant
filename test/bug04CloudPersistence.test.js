@@ -82,8 +82,9 @@ test('A: computeCurrencyFields reproduces the canonical EUR 1:1 behavior', () =>
     assert.match(body, /t\.rate_to_base = 1;/);
     assert.match(body, /t\.amount_base = CurrencyService\.round\(Number\(t\.amount\), 4\);/);
     assert.match(body, /t\.rate_source = 'api';/);
-    // Cross-currency path uses getRate and divides amount by rate.
-    assert.match(body, /CurrencyService\.getRate\(txCurrency, baseCurrency, t\.date\)/);
+    // Cross-currency path: rate_to_base = units of the tx currency per 1 base
+    // (getRate(base, tx)), and amount_base = amount / rate.
+    assert.match(body, /CurrencyService\.getRate\(baseCurrency, txCurrency, t\.date\)/);
     assert.match(body, /t\.amount_base = CurrencyService\.round\(Number\(t\.amount\) \/ rate, 4\);/);
     // No-rate (offline) path sets nulls + 'cached'.
     assert.match(body, /t\.rate_to_base = null;/);
@@ -220,13 +221,15 @@ test('logic: same-currency transaction computes 1:1 (EUR -> EUR)', () => {
     assert.strictEqual(CurrencyService.computeAmountBase(100, 'EUR', 'EUR', '2026-08-01'), 100);
 });
 
-test('logic: cross-currency transaction uses getRate and divides amount', () => {
+test('logic: cross-currency transaction divides by the base->tx rate (rate_to_base)', () => {
     const tx = { amount: 100, currency: 'USD', base_currency: 'EUR', date: '2026-08-01' };
-    const foundRate = CurrencyService.getRate('USD', 'EUR', '2026-08-01');
-    assert.ok(foundRate != null && foundRate > 0, 'expected a USD->EUR rate to be available');
+    // rate_to_base = USD per 1 EUR, so amount_base = amount / rate_to_base.
+    const foundRate = CurrencyService.getRate('EUR', 'USD', '2026-08-01');
+    assert.ok(foundRate != null && foundRate > 1, 'expected an EUR->USD rate above 1');
     const amount_base = CurrencyService.round(Number(tx.amount) / foundRate, 4);
-    // Cross-check with CurrencyService.computeAmountBase (same formula).
     assert.strictEqual(amount_base, CurrencyService.computeAmountBase(100, 'USD', 'EUR', '2026-08-01'));
+    // 100 USD is fewer euros than 100.
+    assert.ok(amount_base < 100);
 });
 
 test('logic: no-rate (offline) case yields null amount_base and cached source', () => {

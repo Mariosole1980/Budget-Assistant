@@ -181,6 +181,7 @@ class CurrencyService {
         this.getCurrenciesByCountry = this.getCurrenciesByCountry.bind(this);
         this.convert = this.convert.bind(this);
         this.computeAmountBase = this.computeAmountBase.bind(this);
+        this.rateToBase = this.rateToBase.bind(this);
         this.toBase = this.toBase.bind(this);
         this.displayAmount = this.displayAmount.bind(this);
         this.sumInCurrency = this.sumInCurrency.bind(this);
@@ -273,14 +274,25 @@ class CurrencyService {
     /**
      * Υπολογίζει το amount_base μιας νέας συναλλαγής.
      * Πάντα: amount_base = amount / COALESCE(rate_to_base_actual, rate_to_base)
+     * rate_to_base = πόσες μονάδες του νομίσματος της κίνησης κάνει 1 μονάδα
+     * του base (EUR→USD 1,085 για κίνηση σε USD με base EUR).
      */
     computeAmountBase(amount, currency, baseCurrency, date, rateToBaseActual = null) {
         if (currency === baseCurrency) return this.round(amount, 4);
         const rate = rateToBaseActual != null
             ? rateToBaseActual
-            : this.getRate(currency, baseCurrency, date);
+            : this.rateToBase(currency, baseCurrency, date);
         if (rate == null || rate === 0) return null;
         return this.round(amount / rate, 4);
+    }
+
+    /**
+     * Η ισοτιμία που αποθηκεύεται ως rate_to_base: μονάδες του `currency` ανά
+     * 1 μονάδα του `baseCurrency`, ώστε amount_base = amount / rate.
+     */
+    rateToBase(currency, baseCurrency, date) {
+        if (currency === baseCurrency) return 1;
+        return this.getRate(baseCurrency, currency, date);
     }
 
     // ===== Source of truth =====
@@ -517,7 +529,7 @@ class CurrencyService {
                 }
             } catch (e) { /* ignore */ }
 
-            const res = await fetch(`https://api.frankfurter.app/latest?from=${baseCurrency}`);
+            const res = await fetch(`https://api.frankfurter.dev/v1/latest?from=${baseCurrency}`);
             if (!res.ok) return false;
             const data = await res.json();
             if (!data || !data.rates) return false;
