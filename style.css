@@ -15509,6 +15509,10 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
 #search-web .sw-keys{margin-top:18px;font-size:11px;color:#6b7587;line-height:1.9}
 #search-web .sw-sum{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:#181b22;border:1px solid #232a36;font-size:13px;box-shadow:0 -12px 0 #14171e}
 #search-web .sw-sum .sw-tot{margin-left:auto}
+#search-web .sw-up{background:rgba(125,211,252,.10)!important;border:1px solid rgba(125,211,252,.30)!important;color:#7dd3fc!important;font:600 12px Inter,sans-serif!important;border-radius:999px!important;padding:3px 10px!important;min-height:0!important;height:auto!important;cursor:pointer;white-space:nowrap}
+#search-web .sw-up:hover{background:rgba(125,211,252,.18)!important}
+#search-web .sw-up.on{background:none!important;color:#8b95a7!important;border-color:#2a3140!important}
+#search-web .sw-month-up span:first-child{color:#7dd3fc}
 #search-web .sw-sum b{font-weight:700}
 #search-web .sw-bulk{background:none!important;border:1px solid #2a3140!important;color:#9aa4b5!important;font:500 12px Inter,sans-serif!important;height:28px!important;min-height:0!important;padding:0 10px!important;border-radius:8px!important;cursor:pointer;width:auto!important;white-space:nowrap}
 #search-web .sw-bulk:hover{color:#e8edf5!important;border-color:#3a4456!important}
