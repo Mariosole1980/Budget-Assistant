@@ -20,12 +20,18 @@
 
 function classifyCategory(categoryName) {
   const norm = normalizeString(categoryName);
+  // Spending you cannot easily stop for a few months: housing, bills, food,
+  // health, taxes, loans, insurance, getting to work and school.
   const essentialKeywords = [
-    'ΣΠΙΤΙ', 'HOME', 'RENT', 'ΕΝΟΙΚΙΟ',
-    'ΔΙΑΤΡΟΦΗ', 'FOOD', 'SUPERMARKET', 'ΣΟΥΠΕΡ ΜΑΡΚΕΤ', 'ΣΟΥΠΕΡΜΑΡΚΕΤ',
-    'ΥΓΕΙΑ', 'HEALTH', 'PHARMACY', 'ΦΑΡΜΑΚΕΙΟ', 'ΓΙΑΤΡΟΣ',
-    'ΦΟΡΟΙ', 'TAXES', 'ΛΟΓΙΣΤΗΣ', 'ACCOUNTANT',
-    'ΜΕΤΑΚΙΝΗΣΗ', 'TRANSIT', 'METRO', 'ΛΕΩΦΟΡΕΙΟ', 'BUS', 'ΣΥΓΚΟΙΝΩΝΙΕΣ'
+    'ΣΠΙΤΙ', 'HOME', 'RENT', 'ΕΝΟΙΚΙΟ', 'ΚΟΙΝΟΧΡΗΣΤ', 'HOUSING',
+    'ΛΟΓΑΡΙΑΣΜ', 'BILLS', 'UTILIT', 'ΡΕΥΜΑ', 'ΔΕΗ', 'ΝΕΡΟ', 'ΕΥΔΑΠ', 'ΘΕΡΜΑΝΣ', 'ΠΕΤΡΕΛΑΙΟ ΘΕΡΜ', 'ΑΕΡΙΟ', 'ELECTRIC', 'WATER',
+    'ΤΗΛΕΦΩΝ', 'ΙΝΤΕΡΝΕΤ', 'INTERNET', 'PHONE',
+    'ΔΙΑΤΡΟΦΗ', 'ΤΡΟΦΙΜ', 'FOOD', 'GROCER', 'SUPERMARKET', 'ΣΟΥΠΕΡ ΜΑΡΚΕΤ', 'ΣΟΥΠΕΡΜΑΡΚΕΤ', 'ΛΑΙΚΗ',
+    'ΥΓΕΙΑ', 'HEALTH', 'PHARMACY', 'ΦΑΡΜΑΚ', 'ΓΙΑΤΡ', 'DOCTOR',
+    'ΦΟΡΟΙ', 'ΦΟΡΟΣ', 'ΕΦΚΑ', 'ΕΝΦΙΑ', 'TAX', 'ΛΟΓΙΣΤΗΣ', 'ACCOUNTANT',
+    'ΔΑΝΕΙ', 'ΔΟΣΗ', 'LOAN', 'MORTGAGE', 'ΑΣΦΑΛ', 'INSURANCE',
+    'ΜΕΤΑΚΙΝΗΣΗ', 'ΜΕΤΑΦΟΡ', 'TRANSPORT', 'TRANSIT', 'METRO', 'ΛΕΩΦΟΡΕΙΟ', 'BUS', 'ΣΥΓΚΟΙΝΩΝΙΕΣ', 'ΚΑΥΣΙΜ', 'ΒΕΝΖΙΝ', 'FUEL',
+    'ΕΚΠΑΙΔΕΥΣ', 'ΣΧΟΛ', 'ΦΡΟΝΤΙΣΤ', 'EDUCATION', 'SCHOOL', 'ΠΑΙΔΙ', 'CHILD'
   ];
   const isEssential = essentialKeywords.some(kw => norm.includes(kw));
   return {
@@ -34,254 +40,162 @@ function classifyCategory(categoryName) {
   };
 }
 
-/**
- * Calculates the Financial Health Score (1-100)
- */
-function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData) {
-  const lang = state.lang || 'el';
-  const hasAnyActivity = Array.isArray(transactions) && transactions.some(t => t && t.date && !isTransferTransaction(t) && (t.type === 'income' || t.type === 'expense'));
+// Points for each pillar (0–100 before weighting). The curves are the same
+// for everyone and are shown to the user in «Πώς υπολογίζεται».
+function fhsSavingsPoints(rate) {
+  if (rate == null) return 50;
+  if (rate <= 0) return 0;
+  if (rate <= 0.10) return (rate / 0.10) * 50;
+  if (rate <= 0.20) return 50 + ((rate - 0.10) / 0.10) * 30;
+  if (rate < 0.40) return 80 + ((rate - 0.20) / 0.20) * 20;
+  return 100;
+}
+function fhsCushionPoints(months) {
+  if (!(months > 0)) return 0;
+  if (months <= 3) return (months / 3) * 50;
+  if (months <= 6) return 50 + ((months - 3) / 3) * 30;
+  if (months < 12) return 80 + ((months - 6) / 6) * 20;
+  return 100;
+}
+// Spending of the last full month against the months before it: at or under
+// the usual (+5% tolerance) is full marks; every 1% above that costs 2 points.
+function fhsStabilityPoints(deviation) {
+  if (deviation <= 0.05) return 100;
+  return Math.max(0, 100 - (deviation - 0.05) * 200);
+}
 
-  if (!hasAnyActivity) {
+function fhsLabel(score, lang) {
+  const el = lang === 'el';
+  if (score >= 85) return el ? 'Εξαιρετική Οικονομική Υγεία' : 'Excellent Financial Health';
+  if (score >= 70) return el ? 'Καλή Οικονομική Υγεία' : 'Good Financial Health';
+  if (score >= 50) return el ? 'Μέτρια Οικονομική Υγεία' : 'Average Financial Health';
+  return el ? 'Χρειάζεται Προσοχή' : 'Needs Attention';
+}
+
+/**
+ * Financial Health Score (0–100) = 40% savings + 40% cushion + 20% stability.
+ *
+ * - Savings: share of income kept over the last (up to) 3 complete months.
+ *   The running month is left out, because early in a month the salary is in
+ *   and most spending is not, which made the rate look far too high.
+ * - Cushion: everything saved so far (opening balances of bank, cash and card
+ *   wallets + all income − all expenses, every year) divided by the average
+ *   monthly spending of those same complete months. It no longer restarts on
+ *   1 January.
+ * - Stability: the last complete month's spending against the average of the
+ *   (up to) 3 months before it — whole months against whole months.
+ *
+ * With no complete month yet the running month is used and the result is
+ * marked provisional (isTemporary).
+ */
+function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData, asOfDate) {
+  const lang = state.lang || 'el';
+  const ref = asOfDate instanceof Date ? asOfDate : new Date();
+  const curKey = ref.getFullYear() * 12 + ref.getMonth();
+
+  const months = {}; // key -> { inc, exp, ess }
+  let firstKey = null;
+  let allNet = 0;
+  (Array.isArray(transactions) ? transactions : []).forEach(t => {
+    if (!t || !t.date || isTransferTransaction(t)) return;
+    if (t.type !== 'income' && t.type !== 'expense') return;
+    const parts = String(t.date).split('T')[0].split(' ')[0].split('-');
+    if (parts.length !== 3) return;
+    const key = parseInt(parts[0], 10) * 12 + (parseInt(parts[1], 10) - 1);
+    if (!isFinite(key) || key > curKey) return; // future-dated rows do not count yet
+    if (key === curKey && parseInt(parts[2], 10) > ref.getDate()) return;
+    const amt = CurrencyService.toBase(t) || 0;
+    const b = months[key] || (months[key] = { inc: 0, exp: 0, ess: 0 });
+    if (t.type === 'income') { b.inc += amt; allNet += amt; }
+    else {
+      b.exp += amt; allNet -= amt;
+      if (classifyCategory(t.category).isEssential) b.ess += amt;
+    }
+    if (firstKey === null || key < firstKey) firstKey = key;
+  });
+
+  if (firstKey === null) {
     return {
-      score: null,
-      displayScore: '--',
+      score: null, displayScore: '--',
       label: lang === 'el' ? 'Αναμονή Δεδομένων' : 'Awaiting Data',
-      isNoData: true,
-      isTemporary: true,
-      savingsRateScore: 0,
-      emergencyFundScore: 0,
-      expenseTrendScore: 0,
-      weightedSavings: 0,
-      weightedEmergency: 0,
-      weightedTrend: 0,
-      monthsCovered: 0,
-      savingsRate: 0,
-      survivalRunway: 0,
-      lifestyleRunway: 0,
-      liquidBalance: 0
+      isNoData: true, isTemporary: true,
+      savingsRateScore: 0, emergencyFundScore: 0, expenseTrendScore: 0,
+      weightedSavings: 0, weightedEmergency: 0, weightedTrend: 0,
+      monthsCovered: 0, savingsRate: 0, survivalRunway: 0, lifestyleRunway: 0, liquidBalance: 0,
+      prevScore: null, details: null
     };
   }
 
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth(); // 0-11
+  const get = k => months[k] || { inc: 0, exp: 0, ess: 0 };
+  const range = (from, to) => { const r = []; for (let k = Math.max(from, firstKey); k <= to; k++) r.push(k); return r; };
 
-  // Filter current month transactions (excluding transfers)
-  const currentMonthTrans = transactions.filter(t => {
-    if (!t.date || isTransferTransaction(t)) return false;
-    const datePart = String(t.date || '').split('T')[0].split(' ')[0];
-    const parts = datePart.split('-');
-    if (parts.length !== 3) return false;
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10) - 1; // 0-11
-    return y === currentYear && m === currentMonth;
+  // Complete months used for savings and average spending.
+  const windowKeys = range(curKey - 3, curKey - 1);
+  const provisional = windowKeys.length === 0;
+  const basisKeys = provisional ? [curKey] : windowKeys;
+  let inc = 0, exp = 0, ess = 0;
+  basisKeys.forEach(k => { const b = get(k); inc += b.inc; exp += b.exp; ess += b.ess; });
+
+  // 1. Savings
+  const savingsRate = inc > 0 ? (inc - exp) / inc : (exp > 0 ? -1 : null);
+  const savingsRateScore = fhsSavingsPoints(savingsRate);
+
+  // 2. Cushion
+  let opening = 0;
+  (Array.isArray(accounts) ? accounts : []).forEach(a => {
+    if (!a || a.type === 'investment') return;
+    const v = parseFloat(a.initial_balance);
+    if (isFinite(v)) opening += v;
   });
-
-  // Calculate current month's income and expense
-  let currentMonthIncome = 0;
-  let currentMonthExpense = 0;
-  currentMonthTrans.forEach(t => {
-    const amt = CurrencyService.toBase(t);
-    if (t.type === 'income') currentMonthIncome += amt;
-    if (t.type === 'expense') currentMonthExpense += amt;
-  });
-
-  // --- CRITERION 1: Savings Rate (40%) ---
-  let savingsRateScore = 0;
-  let savingsRate = 0;
-  if (currentMonthIncome > 0) {
-    savingsRate = (currentMonthIncome - currentMonthExpense) / currentMonthIncome;
-    if (savingsRate >= 0.40) {
-      savingsRateScore = 100;
-    } else if (savingsRate > 0) {
-      if (savingsRate <= 0.10) {
-        savingsRateScore = (savingsRate / 0.10) * 50;
-      } else if (savingsRate <= 0.20) {
-        savingsRateScore = 50 + ((savingsRate - 0.10) / 0.10) * 30;
-      } else {
-        savingsRateScore = 80 + ((savingsRate - 0.20) / 0.20) * 20;
-      }
-    } else {
-      savingsRateScore = 0;
-    }
-  } else {
-    savingsRateScore = currentMonthExpense > 0 ? 0 : 50; // Neutral if no activity
-  }
-
-  // --- CRITERION 2: Emergency Fund (40%) ---
-  // Calculate liquid balance as the net balance (income - expense) of the target year (currentYear)
-  const targetYearTrans = transactions.filter(t => {
-    if (!t.date || isTransferTransaction(t)) return false;
-    const parts = String(t.date).split('T')[0].split(' ')[0].split('-');
-    if (parts.length !== 3) return false;
-    return parseInt(parts[0], 10) === currentYear;
-  });
-
-  let targetYearIncome = 0;
-  let targetYearExpense = 0;
-  targetYearTrans.forEach(t => {
-    const amt = CurrencyService.toBase(t);
-    if (t.type === 'income') targetYearIncome += amt;
-    if (t.type === 'expense') targetYearExpense += amt;
-  });
-
-  const currentBankBalance = targetYearIncome - targetYearExpense;
-
-  // Compute average monthly expenses (all and essential)
-  let avgMonthlyExpense = 0;
-  let avgEssentialMonthlyExpense = 0;
-
-  // Let's compute current month's essential expenses
-  let currentMonthEssentialExpense = 0;
-  currentMonthTrans.forEach(t => {
-    const amt = CurrencyService.toBase(t);
-    if (t.type === 'expense') {
-      const cls = classifyCategory(t.category);
-      if (cls.isEssential) {
-        currentMonthEssentialExpense += amt;
-      }
-    }
-  });
-
-  if (hasHistoricalData) {
-    const monthlyExpensesMap = {};
-    const monthlyEssentialMap = {};
-
-    transactions.forEach(t => {
-      if (t.type !== 'expense' || !t.date) return;
-      const datePart = String(t.date || '').split('T')[0].split(' ')[0];
-      const parts = datePart.split('-');
-      if (parts.length !== 3) return;
-      const y = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-
-      // Restrict historical data strictly to current calendar year
-      if (y !== currentYear) return;
-      // Exclude current month
-      if (y === currentYear && m === currentMonth) return;
-
-      const key = `${y}-${m}`;
-      const amt = CurrencyService.toBase(t);
-
-      monthlyExpensesMap[key] = (monthlyExpensesMap[key] || 0) + amt;
-
-      const cls = classifyCategory(t.category);
-      if (cls.isEssential) {
-        monthlyEssentialMap[key] = (monthlyEssentialMap[key] || 0) + amt;
-      }
-    });
-
-    // Stable divisor: count actual elapsed months since the first expense of the current year up to the previous month
-    let firstActiveMonth = currentMonth;
-    transactions.forEach(t => {
-      if (!t.date || t.type !== 'expense') return;
-      const datePart = String(t.date || '').split('T')[0].split(' ')[0];
-      const parts = datePart.split('-');
-      if (parts.length !== 3) return;
-      const y = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-      if (y === currentYear && m < firstActiveMonth) {
-        firstActiveMonth = m;
-      }
-    });
-
-    const elapsedMonthsInYear = currentMonth - firstActiveMonth;
-    const monthsCount = Math.max(1, elapsedMonthsInYear);
-
-    const totalHistoricalExpense = Object.values(monthlyExpensesMap).reduce((a, b) => a + b, 0);
-    avgMonthlyExpense = totalHistoricalExpense / monthsCount;
-
-    const totalHistoricalEssential = Object.values(monthlyEssentialMap).reduce((a, b) => a + b, 0);
-    avgEssentialMonthlyExpense = totalHistoricalEssential / monthsCount;
-  } else {
-    avgMonthlyExpense = currentMonthExpense;
-    avgEssentialMonthlyExpense = currentMonthEssentialExpense;
-  }
-
-  if (avgMonthlyExpense <= 0) avgMonthlyExpense = 1000; // reasonable fallback
-  if (avgEssentialMonthlyExpense <= 0) avgEssentialMonthlyExpense = avgMonthlyExpense * 0.75; // fallback to 75%
+  const liquidBalance = opening + allNet;
+  const avgMonthlyExpense = exp / basisKeys.length;
+  let avgEssentialMonthlyExpense = ess / basisKeys.length;
+  const essentialEstimated = !(avgEssentialMonthlyExpense > 0);
+  if (essentialEstimated) avgEssentialMonthlyExpense = avgMonthlyExpense * 0.75;
   if (avgEssentialMonthlyExpense > avgMonthlyExpense) avgEssentialMonthlyExpense = avgMonthlyExpense;
-
-  const monthsCovered = currentBankBalance / avgMonthlyExpense;
-  const survivalRunway = currentBankBalance / avgEssentialMonthlyExpense;
-  const lifestyleRunway = monthsCovered;
-
-  let emergencyFundScore = 0;
-  if (monthsCovered >= 12) {
-    emergencyFundScore = 100;
-  } else if (monthsCovered > 0) {
-    if (monthsCovered <= 3) {
-      emergencyFundScore = (monthsCovered / 3) * 50;
-    } else if (monthsCovered <= 6) {
-      emergencyFundScore = 50 + ((monthsCovered - 3) / 3) * 30;
-    } else {
-      emergencyFundScore = 80 + ((monthsCovered - 6) / 6) * 20;
-    }
+  let lifestyleRunway, survivalRunway;
+  if (avgMonthlyExpense > 0) {
+    lifestyleRunway = Math.max(0, liquidBalance) / avgMonthlyExpense;
+    survivalRunway = Math.max(0, liquidBalance) / avgEssentialMonthlyExpense;
   } else {
-    emergencyFundScore = 0;
+    // No spending recorded yet: any money saved covers "everything".
+    lifestyleRunway = liquidBalance > 0 ? 12 : 0;
+    survivalRunway = lifestyleRunway;
+  }
+  const emergencyFundScore = fhsCushionPoints(lifestyleRunway);
+
+  // 3. Stability
+  let expenseTrendScore, stabilityProvisional = false, lastMonthKey = null, lastMonthExpense = null, baselineExpense = null, expenseDeviation = null;
+  const lastKey = curKey - 1;
+  const baseKeys = range(lastKey - 3, lastKey - 1).filter(k => get(k).exp > 0);
+  if (lastKey >= firstKey && baseKeys.length > 0) {
+    lastMonthKey = lastKey;
+    lastMonthExpense = get(lastKey).exp;
+    baselineExpense = baseKeys.reduce((s, k) => s + get(k).exp, 0) / baseKeys.length;
+    expenseDeviation = (lastMonthExpense - baselineExpense) / baselineExpense;
+    expenseTrendScore = fhsStabilityPoints(expenseDeviation);
+  } else {
+    stabilityProvisional = true;
+    const b = provisional ? get(curKey) : get(lastKey);
+    expenseTrendScore = b.exp <= b.inc ? 100 : 50;
   }
 
-  // --- CRITERION 3: Expense Trend (20%) ---
-  let expenseTrendScore = 0;
-  let isTemporary = false;
+  const score = Math.min(100, Math.max(0, savingsRateScore * 0.4 + emergencyFundScore * 0.4 + expenseTrendScore * 0.2));
+  const isTemporary = provisional || stabilityProvisional;
 
-  if (hasHistoricalData) {
-    const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
-    const prevYearNum = prevMonthDate.getFullYear();
-    const prevMonthNum = prevMonthDate.getMonth();
-
-    let prevMonthExpense = 0;
-    transactions.forEach(t => {
-      if (t.type === 'expense' && t.date) {
-        const datePart = String(t.date || '').split('T')[0].split(' ')[0];
-        const parts = datePart.split('-');
-        if (parts.length !== 3) return;
-        const y = parseInt(parts[0], 10);
-        const m = parseInt(parts[1], 10) - 1;
-        if (y === prevYearNum && m === prevMonthNum) {
-          prevMonthExpense += CurrencyService.toBase(t);
-        }
-      }
-    });
-
-    if (prevMonthExpense > 0) {
-      if (currentMonthExpense <= prevMonthExpense) {
-        expenseTrendScore = 100;
-      } else {
-        const pctIncrease = (currentMonthExpense - prevMonthExpense) / prevMonthExpense;
-        expenseTrendScore = Math.max(0, 100 - (pctIncrease * 200));
-      }
-    } else {
-      expenseTrendScore = currentMonthExpense <= currentMonthIncome ? 100 : 50;
-    }
-  } else {
-    isTemporary = true;
-    if (currentMonthExpense < currentMonthIncome) {
-      expenseTrendScore = 100;
-    } else {
-      expenseTrendScore = 30;
-    }
-  }
-
-  let finalScore = (savingsRateScore * 0.40) + (emergencyFundScore * 0.40) + (expenseTrendScore * 0.20);
-  finalScore = Math.min(100, Math.max(0, finalScore));
-
-  let label = '';
-  if (lang === 'el') {
-    if (finalScore >= 85) label = 'Εξαιρετική Οικονομική Υγεία';
-    else if (finalScore >= 70) label = 'Καλή Οικονομική Υγεία';
-    else if (finalScore >= 50) label = 'Μέτρια Οικονομική Υγεία';
-    else label = 'Χρειάζεται Προσοχή';
-  } else {
-    if (finalScore >= 85) label = 'Excellent Financial Health';
-    else if (finalScore >= 70) label = 'Good Financial Health';
-    else if (finalScore >= 50) label = 'Average Financial Health';
-    else label = 'Needs Attention';
+  // Where the score stood a month ago (same rules, one month earlier).
+  let prevScore = null;
+  if (!(asOfDate instanceof Date) && curKey - 1 >= firstKey) {
+    try {
+      const prevRef = new Date(ref.getFullYear(), ref.getMonth() - 1, Math.min(ref.getDate(), 28), 23, 59);
+      const prev = calculateFinancialHealthScore(transactions, accounts, hasHistoricalData, prevRef);
+      if (prev && typeof prev.score === 'number') prevScore = prev.score;
+    } catch (_) { prevScore = null; }
   }
 
   return {
-    score: finalScore,
-    label: label,
+    score: score,
+    label: fhsLabel(score, lang),
     isTemporary: isTemporary,
     savingsRateScore: savingsRateScore,
     emergencyFundScore: emergencyFundScore,
@@ -289,11 +203,31 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
     weightedSavings: savingsRateScore * 0.4,
     weightedEmergency: emergencyFundScore * 0.4,
     weightedTrend: expenseTrendScore * 0.2,
-    monthsCovered: monthsCovered,
-    savingsRate: savingsRate,
+    monthsCovered: lifestyleRunway,
+    savingsRate: savingsRate == null ? 0 : savingsRate,
     survivalRunway: survivalRunway,
     lifestyleRunway: lifestyleRunway,
-    liquidBalance: currentBankBalance
+    liquidBalance: liquidBalance,
+    prevScore: prevScore,
+    details: {
+      basisKeys: basisKeys,
+      provisional: provisional,
+      income: inc,
+      expense: exp,
+      savingsRate: savingsRate,
+      openingBalances: opening,
+      netAllTime: allNet,
+      avgMonthlyExpense: avgMonthlyExpense,
+      avgEssentialMonthlyExpense: avgEssentialMonthlyExpense,
+      essentialEstimated: essentialEstimated,
+      lastMonthKey: lastMonthKey,
+      lastMonthExpense: lastMonthExpense,
+      baselineKeys: baseKeys,
+      baselineExpense: baselineExpense,
+      expenseDeviation: expenseDeviation,
+      stabilityProvisional: stabilityProvisional,
+      dataMonths: curKey - firstKey + 1
+    }
   };
 }
 
