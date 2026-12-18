@@ -700,12 +700,12 @@ function renderCategoryBudgetsView(catGroups = {}) {
   `;
 
   const addBtnHtml = `
-    <button type="button" onclick="openCategoryBudgetModal()" style="width: 100%; padding: 14px; border-radius: 14px; background: rgba(124, 106, 247, 0.08); border: 1px dashed rgba(124, 106, 247, 0.3); color: var(--accent); font-size: 13.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.2s;">
+    <button type="button" class="budget-add-btn" onclick="openCategoryBudgetModal()" style="width: 100%; padding: 14px; border-radius: 14px; background: rgba(124, 106, 247, 0.08); border: 1px dashed rgba(124, 106, 247, 0.3); color: var(--accent); font-size: 13.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.2s;">
       <i class="fa-solid fa-plus"></i> ${(TRANSLATIONS[lang] && TRANSLATIONS[lang]['budget_add_new_btn']) || (lang === 'el' ? 'Ορισμός Νέου Προϋπολογισμού' : 'Set New Category Budget')}
     </button>
   `;
 
-  container.innerHTML = overallCardHtml + (budgetRowsHtml || `<div style="text-align: center; padding: 24px 16px; color: var(--text-secondary); font-size: 13.5px;">${(TRANSLATIONS[lang] && TRANSLATIONS[lang]['budget_no_budgets_empty']) || (lang === 'el' ? 'Δεν έχετε ορίσει ακόμα προϋπολογισμούς κατηγοριών.' : 'No category budgets set yet.')}</div>`) + addBtnHtml;
+  container.innerHTML = overallCardHtml + (budgetRowsHtml || `<div class="budget-empty-msg" style="text-align: center; padding: 24px 16px; color: var(--text-secondary); font-size: 13.5px;">${(TRANSLATIONS[lang] && TRANSLATIONS[lang]['budget_no_budgets_empty']) || (lang === 'el' ? 'Δεν έχετε ορίσει ακόμα προϋπολογισμούς κατηγοριών.' : 'No category budgets set yet.')}</div>`) + addBtnHtml;
 }
 window.renderCategoryBudgetsView = renderCategoryBudgetsView;
 

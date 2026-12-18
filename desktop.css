@@ -604,8 +604,9 @@ html.web-mode .desktop-sidebar-user-card {
     }
 
     /* Style the subtab bar as a clean centered segmented control */
+    /* Both views show together on the web, so the switch is not needed */
     html.web-mode #stats-screen .stats-subtab-bar {
-        display: flex !important;
+        display: none !important;
         justify-content: center !important;
         margin: 0 auto 6px auto !important;
         max-width: 480px !important;
@@ -1165,17 +1166,17 @@ html:not(.web-mode) .desktop-sidebar-logout { display: none !important; }
         width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
         margin: 0 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
         transform: none !important; background: transparent !important; position: relative !important;
-        padding-right: calc(100% - 380px) !important; box-sizing: border-box !important;
+        padding-right: calc(100% - 460px) !important; box-sizing: border-box !important;
     }
     html.web-mode #notes-manager-modal > .modal-content > * { border-right: 1px solid var(--border, #222834); }
     html.web-mode #notes-manager-modal > .modal-content::after {
-        content: attr(data-empty); position: absolute; left: 380px; right: 0; top: 0; bottom: 0;
+        content: attr(data-empty); position: absolute; left: 460px; right: 0; top: 0; bottom: 0;
         display: flex; align-items: center; justify-content: center;
         color: var(--text-muted, #6b7486); font: 500 14px Inter, Commissioner, sans-serif; pointer-events: none;
     }
     html.web-mode #notes-manager-modal #notes-manager-list.grid-view { grid-template-columns: 1fr !important; }
     html.web-mode #note-editor-modal {
-        inset: 64px 0 0 630px !important; width: auto !important; height: auto !important;
+        inset: 64px 0 0 710px !important; width: auto !important; height: auto !important;
         background: var(--app-bg, #181b22) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
         align-items: stretch !important; justify-content: stretch !important; padding: 0 !important;
     }
@@ -1477,4 +1478,69 @@ html.web-mode #more-screen .more-scroll-content.wm-on > #wm-ver.wm-ver {
 html.web-mode #accounts-screen.active {
     overflow-y: auto !important;
     overflow-x: hidden !important;
+}
+
+/* ------------------------------------------------------------ */
+/* Web polish: Cash Flow calendar, Notepad list, Statistics      */
+/* ------------------------------------------------------------ */
+@media (min-width: 768px) {
+    /* Cash Flow: a wide window, calendar left, totals and the chosen day right */
+    html.web-mode #cash-flow-calendar-modal .cash-flow-sheet {
+        width: min(1180px, 92vw) !important; max-width: none !important;
+        height: min(86vh, 820px) !important; max-height: none !important;
+        border-radius: 22px !important; display: flex !important; flex-direction: column !important;
+    }
+    html.web-mode #cash-flow-calendar-modal .cf-drag-handle { display: none !important; }
+    html.web-mode #cash-flow-calendar-modal .cash-flow-sheet > div:nth-child(3) {
+        display: grid !important; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr) !important;
+        grid-template-rows: auto auto 1fr !important; gap: 16px 20px !important;
+        flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding: 4px 22px 22px !important;
+    }
+    html.web-mode #cash-flow-calendar-modal .cf-month-nav-bar { grid-column: 1 !important; grid-row: 1 !important; margin: 0 !important; }
+    html.web-mode #cash-flow-calendar-modal .cf-summary-ribbon {
+        grid-column: 2 !important; grid-row: 1 / 3 !important; display: grid !important;
+        grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin: 0 !important; align-self: start !important;
+    }
+    html.web-mode #cash-flow-calendar-modal .cf-summary-card { padding: 14px !important; }
+    html.web-mode #cash-flow-calendar-modal .cf-summary-val { font-size: 18px !important; }
+    html.web-mode #cash-flow-calendar-modal .cf-calendar-box {
+        grid-column: 1 !important; grid-row: 2 / 4 !important; margin: 0 !important;
+        display: flex !important; flex-direction: column !important; min-height: 0 !important;
+    }
+    html.web-mode #cash-flow-calendar-modal #cash-flow-days-grid { flex: 1 !important; grid-auto-rows: 1fr !important; }
+    html.web-mode #cash-flow-calendar-modal #cash-flow-days-grid > * { min-height: 0 !important; height: auto !important; padding: 8px 9px !important; }
+    html.web-mode #cash-flow-calendar-modal #cash-flow-days-grid > * * { font-size: 13px !important; }
+    html.web-mode #cash-flow-calendar-modal #cash-flow-day-drawer {
+        grid-column: 2 !important; grid-row: 3 !important; margin: 0 !important;
+        overflow: auto !important; min-height: 0 !important; max-height: none !important;
+    }
+
+    /* Notepad: a wider list column, the whole title, filters on two rows */
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child { gap: 10px !important; padding: 14px 16px !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:first-child > button.icon-btn { display: none !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:first-child > div:last-child > div:first-child { font-size: 16px !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:first-child > div:last-child > div:last-child { display: none !important; }
+    html.web-mode #notes-manager-modal > .modal-content > div:first-child > div:last-child { flex: none !important; gap: 6px !important; }
+    html.web-mode #notes-manager-modal #notes-manager-add-btn { padding: 0 12px !important; height: 34px !important; font-size: 13px !important; }
+    html.web-mode #notes-manager-modal #notes-filter-bar { flex-wrap: wrap !important; overflow: visible !important; gap: 6px !important; padding-bottom: 4px !important; height: auto !important; }
+    html.web-mode #notes-manager-modal .notes-filter-chip { height: 30px !important; font-size: 12.5px !important; padding: 0 11px !important; }
+    html.web-mode #notes-manager-modal #notes-manager-list { grid-template-rows: none !important; grid-auto-rows: max-content !important; align-content: start !important; gap: 10px !important; }
+
+    /* Statistics: a bigger ring; the empty budgets note and its button as one box */
+    html.web-mode #stats-screen .chart-container { align-self: stretch !important; align-items: center !important; gap: 26px !important; }
+    html.web-mode #stats-screen .chart-wrapper { width: 290px !important; height: 290px !important; max-width: none !important; max-height: none !important; }
+    html.web-mode #stats-screen #statsChart { width: 290px !important; height: 290px !important; }
+    html.web-mode #stats-screen #chart-center-val { width: auto !important; height: auto !important; }
+    html.web-mode #stats-screen #chart-center-title { font-size: 12px !important; }
+    html.web-mode #stats-screen #chart-center-amount { font-size: 30px !important; line-height: 1.15 !important; width: auto !important; height: auto !important; white-space: nowrap !important; }
+    html.web-mode #stats-screen #stats-budgets-container:has(> .budget-empty-msg) { grid-template-columns: 1fr 2fr !important; column-gap: 20px !important; row-gap: 0 !important; }
+    html.web-mode #stats-screen #stats-budgets-container:has(> .budget-empty-msg) > :first-child { grid-row: span 2 !important; }
+    html.web-mode #stats-screen #stats-budgets-container > .budget-empty-msg {
+        grid-column: 2 !important; padding: 20px 16px 2px !important; margin: 0 !important;
+        background: rgba(124, 106, 247, 0.08) !important; border: 1px dashed rgba(124, 106, 247, 0.3) !important;
+        border-bottom: 0 !important; border-radius: 14px 14px 0 0 !important;
+    }
+    html.web-mode #stats-screen #stats-budgets-container > .budget-empty-msg + .budget-add-btn {
+        grid-column: 2 !important; border-top: 0 !important; border-radius: 0 0 14px 14px !important; padding-top: 6px !important;
+    }
 }
