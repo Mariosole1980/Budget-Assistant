@@ -55,6 +55,7 @@ const ASSETS = [
   'js/dialogService.js',
   'js/dropdownFilterService.js',
   'js/searchFilterService.js',
+  'js/searchWebView.js',
   'js/autocompleteService.js',
   'js/notesService.js',
   'js/notificationHub.js',
