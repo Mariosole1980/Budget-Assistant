@@ -404,6 +404,22 @@ function initSwipeToBack() {
           const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
           const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
 
+          // Family invite (budgetassistant://invite?invite=CODE, opened from
+          // the web page "Άνοιγμα στην εφαρμογή"): show the join sheet now if
+          // signed in, otherwise after sign-in (loadUserProfiles reads it).
+          const inviteParam = searchParams.get('invite') || hashParams.get('invite');
+          if (inviteParam && !accessToken && !refreshToken && !code) {
+            const inviteCode = String(inviteParam).trim().toUpperCase();
+            try { localStorage.setItem('pending_invite_code', inviteCode); } catch (_) { /* ignore */ }
+            if (state.currentUser && state.userProfile) {
+              try { localStorage.removeItem('pending_invite_code'); } catch (_) { /* ignore */ }
+              if (!state.userProfile.family_id && typeof window.openFamilyJoinSheet === 'function') {
+                window.openFamilyJoinSheet(inviteCode);
+              }
+            }
+            return;
+          }
+
           // Check if this deep link is for Open Banking callback.
           //
           // Detection rules (ordered from most to least specific):

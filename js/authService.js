@@ -276,6 +276,13 @@ function initSupabaseAuth() {
     }
     const cleanUrl = window.location.origin + window.location.pathname;
     window.history.replaceState({}, document.title, cleanUrl);
+    // Android phone in the browser: offer to open the invite in the app.
+    const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (!isNativeApp && /Android/i.test(navigator.userAgent || '')) {
+      setTimeout(() => {
+        if (typeof window.offerOpenInviteInApp === 'function') window.offerOpenInviteInApp(inviteCode.trim().toUpperCase());
+      }, 600);
+    }
   }
 
   // Debug-only auth logging. Disabled in production to reduce console noise and
@@ -1066,15 +1073,33 @@ async function loadUserProfiles(user) {
         localStorage.removeItem('pending_invite_code'); // Clear immediately
         setTimeout(() => showPendingInviteCodePrompt(pendingInviteCode), 1000);
       } else if (user.email) {
-        const { data: pending } = await _promiseTimeout(
-          state.supabaseClient
-            .from('pending_invitations')
-            .select('*, family_groups(name, invite_code)')
-            .eq('invited_email', user.email.trim().toLowerCase()),
+        // Invitations sent to my email. The RPC also returns the family name
+        // and code (family_groups itself is readable by members only).
+        let pending = null;
+        const rpcRes = await _promiseTimeout(
+          state.supabaseClient.rpc('get_my_pending_invitations'),
           8000
         ).catch(e => ({ data: null, error: e }));
+        if (rpcRes && !rpcRes.error && Array.isArray(rpcRes.data)) {
+          pending = rpcRes.data.map(r => ({
+            id: r.id,
+            role: r.role,
+            invited_by_name: r.invited_by_name,
+            members: r.members,
+            family_groups: { name: r.family_name, invite_code: r.invite_code }
+          }));
+        } else {
+          const res = await _promiseTimeout(
+            state.supabaseClient
+              .from('pending_invitations')
+              .select('*, family_groups(name, invite_code)')
+              .eq('invited_email', user.email.trim().toLowerCase()),
+            8000
+          ).catch(e => ({ data: null, error: e }));
+          pending = res && res.data;
+        }
 
-        if (pending && pending.length > 0) {
+        if (pending && pending.length > 0 && pending[0].family_groups && pending[0].family_groups.invite_code) {
           setTimeout(() => showPendingInvitationPrompt(pending[0]), 1000);
         }
       }
@@ -1093,69 +1118,23 @@ async function loadUserProfiles(user) {
 }
 
 function showPendingInviteCodePrompt(inviteCode) {
-  if (!state.supabaseClient || !state.currentUser) return;
-
-  state.supabaseClient
-    .from('family_groups')
-    .select('name')
-    .eq('invite_code', inviteCode)
-    .single()
-    .then(({ data, error }) => {
-      if (error || !data) {
-        console.warn('Could not find family group for invite code:', inviteCode);
-        return;
-      }
-
-      const familyName = data.name;
-      const confirmMsg = state.lang === 'el'
-        ? `📬 Εκκρεμής πρόσκληση!\nΈχετε έναν σύνδεσμο πρόσκλησης για την οικογένεια «${familyName}» (Κωδικός: ${inviteCode}).\n\nΘέλετε να γίνετε μέλος αυτής της οικογένειας;`
-        : `📬 Pending invitation!\nYou have an invitation link for the family group "${familyName}" (Code: ${inviteCode}).\n\nDo you want to join this family group?`;
-
-      showConfirm(confirmMsg, state.lang === 'el' ? '📬 Πρόσκληση' : '📬 Invitation', '👥').then((confirmed) => {
-        if (confirmed) {
-          const inviteRole = localStorage.getItem('pending_invite_role') || 'member';
-          localStorage.removeItem('pending_invite_role');
-
-          state.supabaseClient.rpc('join_family_group', { invite_code_input: inviteCode, invite_role_input: inviteRole })
-            .then(({ data: joinData, error: joinErr }) => {
-              if (joinErr) {
-                window.showAlert(state.lang === 'el' ? 'Σφάλμα κατά τη σύνδεση: ' + joinErr.message : 'Error joining family: ' + joinErr.message);
-              } else {
-                window.showAlert(state.lang === 'el' ? '🎉 Συνδεθήκατε επιτυχώς στην οικογένεια!' : '🎉 Joined the family successfully!');
-                window.location.reload();
-              }
-            });
-        }
-      });
-    });
+  if (!state.supabaseClient || !state.currentUser || !inviteCode) return;
+  if (typeof window.openFamilyJoinSheet === 'function') {
+    window.openFamilyJoinSheet(inviteCode);
+  }
 }
 
 function showPendingInvitationPrompt(invite) {
-  if (!state.supabaseClient || !state.currentUser) return;
-  const familyName = invite.family_groups ? invite.family_groups.name : (state.lang === 'el' ? 'Οικογένεια' : 'Family');
-  const confirmMsg = state.lang === 'el'
-    ? `📬 Εκκρεμής πρόσκληση!\nΈχετε προσκληθεί να συνδεθείτε στην οικογένεια «${familyName}».\n\nΘέλετε να γίνετε μέλος αυτής της οικογένειας;`
-    : `📬 Pending invitation!\nYou have been invited to join the family group "${familyName}".\n\nDo you want to join this family group?`;
-
-  showConfirm(confirmMsg, state.lang === 'el' ? '📬 Πρόσκληση' : '📬 Invitation', '👥').then((confirmed) => {
-    if (confirmed) {
-      const inviteCode = invite.family_groups ? invite.family_groups.invite_code : '';
-      if (!inviteCode) return;
-      const inviteRole = invite.role || 'member';
-
-      state.supabaseClient.rpc('join_family_group', { invite_code_input: inviteCode, invite_role_input: inviteRole })
-        .then(async ({ data, error }) => {
-          if (error) {
-            window.showAlert(state.lang === 'el' ? 'Σφάλμα κατά τη σύνδεση: ' + error.message : 'Error joining family: ' + error.message);
-          } else {
-            window.showAlert(state.lang === 'el' ? '🎉 Συνδεθήκατε επιτυχώς στην οικογένεια!' : '🎉 Joined the family successfully!');
-            window.location.reload();
-          }
-        });
-    } else {
-      // Delete the pending invitation from database so they are not prompted again
-      state.supabaseClient.from('pending_invitations').delete().eq('id', invite.id).then(() => {
-      });
+  if (!state.supabaseClient || !state.currentUser || !invite) return;
+  const fg = invite.family_groups || {};
+  if (!fg.invite_code || typeof window.openFamilyJoinSheet !== 'function') return;
+  window.openFamilyJoinSheet(fg.invite_code, {
+    role: invite.role || 'member',
+    inviterName: invite.invited_by_name || '',
+    preview: { name: fg.name, members: typeof invite.members === 'number' ? invite.members : undefined },
+    onDecline: () => {
+      // Declined: remove the invitation so they are not asked again.
+      state.supabaseClient.from('pending_invitations').delete().eq('id', invite.id).then(() => {});
     }
   });
 }

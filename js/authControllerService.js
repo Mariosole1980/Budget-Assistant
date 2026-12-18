@@ -903,62 +903,71 @@ async function handleLogout(opts) {
   }
 }
 
+// Invite links always point at the public web app, also from inside the
+// Android app (where window.location is https://localhost).
+const FAMILY_INVITE_WEB_BASE = 'https://www.budgetassistant.org/app';
+const FAMILY_INVITE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.budgetassistant.app';
+
+function familyInviteUrl(inviteCode) {
+  return FAMILY_INVITE_WEB_BASE + '?invite=' + encodeURIComponent(String(inviteCode || '').trim().toUpperCase());
+}
+
+// One message for WhatsApp / Viber / SMS / email: the code in plain sight,
+// plus the steps for someone who doesn't have the app yet.
+function buildFamilyInviteMessage(inviteCode, opts) {
+  opts = opts || {};
+  const isEl = state.lang === 'el';
+  const code = String(inviteCode || '').trim().toUpperCase();
+  const familyName = opts.familyName != null ? opts.familyName : (state.familyGroup ? state.familyGroup.name : '');
+  const url = familyInviteUrl(code);
+  const where = familyName ? (isEl ? `στην «${familyName}»` : `"${familyName}"`) : (isEl ? 'στην οικογένειά μας' : 'our family');
+  const hello = opts.email && opts.inviterName
+    ? (isEl ? `Γεια σου!\n\nΟ/Η ${opts.inviterName} σε προσκαλεί ${where} στο Budget Assistant, για να βλέπετε μαζί τα έξοδα του σπιτιού.`
+      : `Hi!\n\n${opts.inviterName} invites you to join ${where} on Budget Assistant, to see the household's spending together.`)
+    : (isEl ? `👋 Γεια σου! Σε προσκαλώ ${where} στο Budget Assistant, για να βλέπουμε μαζί τα έξοδα του σπιτιού.`
+      : `👋 Hi! I'm inviting you to join ${where} on Budget Assistant, so we can see the household's spending together.`);
+  if (isEl) {
+    return `${hello}\n\nΚωδικός οικογένειας: ${code}\n\nΈχεις ήδη την εφαρμογή; Πάτα εδώ:\n${url}\n\nΔεν την έχεις;\n1. Κατέβασέ την: ${FAMILY_INVITE_PLAY_URL}\n2. Κάνε εγγραφή\n3. Πάτα «Έχω κωδικό οικογένειας» και γράψε ${code}`;
+  }
+  return `${hello}\n\nFamily code: ${code}\n\nAlready have the app? Tap here:\n${url}\n\nDon't have it?\n1. Get it: ${FAMILY_INVITE_PLAY_URL}\n2. Sign up\n3. Tap "I have a family code" and enter ${code}`;
+}
+
 function sendFamilyInviteVia(channel, inviteCode) {
   const isEl = state.lang === 'el';
-  const roleSelect = document.getElementById('invite-role-select');
-  const role = roleSelect ? roleSelect.value : 'member';
-  const roleTitle = (role === 'admin')
-    ? (isEl ? 'Διαχειριστής' : 'Admin')
-    : (isEl ? 'Απλό Μέλος' : 'Member');
-
-  const inviteUrl = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}&role=${role}`;
-  const familyName = state.familyGroup ? state.familyGroup.name : '';
-
-  const text = isEl
-    ? `👋 Γεια σου! Σε προσκαλώ να συνδεθείς ${familyName ? `στην «${familyName}»` : 'στην οικογένειά μας'} στο Budget Assistant (ως ${roleTitle}) για να διαχειριζόμαστε μαζί τα οικονομικά μας!\n\n🔗 Πατήστε το σύνδεσμο για αποδοχή:\n${inviteUrl}`
-    : `👋 Hello! I invite you to join ${familyName ? `"${familyName}"` : 'our family'} on Budget Assistant (as ${roleTitle}) to manage our finances together!\n\n🔗 Tap the link to accept:\n${inviteUrl}`;
-
+  const text = buildFamilyInviteMessage(inviteCode);
   const encodedText = encodeURIComponent(text);
 
   if (channel === 'whatsapp') {
-    const waUrl = `https://api.whatsapp.com/send?text=${encodedText}`;
-    window.open(waUrl, '_blank');
+    window.open(`https://api.whatsapp.com/send?text=${encodedText}`, '_blank');
   } else if (channel === 'viber') {
-    const viberUrl = `viber://forward?text=${encodedText}`;
-    window.open(viberUrl, '_blank');
+    window.open(`viber://forward?text=${encodedText}`, '_blank');
   } else if (channel === 'sms') {
-    const smsUrl = `sms:?body=${encodedText}`;
-    window.location.href = smsUrl;
-  } else {
-    if (navigator.share) {
-      navigator.share({
-        title: isEl ? 'Πρόσκληση στο Budget Assistant' : 'Budget Assistant Invite',
-        text: text
-      }).catch(err => console.log('Share canceled:', err));
-    } else {
-      navigator.clipboard.writeText(text).then(() => {
-        if (typeof showSyncToast === 'function') {
-          showSyncToast(isEl ? '✓ Το μήνυμα πρόσκλησης αντεγράφη στο πρόχειρο!' : '✓ Invite message copied to clipboard!', 2500);
-        }
-      });
-    }
+    window.location.href = `sms:?body=${encodedText}`;
+  } else if (navigator.share) {
+    navigator.share({
+      title: isEl ? 'Πρόσκληση στο Budget Assistant' : 'Budget Assistant Invite',
+      text: text
+    }).catch(err => console.log('Share canceled:', err));
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof showSyncToast === 'function') {
+        showSyncToast(isEl ? '✓ Το μήνυμα πρόσκλησης αντεγράφη στο πρόχειρο!' : '✓ Invite message copied to clipboard!', 2500);
+      }
+    });
   }
-};
+}
 
 function shareFamilyInviteCode(inviteCode) { return sendFamilyInviteVia('native', inviteCode); }
 
 function copyDirectInviteLink(inviteCode) {
   const isEl = state.lang === 'el';
-  const roleSelect = document.getElementById('invite-role-select');
-  const role = roleSelect ? roleSelect.value : 'member';
-  const inviteUrl = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}&role=${role}`;
-
-  navigator.clipboard.writeText(inviteUrl).then(() => {
+  if (!navigator.clipboard) return;
+  navigator.clipboard.writeText(familyInviteUrl(inviteCode)).then(() => {
     if (typeof showSyncToast === 'function') {
       showSyncToast(isEl ? '✓ Αντεγράφη ο απευθείας σύνδεσμος πρόσκλησης!' : '✓ Direct invite link copied!', 2500);
     }
   });
-};
+}
 
 
   // Window Bindings
@@ -982,6 +991,8 @@ function copyDirectInviteLink(inviteCode) {
   window.handleGoogleAuth = handleGoogleAuth;
   window.handleLogout = handleLogout;
   window.sendFamilyInviteVia = sendFamilyInviteVia;
+  window.buildFamilyInviteMessage = buildFamilyInviteMessage;
+  window.familyInviteUrl = familyInviteUrl;
   window.shareFamilyInviteCode = shareFamilyInviteCode;
   window.copyDirectInviteLink = copyDirectInviteLink;
 
@@ -1006,6 +1017,8 @@ function copyDirectInviteLink(inviteCode) {
     handleGoogleAuth: handleGoogleAuth,
     handleLogout: handleLogout,
     sendFamilyInviteVia: sendFamilyInviteVia,
+    buildFamilyInviteMessage: buildFamilyInviteMessage,
+    familyInviteUrl: familyInviteUrl,
     shareFamilyInviteCode: shareFamilyInviteCode,
     copyDirectInviteLink: copyDirectInviteLink
   };
