@@ -337,7 +337,7 @@
   <!-- Desktop Web UX Layer (loaded AFTER style.css so it can override).
        All rules are scoped behind html.web-mode, so Android/iOS native
        (Capacitor) layout is never affected. -->
-  <link rel="stylesheet" href="desktop.css?v=1902" id="desktop-stylesheet">
+  <link rel="stylesheet" href="desktop.css?v=1903" id="desktop-stylesheet">
 
   <!-- Capacitor Bridge
        NOTE: The native Capacitor runtime injects its bridge JS automatically into
@@ -411,7 +411,7 @@
           // OTA updates. Running both would cause a reload loop that never
           // baked into the APK and never changes on a plain reload).
           // ============================================================
-          const CURRENT_BUILD = 1902;
+          const CURRENT_BUILD = 1903;
           (function () {
             // Skip entirely when running inside the native APK (Capacitor bridge
             // present). Capgo handles OTA updates there.
@@ -765,11 +765,11 @@
   <script src="js/autoRecordIntro.js"></script>
   <script src="js/growthPromptsService.js"></script>
   <script src="js/autoRecordLimitService.js"></script>
-      <script src="app.js?v=1902"></script>
+      <script src="app.js?v=1903"></script>
       <!-- Desktop Web UX Layer (defer so it runs after app.js; invoked via
        initDesktopUI() hook at the end of initApp()). Self-guards on
        html.web-mode so native Android/iOS is never affected. -->
-      <script src="web-ui.js?v=1902" defer></script>
+      <script src="web-ui.js?v=1903" defer></script>
 </head>
 
 <body style="background-color: #181b22; margin: 0; padding: 0; ">
@@ -2406,7 +2406,7 @@
                 data-i18n="item_user_guide">Οδηγός Χρήσης</h3>
               <div
                 style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; font-family: 'Outfit', sans-serif;">
-                <span id="user-guide-version-badge" style="font-size:10px; background:rgba(99,102,241,0.15); color:var(--primary); padding:2px 8px; border-radius:10px; font-weight:700; border:1px solid rgba(99,102,241,0.3);">v1902</span>
+                <span id="user-guide-version-badge" style="font-size:10px; background:rgba(99,102,241,0.15); color:var(--primary); padding:2px 8px; border-radius:10px; font-weight:700; border:1px solid rgba(99,102,241,0.3);">v1903</span>
                 <span>•</span>
                 <span id="user-guide-date-badge" data-i18n="user_guide_date_badge">Αύγουστος 2026</span>
               </div>
@@ -3550,7 +3550,7 @@
                   <span class="la-icon" style="--c:74,222,128"><i class="fa-solid fa-arrows-rotate"></i></span>
                   <span class="la-text">
                     <span class="settings-item-label" data-i18n="force_update">Αναγκαστική Ενημέρωση</span>
-                    <span class="la-sub" data-i18n="app_version">Έκδοση 1.0.0 (build v1902)</span>
+                    <span class="la-sub" data-i18n="app_version">Έκδοση 1.0.0 (build v1903)</span>
                   </span>
                 </div>
                 <i class="fa-solid fa-chevron-right la-chev"></i>
