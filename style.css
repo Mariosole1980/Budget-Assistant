@@ -5386,33 +5386,6 @@ body.shared-wallet-active .day-header {
   line-height: 1.3;
 }
 
-.auth-tabs {
-  display: flex;
-  background: rgba(0, 0, 0, 0.35);
-  border-radius: 12px;
-  padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 8px !important;
-}
-
-.auth-tab-btn {
-  flex: 1;
-  padding: 8px 4px !important;
-  font-size: 12.5px !important;
-  font-weight: 700;
-  border-radius: 8px;
-  color: #94a3b8;
-  transition: all 0.2s ease;
-  text-align: center;
-}
-
-.auth-tab-btn.active {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
 .auth-form-section {
   display: flex;
   flex-direction: column;
@@ -15164,14 +15137,10 @@ body {
 .wi-owe{margin-top:8px;background:#1b2130;border-radius:12px;padding:10px 12px;font-size:13px;color:#94a3b8}.wi-owe b{color:#f1f5f9}
 
 /* sign-in choice stage */
-#auth-card.stage-choice .auth-tabs,
 #auth-card.stage-choice #auth-password-form,
-#auth-card.stage-choice #auth-magic-form,
-#auth-card.stage-choice #auth-google-form,
 #auth-card.stage-choice #auth-guest-block,
 #auth-card.stage-choice #auth-back-btn,
 #auth-card.stage-email #auth-choice{display:none!important}
-#auth-card #tab-btn-google{display:none!important}
 .auth-choice{display:flex;flex-direction:column;gap:12px;margin-top:6px}
 .auth-choice-google,.auth-choice-email{display:flex;align-items:center;justify-content:center;gap:10px;height:54px;border-radius:16px;font:700 16px Commissioner,Inter,sans-serif;cursor:pointer;width:100%}
 .auth-choice-google{background:#fff;color:#1f2937;border:0;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -15948,9 +15917,6 @@ html.theme-light button.ft-choice { background: rgba(0, 0, 0, 0.03); border-colo
 #auth-overlay .stage-email .auth-title{font-size:22px!important;margin-bottom:4px!important}
 #auth-overlay .stage-email .auth-subtitle{font-size:13.5px!important}
 #auth-overlay .auth-back-btn{font:600 14px Inter,sans-serif!important;margin:0 0 14px;padding:6px 0}
-#auth-overlay .auth-tabs{margin:0 0 18px!important;padding:4px;border-radius:13px;background:rgba(255,255,255,.05)}
-#auth-overlay .auth-tab-btn{height:38px;padding:0!important;border-radius:10px;font:600 14px Inter,sans-serif!important}
-#auth-overlay .auth-tab-btn.active{border:0;box-shadow:none}
 #auth-overlay .auth-form-section{gap:16px}
 #auth-overlay .auth-mode-switch{gap:24px;margin:0;padding-bottom:0}
 #auth-overlay .auth-mode-btn{font:600 15px Inter,sans-serif!important;padding:0 0 10px;margin-bottom:-1px;border-bottom-width:2px}

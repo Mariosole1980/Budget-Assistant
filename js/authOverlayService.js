@@ -305,9 +305,6 @@ function showAuthOverlay() {
     }
     if (loadingState) loadingState.style.setProperty('display', 'none', 'important');
 
-    if (typeof switchAuthTab === 'function') {
-      try { switchAuthTab('password'); } catch (e) { }
-    }
     // Sign-in starts on the choice screen (Google first); first run shows the welcome.
     if (typeof window !== 'undefined' && window.WelcomeIntro && typeof window.WelcomeIntro.onAuthShown === 'function') {
       try { window.WelcomeIntro.onAuthShown(); } catch (e) { }

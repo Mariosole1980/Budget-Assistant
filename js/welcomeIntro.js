@@ -6,7 +6,7 @@
  *   device that has never signed in or used guest mode (localStorage
  *   welcome_seen_v1). "Παράλειψη" or the last button goes to sign-in.
  * - Sign-in choice (#auth-card.stage-choice): "Συνέχεια με Google" first, then
- *   "Συνέχεια με email" (the existing password / magic-link forms) and a small
+ *   "Συνέχεια με email" (the existing password form) and a small
  *   "try without an account" link. The forms and handlers are unchanged.
  */
 (function (root, factory) {
@@ -192,8 +192,8 @@
       back.id = 'auth-back-btn';
       back.className = 'auth-back-btn';
       back.onclick = function () { setStage('choice'); };
-      var tabs = forms.querySelector('.auth-tabs');
-      if (tabs) forms.insertBefore(back, tabs);
+      var form = document.getElementById('auth-password-form');
+      if (form) forms.insertBefore(back, form);
     }
     var guestBtn = forms.querySelector('button[onclick="enterGuestMode()"]');
     if (guestBtn && guestBtn.parentElement && !guestBtn.parentElement.id) guestBtn.parentElement.id = 'auth-guest-block';
@@ -232,7 +232,7 @@
         var tr = (typeof window !== 'undefined' && window.TRANSLATIONS && window.TRANSLATIONS[lang()]) || null;
         sub.textContent = (tr && tr.auth_welcome) || L('Καλώς ορίσατε! Συνδεθείτε για συγχρονισμό', 'Welcome! Sign in to sync');
       }
-      if (typeof window.switchAuthTab === 'function') { try { window.switchAuthTab('password'); } catch (e) { } }
+      if (typeof window.clearAuthStatus === 'function') { try { window.clearAuthStatus(); } catch (e) { } }
       var email = document.getElementById('auth-email');
       if (email) setTimeout(function () { try { (email.value ? document.getElementById('auth-password') : email).focus(); } catch (e) { } }, 120);
       renderChoice();

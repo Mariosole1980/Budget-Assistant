@@ -1969,7 +1969,6 @@ function toggleBiometrics(e) { return SecurityPinService.toggleBiometrics(e); }
 // AUTHENTICATION & ACCOUNT CREDENTIALS CONTROLLER
 // Extracted to js/authControllerService.js (Phase 17A Architectural Extraction)
 // ============================================================
-function switchAuthTab(tab) { return AuthControllerService.switchAuthTab(tab); }
 function togglePasswordVisibility(inputId, btnEl) { return AuthControllerService.togglePasswordVisibility(inputId, btnEl); }
 function openForgotPasswordModal() { return AuthControllerService.openForgotPasswordModal(); }
 function closeForgotPasswordModal() { return AuthControllerService.closeForgotPasswordModal(); }
@@ -1985,7 +1984,6 @@ function formatAuthErrorMessage(msg, lang) { return AuthControllerService.format
 function showAuthStatus(msg, type) { return AuthControllerService.showAuthStatus(msg, type); }
 function clearAuthStatus() { return AuthControllerService.clearAuthStatus(); }
 function handlePasswordAuth(e) { return AuthControllerService.handlePasswordAuth(e); }
-function handleMagicAuth(e) { return AuthControllerService.handleMagicAuth(e); }
 function handleGoogleAuth() { return AuthControllerService.handleGoogleAuth(); }
 function handleLogout(opts) { return AuthControllerService.handleLogout(opts); }
 function sendFamilyInviteVia(channel, inviteCode) { return AuthControllerService.sendFamilyInviteVia(channel, inviteCode); }
@@ -2019,10 +2017,8 @@ window.submitPinSetup = submitPinSetup;
 window.pressKey = pressKey;
 window.pressBackspace = pressBackspace;
 window.triggerBiometricAuth = triggerBiometricAuth;
-window.switchAuthTab = switchAuthTab;
 window.setAuthMode = setAuthMode;
 window.handlePasswordAuth = handlePasswordAuth;
-window.handleMagicAuth = handleMagicAuth;
 window.handleGoogleAuth = handleGoogleAuth;
 window.handleLogout = handleLogout;
 

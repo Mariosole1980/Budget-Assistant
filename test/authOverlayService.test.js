@@ -62,7 +62,6 @@ global.document = {
 };
 
 global.applyLanguage = () => {};
-global.switchAuthTab = () => {};
 global.forceViewportReset = () => {};
 global.flushUI = () => {};
 global.ensureOverlayInBody = () => {};

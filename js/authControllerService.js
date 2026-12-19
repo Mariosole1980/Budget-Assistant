@@ -25,25 +25,7 @@
 // AUTHENTICATION & PARTNER LINKING CONTROLLERS
 // ============================================================
 
-let currentAuthTab = 'password';
 let currentAuthMode = 'login'; // 'login' or 'signup'
-
-function switchAuthTab(tab) {
-  currentAuthTab = tab;
-
-  // Update tabs active state
-  document.getElementById('tab-btn-password').classList.toggle('active', tab === 'password');
-  document.getElementById('tab-btn-magic').classList.toggle('active', tab === 'magic');
-  document.getElementById('tab-btn-google').classList.toggle('active', tab === 'google');
-
-  // Show active form
-  document.getElementById('auth-password-form').style.display = tab === 'password' ? 'flex' : 'none';
-  document.getElementById('auth-magic-form').style.display = tab === 'magic' ? 'flex' : 'none';
-  document.getElementById('auth-google-form').style.display = tab === 'google' ? 'block' : 'none';
-
-  // Clear status messages
-  clearAuthStatus();
-}
 
 function togglePasswordVisibility(inputId, btnEl) {
   const targetId = inputId || 'auth-password';
@@ -566,35 +548,6 @@ async function handlePasswordAuth(e) {
   }
 }
 
-async function handleMagicAuth(e) {
-  e.preventDefault();
-  if (!state.supabaseClient) return;
-
-  const email = document.getElementById('auth-magic-email').value.trim();
-  const submitBtn = document.getElementById('auth-magic-submit-btn');
-  const originalText = submitBtn.textContent;
-  submitBtn.disabled = true;
-  submitBtn.textContent = (TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['auth_sending']) || 'Αποστολή...';
-  clearAuthStatus();
-
-  try {
-    const { error } = await state.supabaseClient.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: window.location.origin + window.location.pathname
-      }
-    });
-    if (error) throw error;
-    showAuthStatus((TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['auth_magic_sent']) || '📩 Ο σύνδεσμος σύνδεσης στάλθηκε! Ελέγξτε τα εισερχόμενά σας (και τα Ανεπιθύμητα).', 'success');
-  } catch (err) {
-    console.error('Magic link failed:', err);
-    showAuthStatus(((TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['auth_error_prefix']) || '❌ Σφάλμα: ') + formatAuthErrorMessage(err));
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = originalText;
-  }
-}
-
 async function handleGoogleAuth() {
   if (!state.supabaseClient) return;
   clearAuthStatus();
@@ -975,7 +928,6 @@ function copyDirectInviteLink(inviteCode) {
 
 
   // Window Bindings
-  window.switchAuthTab = switchAuthTab;
   window.togglePasswordVisibility = togglePasswordVisibility;
   window.openForgotPasswordModal = openForgotPasswordModal;
   window.closeForgotPasswordModal = closeForgotPasswordModal;
@@ -991,7 +943,6 @@ function copyDirectInviteLink(inviteCode) {
   window.showAuthStatus = showAuthStatus;
   window.clearAuthStatus = clearAuthStatus;
   window.handlePasswordAuth = handlePasswordAuth;
-  window.handleMagicAuth = handleMagicAuth;
   window.handleGoogleAuth = handleGoogleAuth;
   window.handleLogout = handleLogout;
   window.sendFamilyInviteVia = sendFamilyInviteVia;
@@ -1001,7 +952,6 @@ function copyDirectInviteLink(inviteCode) {
   window.copyDirectInviteLink = copyDirectInviteLink;
 
   return {
-    switchAuthTab: switchAuthTab,
     togglePasswordVisibility: togglePasswordVisibility,
     openForgotPasswordModal: openForgotPasswordModal,
     closeForgotPasswordModal: closeForgotPasswordModal,
@@ -1017,7 +967,6 @@ function copyDirectInviteLink(inviteCode) {
     showAuthStatus: showAuthStatus,
     clearAuthStatus: clearAuthStatus,
     handlePasswordAuth: handlePasswordAuth,
-    handleMagicAuth: handleMagicAuth,
     handleGoogleAuth: handleGoogleAuth,
     handleLogout: handleLogout,
     sendFamilyInviteVia: sendFamilyInviteVia,

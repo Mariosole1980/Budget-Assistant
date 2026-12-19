@@ -65,7 +65,6 @@ const AuthControllerService = require('../js/authControllerService.js');
 
 test('AuthControllerService: exports all expected functions', () => {
   const expectedFns = [
-    'switchAuthTab',
     'togglePasswordVisibility',
     'openForgotPasswordModal',
     'closeForgotPasswordModal',
@@ -81,7 +80,6 @@ test('AuthControllerService: exports all expected functions', () => {
     'showAuthStatus',
     'clearAuthStatus',
     'handlePasswordAuth',
-    'handleMagicAuth',
     'handleGoogleAuth',
     'handleLogout',
     'sendFamilyInviteVia',
@@ -92,18 +90,6 @@ test('AuthControllerService: exports all expected functions', () => {
   expectedFns.forEach(fn => {
     assert.strictEqual(typeof AuthControllerService[fn], 'function', `${fn} must be a function`);
   });
-});
-
-test('AuthControllerService: switchAuthTab updates form display and tab buttons', () => {
-  AuthControllerService.switchAuthTab('magic');
-  assert.strictEqual(getMockElement('tab-btn-magic').classList.contains('active'), true);
-  assert.strictEqual(getMockElement('tab-btn-password').classList.contains('active'), false);
-  assert.strictEqual(getMockElement('auth-magic-form').style.display, 'flex');
-  assert.strictEqual(getMockElement('auth-password-form').style.display, 'none');
-
-  AuthControllerService.switchAuthTab('password');
-  assert.strictEqual(getMockElement('tab-btn-password').classList.contains('active'), true);
-  assert.strictEqual(getMockElement('auth-password-form').style.display, 'flex');
 });
 
 test('AuthControllerService: setAuthMode toggles login/signup', () => {

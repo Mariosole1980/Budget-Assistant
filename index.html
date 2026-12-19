@@ -7377,16 +7377,6 @@
                 συγχρονισμό</p>
             </div>
 
-            <!-- Tab selectors for Password / Magic Link / Google -->
-            <div class="auth-tabs">
-              <button type="button" class="auth-tab-btn active" id="tab-btn-password"
-                onclick="switchAuthTab('password')" data-i18n="auth_tab_password">Κωδικός</button>
-              <button type="button" class="auth-tab-btn" id="tab-btn-magic" onclick="switchAuthTab('magic')"
-                data-i18n="auth_tab_magic">Magic Link</button>
-              <button type="button" class="auth-tab-btn" id="tab-btn-google" onclick="switchAuthTab('google')"
-                data-i18n="auth_tab_google">Google</button>
-            </div>
-
             <!-- Password Auth Form -->
             <form id="auth-password-form" class="auth-form-section active" onsubmit="handlePasswordAuth(event)">
               <div class="auth-mode-switch">
@@ -7420,31 +7410,6 @@
               <button type="submit" class="btn btn-primary btn-block auth-submit-btn" id="auth-password-submit-btn"
                 data-i18n="auth_submit_login">Είσοδος</button>
             </form>
-
-            <!-- Magic Link Auth Form -->
-            <form id="auth-magic-form" class="auth-form-section" onsubmit="handleMagicAuth(event)"
-              style="display: none;">
-              <p class="auth-desc" data-i18n="auth_magic_desc">Εισάγετε το email σας για να λάβετε έναν σύνδεσμο
-                σύνδεσης
-                (Magic Link) ή OTP στα εισερχόμενά σας.</p>
-              <div class="form-group">
-                <label class="form-label" for="auth-magic-email" data-i18n="auth_email_label">Email</label>
-                <input type="email" id="auth-magic-email" class="form-input" placeholder="name@example.com" required
-                  autocomplete="email">
-              </div>
-              <button type="submit" class="btn btn-primary btn-block auth-submit-btn" id="auth-magic-submit-btn"
-                data-i18n="auth_magic_submit">Αποστολή Συνδέσμου</button>
-            </form>
-
-            <!-- Google Auth Form -->
-            <div id="auth-google-form" class="auth-form-section" style="display: none;">
-              <p class="auth-desc" data-i18n="auth_google_desc">Συνδεθείτε γρήγορα και με ασφάλεια χρησιμοποιώντας τον
-                Google λογαριασμό σας.</p>
-              <button type="button" id="auth-google-submit-btn" class="btn btn-google btn-block" onclick="handleGoogleAuth()">
-                <i class="fa-brands fa-google google-icon"></i> <span data-i18n="auth_google_submit">Σύνδεση με
-                  Google</span>
-              </button>
-            </div>
 
             <!-- Error/Status Info Box -->
             <div id="auth-status-message" class="auth-status-box" style="display: none;"></div>
