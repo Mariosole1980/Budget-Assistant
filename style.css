@@ -3865,6 +3865,15 @@ body.is-ios .modal-content {
   transform: scale(1);
 }
 
+/* Two columns on a phone: smaller icon, and the tick sits in the corner, so the
+   longest label («συγκεκριμένων») fits its card. */
+.export-period-grid .export-period-card { padding: 11px 9px; gap: 8px; min-width: 0; }
+.export-period-grid .export-period-icon-wrapper { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+.export-period-grid .export-period-title { font-size: 12.5px; letter-spacing: -0.2px; overflow-wrap: anywhere; }
+.export-period-grid .export-period-sub[data-i18n] { white-space: normal; }
+.export-period-grid .export-period-sub { font-size: 10.5px; letter-spacing: -0.2px; }
+.export-period-grid .export-period-check { position: absolute; top: 6px; right: 6px; font-size: 12px; }
+
 .type-indicator {
   display: inline-block;
   width: 8px;

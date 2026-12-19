@@ -890,6 +890,12 @@ function renderAccountsTab() {
   const runwayMilestoneTitle = document.getElementById('runway-milestone-title');
   const runwayMilestoneStatus = document.getElementById('runway-milestone-status');
 
+  // From here on these lines hold live figures: the language pass must not write
+  // their start-up placeholders ("Ορόσημο 1", "0% του ετήσιου στόχου") over them.
+  [runwayCardSubtitle, runwayMonthsSub, runwayTargetSub, runwayMilestoneTitle, runwayMilestoneStatus].forEach(el => {
+    if (el && typeof el.removeAttribute === 'function') el.removeAttribute('data-i18n');
+  });
+
   const isHistoricalYear = currentYearOverview < currentYear;
 
   if (isHistoricalYear) {

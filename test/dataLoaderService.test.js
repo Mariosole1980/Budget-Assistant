@@ -205,6 +205,7 @@ test('loadData cloud-empty seeding skips default categories that were deliberate
     categories: [],
     accounts: [],
     recurring_templates: null,
+    profiles: [{ id: 'user-1' }],
     transactions: []
   });
 

@@ -338,6 +338,55 @@ function getUnpaidRecurringBillsThisMonth(options) {
  * Single source of truth for the Safe-to-Spend inputs, so the card, the modal
  * breakdown and the what-if simulator always agree with each other.
  */
+/**
+ * Payments already recorded with a later date this month (e.g. an instalment on
+ * the 21st) that no recurring entry announces as pending. They are not spent
+ * yet, and the balance leaves them out, so without this the daily allowance
+ * offered money that is already promised.
+ */
+function getScheduledExpensesThisMonth(options) {
+  const opts = options || {};
+  const now = new Date();
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+  const all = (state && state.transactions) || [];
+  const txs = (typeof TransactionScopeService !== 'undefined' && typeof TransactionScopeService.getActiveTransactions === 'function')
+    ? TransactionScopeService.getActiveTransactions(all)
+    : ((typeof getActiveTransactions === 'function') ? getActiveTransactions(all) : all);
+  const later = (txs || []).filter(t => {
+    if (!t || t.type !== 'expense' || !t.date) return false;
+    if (typeof isTransferTransaction === 'function' && isTransferTransaction(t)) return false;
+    const d = parseDate(t.date);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getTime() > endOfToday;
+  });
+  if (later.length === 0) return 0;
+
+  let pending = [];
+  if (typeof SubscriptionEngine !== 'undefined') {
+    try {
+      const templates = (state.recurringTemplates || []).filter(tpl => tpl && tpl.is_active !== false && tpl.is_deleted !== true);
+      pending = (SubscriptionEngine.analyzeMonthlySubscriptions({ templates, transactions: txs, referenceDate: now }).items || [])
+        .filter(i => i && i.pendingAmount > 0.005);
+    } catch (_) { return 0; }
+  }
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const announced = (t) => pending.some(i => String(i.id) === String(t.recurring_template_id || '')
+    || (norm(i.title) && norm(i.title) === norm(t.note))
+    || (norm(i.category) === norm(t.category) && Math.abs(i.amount - Math.abs(parseFloat(t.amount) || 0)) < 0.05));
+
+  return sanitizeFloat(later.reduce((sum, t) => {
+    if (announced(t)) return sum;
+    if (opts.excludeBudgetCovered && isRecurringTemplateCoveredByBudget(t)) return sum;
+    let amt = Math.abs(parseFloat(t.amount) || 0);
+    if (typeof CurrencyService !== 'undefined' && CurrencyService && typeof CurrencyService.displayAmount === 'function') {
+      try {
+        const converted = CurrencyService.displayAmount(t, typeof getDisplayCurrency === 'function' ? getDisplayCurrency() : undefined);
+        if (typeof converted === 'number' && !isNaN(converted)) amt = Math.abs(converted);
+      } catch (_) { }
+    }
+    return sum + amt;
+  }, 0));
+}
+
 function getSafeToSpendInputs() {
   const liquid = computeLiquidBalance();
   const baseSavingsGoal = getMonthlySavingsGoal();
@@ -346,7 +395,8 @@ function getSafeToSpendInputs() {
   return {
     balance: liquid.balance,
     mode: liquid.mode,
-    unpaidBills: getUnpaidRecurringBillsThisMonth({ excludeBudgetCovered: liquid.mode === 'budget' }),
+    unpaidBills: sanitizeFloat(getUnpaidRecurringBillsThisMonth({ excludeBudgetCovered: liquid.mode === 'budget' })
+      + (liquid.mode === 'accounts' ? 0 : getScheduledExpensesThisMonth({ excludeBudgetCovered: liquid.mode === 'budget' }))),
     // The amount actually reserved this month (may be prorated when the
     // annual target is already met or nearly met).
     savingsGoal: savingsPlan.effective,
@@ -608,6 +658,13 @@ function updateSafeToSpendUI() {
       localStorage.setItem('ba_last_sts_daily', String(stsResult.safeDaily));
     }
   } catch (_) {}
+
+  // These lines are live from now on: a later language pass must not write their
+  // start-up text («Υπολογισμός...», «0 Πάγια Εκκρεμούν») over them.
+  ['trans-sts-subtitle', 'sts-subtitle', 'sts-subs-pill-text'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && typeof el.removeAttribute === 'function') el.removeAttribute('data-i18n');
+  });
 
   // Overview Card Elements (Επισκόπηση)
   const dailyEl = document.getElementById('sts-daily-val');
@@ -1447,6 +1504,7 @@ window.quickPaySubscription = quickPaySubscription;
     isSavingsBudget: isSavingsBudget,
     isRecurringTemplateCoveredByBudget: isRecurringTemplateCoveredByBudget,
     getUnpaidRecurringBillsThisMonth: getUnpaidRecurringBillsThisMonth,
+    getScheduledExpensesThisMonth: getScheduledExpensesThisMonth,
     getMonthlySavingsGoal: getMonthlySavingsGoal,
     getAnnualSavingsTarget: getAnnualSavingsTarget,
     getYearSavingsProgress: getYearSavingsProgress,

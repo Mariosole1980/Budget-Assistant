@@ -1577,7 +1577,10 @@ async function forceSyncNow(silent = false) {
               .map(c => (c ? { ...c } : c));
           }
           // Seed defaults in Supabase in background for this new user
-          if (state.currentUser && state.currentUser.id && state.categories.length > 0) {
+          // Only after a second look: see DataLoaderService.isReallyEmptyInCloud.
+          const reallyEmptyFn = (typeof window !== 'undefined' && window.DataLoaderService) ? window.DataLoaderService.isReallyEmptyInCloud : null;
+          const mayLackCategories = !!(state.currentUser && state.currentUser.id && state.categories.length > 0 && reallyEmptyFn);
+          if (mayLackCategories && await reallyEmptyFn(state.supabaseClient, state.currentUser.id, 'categories')) {
             const now = new Date().toISOString();
             const catsToInsert = state.categories.filter(c => !isCatDeletedFn(c.id, c.name, c.type)).map(c => ({
               id: c.id || (typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID()),

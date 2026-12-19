@@ -264,8 +264,11 @@ self.addEventListener('fetch', (e) => {
   }
 
   // Other assets: network-first, update cache in background
+  // The CDN lets browsers keep scripts and styles for 4 hours: ask the server each
+  // time (a short 304 when unchanged), so a release never mixes old and new files.
+  const ownCode = reqUrl.origin === self.location.origin && /\.(js|css)$/.test(path);
   e.respondWith(
-    fetch(e.request).then((networkResponse) => {
+    (ownCode ? fetch(e.request, { cache: 'no-cache' }) : fetch(e.request)).then((networkResponse) => {
       if (networkResponse && networkResponse.ok) {
         const clone = networkResponse.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));

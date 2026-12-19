@@ -339,7 +339,8 @@
     var sub = '';
     if (t.subcategory) { try { sub = getSubcategoryDisplayName(t.subcategory, t.category); } catch (e) { sub = t.subcategory; } }
     var title = (t.note && t.note.trim()) || (t.description && t.description.trim()) || sub || catName;
-    var acc = t.type === 'transfer' ? (t.account_from || '') + ' → ' + (t.account_to || '') : (t.account_from || '');
+    var accName = function (n) { try { return getAccountDisplayName(n) || n || ''; } catch (e) { return n || ''; } };
+    var acc = t.type === 'transfer' ? accName(t.account_from) + ' → ' + accName(t.account_to) : accName(t.account_from);
     var badge = '';
     try { badge = getMemberBadgeHTML(t) || ''; } catch (e) { /* none */ }
     var d = dayOf(t);

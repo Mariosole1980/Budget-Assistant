@@ -54,6 +54,23 @@
   }
 
   /**
+   * An empty answer is not proof that the account has no rows: a request sent
+   * while the session is still being restored comes back empty too. Seeding on
+   * that answer put the 20 default categories on top of the user's own ones.
+   * Ask again, and only trust it when the user's own profile is readable.
+   */
+  async function isReallyEmptyInCloud(client, userId, table) {
+    try {
+      const own = await client.from(table).select('id').eq('user_id', userId).range(0, 0);
+      if (!own || own.error || !Array.isArray(own.data) || own.data.length > 0) return false;
+      const me = await client.from('profiles').select('id').eq('id', userId).range(0, 0);
+      return !!(me && !me.error && Array.isArray(me.data) && me.data.length > 0);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
    * The categories table has no subcategory columns, so a cloud row arrives
    * without the subcategories this device keeps for it. Carry them over from the
    * local copy of the same category (same id, else same type and exact name) so
@@ -303,7 +320,10 @@ async function loadData() {
       // Pre-populate standard categories in the cloud for this user if they don't have any.
       // DURABLE-DELETE RULE: never re-seed a default category the user deliberately deleted
       // (it may be absent from the cloud precisely because the delete was applied).
-      if (!categories || categories.length === 0) {
+      if ((!categories || categories.length === 0) && !(await isReallyEmptyInCloud(state.supabaseClient, userId, 'categories'))) {
+        // Keep what this device already shows; the next sync brings the user's own list.
+        categories = (state.categories && state.categories.length) ? state.categories : getDefaultCategories();
+      } else if (!categories || categories.length === 0) {
         const isCatDeletedForSeed = (typeof isCategoryDeleted === 'function')
           ? isCategoryDeleted
           : ((typeof window !== 'undefined' && typeof window.isCategoryDeleted === 'function')
@@ -342,7 +362,9 @@ async function loadData() {
       }
 
       // Pre-populate standard accounts in the cloud for this user if they don't have any
-      if (!accounts || accounts.length === 0) {
+      if ((!accounts || accounts.length === 0) && !(await isReallyEmptyInCloud(state.supabaseClient, userId, 'accounts'))) {
+        accounts = (state.accounts && state.accounts.length) ? state.accounts : DEFAULT_ACCOUNTS.map(a => ({ ...a }));
+      } else if (!accounts || accounts.length === 0) {
         const now = new Date().toISOString();
         const accsToInsert = DEFAULT_ACCOUNTS.map(a => ({
           id: typeof generateUUID === 'function' ? generateUUID() : crypto.randomUUID(),
@@ -674,7 +696,11 @@ function loadOfflineData() {
     } catch (e) {
       state.budgets = [];
     }
-    state.accounts = DEFAULT_ACCOUNTS.slice();
+    // The live demo shows a household with money in its wallets.
+    const demoBalances = { Cash: 180, 'Bank Account': 2450, 'Other Bank': 1800 };
+    state.accounts = (typeof window !== 'undefined' && window.__baDemo === true)
+      ? DEFAULT_ACCOUNTS.map(a => ({ ...a, balance: demoBalances[a.name] || 0 }))
+      : DEFAULT_ACCOUNTS.slice();
     // GUEST CATEGORY PERSISTENCE: Guest-created/deleted categories live in a dedicated
     // key (never the previous account's cache) so deletions survive a reload.
     try {
@@ -898,6 +924,7 @@ function loadOfflineData() {
   }
 
   return {
+    isReallyEmptyInCloud,
     loadData,
     loadChangedTransactionsOnly,
     loadOfflineData,

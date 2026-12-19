@@ -55,6 +55,9 @@
     
     // Food Delivery & Restaurants
     { keywords: ['efood', 'e-food', 'wolt', 'box delivery', 'mcdonalds', 'kfc', 'goodys', 'dominos', 'pizza fan'], category: '🍔 Τρόφιμα' },
+
+    // Neighbourhood food shops, in Greek and as banks write them in Latin letters
+    { keywords: ['kreopol', 'kreopwl', 'κρεοπωλ', 'artopoi', 'αρτοποι', 'zacharoplast', 'zaxaroplast', 'ζαχαροπλαστ', 'manavik', 'μαναβικ', 'psitopol', 'psistari', 'ψητοπωλ', 'ψησταρι', 'taverna', 'ταβερνα', 'estiatori', 'εστιατορι', 'souvlaki', 'σουβλακ'], category: '🍔 Τρόφιμα' },
     
     // Gas & Transportation
     { keywords: ['shell', 'eko', 'εκο', 'bp', 'avin', 'revoil', 'cyclon', 'ελιν', 'elin', 'oasa', 'οασα', 'uber', 'taxi', 'beat', 'freenow', 'aegean', 'ryanair'], category: '🚗 Μεταφορές' },
@@ -248,20 +251,29 @@
     }
 
     if (merchant) {
-      merchant = merchant
+      merchant = tidyMerchant(merchant
         // The rest after a sentence end or the balance is not the shop name.
         .replace(/(?:\.\s|\s(?:υπόλοιπο|υπολοιπο|διαθέσιμο|διαθεσιμο|balance|available)\b)[\s\S]*$/i, '')
         // Greek articles and card phrases only as whole words: "ΑΥΤΟΚΙΝΗΤΟ",
         // "ΣΚΛΑΒΕΝΙΤΗΣ" and "ΦΟΥΡΝΟΣ ΤΗΣ …" keep their letters.
-        .replace(/(?:^|\s)(?:με την κάρτα|με την καρτα|με κάρτα|με καρτα|στις|την|το|τον|τη|μεσω|μέσω)(?=\s|$)[\s\S]*$/i, '')
+        .replace(/(?:^|\s)(?:με την|με τη|με κάρτα|με καρτα|στις|την|το|τον|τη|μεσω|μέσω)(?=\s|$)[\s\S]*$/i, '')
         .replace(/\s(?:with|using)\s(?:your|the|a|card)\b[\s\S]*$/i, '')
         .replace(/\.+$/, '')
         .replace(/[\*\#\-\_\:\;]/g, ' ')
         .replace(/\s+/g, ' ')
-        .trim();
+        .trim());
     }
 
     return merchant || (bank ? (bank + ' Συναλλαγή') : 'Τραπεζική Συναλλαγή');
+  }
+
+  // Banks add the country of the shop and slashes after its name ("efood NL//",
+  // "ANTHROPIC CLAUDE SUB IE//", "KREOPOLEIO TA TRIKAL GR").
+  var COUNTRY_TAIL = /\s+(?:GR|GRC|CY|NL|IE|DE|FR|IT|ES|GB|UK|US|USA|LU|BE|AT|SE|EE|LT|MT|BG|CH|PT|IRL)$/;
+  function tidyMerchant(name) {
+    var out = String(name || '').replace(/[\s\/]+$/, '').replace(/\s+με$/i, '').trim();
+    var noCountry = out.replace(COUNTRY_TAIL, '').replace(/[\s\/]+$/, '').trim();
+    return noCountry.length >= 2 ? noCountry : (out || String(name || '').trim());
   }
 
   /**
@@ -631,6 +643,7 @@
     extractMerchant: extractMerchant,
     extractCardSuffix: extractCardSuffix,
     predictCategory: predictCategory,
+    tidyMerchant: tidyMerchant,
     BANK_PACKAGES: BANK_PACKAGES
   };
 }));

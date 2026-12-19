@@ -143,12 +143,15 @@
       return c.name && c.name.toUpperCase() === upperName;
     });
     if (cat) return cat;
+    // Same name in another spelling, before any guess from the emoji
+    var sameName = findCategoryByName(categories, trimmed, transType);
+    if (sameName) return sameName;
 
     // 2. Find match in CATEGORY_EMOJI_MAP by codepoint
     var emojiMap = getCategoryEmojiMap();
     var cp = getFirstEmojiCodepoint(trimmed);
     var emojiInfo = cp ? emojiMap[cp] : null;
-    if (emojiInfo) {
+    if (emojiInfo && emojiFitsName(emojiInfo, trimmed, transType)) {
       var mappedCat = categories.find(function (c) {
         return c.name && c.name.toUpperCase() === emojiInfo.name.toUpperCase();
       });
@@ -173,6 +176,23 @@
     return normFn(stripLeadingEmoji(String(name)).trim());
   }
 
+  // A category with the same name (emoji, case and accents ignored), of the
+  // transaction's own type first.
+  function findCategoryByName(categories, name, transType) {
+    var norm = normalizeCategoryName(name);
+    if (!norm) return null;
+    var same = categories.filter(function (c) { return c && c.name && normalizeCategoryName(c.name) === norm; });
+    return same.find(function (c) { return !transType || !c.type || c.type === transType; }) || same[0] || null;
+  }
+
+  // One emoji is shared by several categories ("📦 Διάφορα" expense, "📦 Πωλήσεις"
+  // income). The emoji map may only answer for its own name, or for a bare emoji.
+  function emojiFitsName(emojiInfo, name, transType) {
+    if (transType && emojiInfo.type && transType !== 'transfer' && emojiInfo.type !== transType) return false;
+    var norm = normalizeCategoryName(name);
+    return !norm || norm === normalizeCategoryName(emojiInfo.name);
+  }
+
   function getCategoryInfo(categoryName, transType) {
     if (!categoryName) return { icon: transType === 'income' ? '💰' : '💸', name: '', color: '#78909c' };
 
@@ -185,27 +205,20 @@
     });
     if (stored) return stored;
 
-    // Try emoji map via codepoint
+    // Same name in another spelling, so that "Αυτοκίνητο" matches the stored
+    // "🚗 ΑΥΤΟΚΙΝΗΤΟ" category.
+    var cleaned = stripLeadingEmoji(categoryName).trim();
+    var sameName = findCategoryByName(categories, categoryName, transType);
+    if (sameName) return sameName;
+
+    // Emoji map via codepoint, only when it speaks about this very category
     var emojiMap = getCategoryEmojiMap();
     var cp = getFirstEmojiCodepoint(categoryName);
-    if (cp && emojiMap[cp]) return emojiMap[cp];
+    var emojiInfo = cp ? emojiMap[cp] : null;
+    if (emojiInfo && emojiFitsName(emojiInfo, categoryName, transType)) return emojiInfo;
 
-    // Strip and match
-    var cleaned = stripLeadingEmoji(categoryName).trim();
-    var cleaned2 = categories.find(function (c) {
-      return c.name && c.name.toUpperCase() === cleaned.toUpperCase();
-    });
-    if (cleaned2) return cleaned2;
-
-    // Fuzzy match: normalize both sides (strip emoji + case/accents) so that
-    // "Αυτοκίνητο" matches the stored "🚗 ΑΥΤΟΚΙΝΗΤΟ" category.
-    var normInput = normalizeCategoryName(categoryName);
-    if (normInput) {
-      var fuzzy = categories.find(function (c) {
-        return c.name && normalizeCategoryName(c.name) === normInput;
-      });
-      if (fuzzy) return fuzzy;
-    }
+    // Not in the list (e.g. deleted since): keep its own name, with the icon of its emoji
+    if (emojiInfo) return { icon: emojiInfo.icon, name: cleaned || categoryName, color: emojiInfo.color };
 
     return { icon: transType === 'income' ? '💰' : '💸', name: cleaned || categoryName, color: '#78909c' };
   }

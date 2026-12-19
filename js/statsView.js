@@ -816,7 +816,7 @@ function renderBudgetPickerOptions() {
       const item = document.createElement('div');
       item.className = 'budget-picker-item' + (cleanName === currentCat ? ' selected' : '');
       item.innerHTML = `
-        <span class="budget-picker-item-icon">${c.icon || '🏷️'}</span>
+        <span class="budget-picker-item-icon">${budgetCategoryIconHtml(c.icon)}</span>
         <span class="budget-picker-item-name">${escapeHtml(displayName)}</span>`;
       item.onclick = () => selectBudgetPickerCategory(cleanName);
       list.appendChild(item);
@@ -892,7 +892,7 @@ function syncBudgetPickerTriggers() {
     const cleanName = catSelect.value ? (stripLeadingEmoji(catInfo.name || catSelect.value).trim() || catSelect.value) : '';
     const iconEl = document.getElementById('budget-category-trigger-icon');
     const labelEl = document.getElementById('budget-category-trigger-label');
-    if (iconEl) iconEl.textContent = catSelect.value ? (catInfo.icon || '🏷️') : '🏷️';
+    if (iconEl) iconEl.innerHTML = budgetCategoryIconHtml(catSelect.value ? catInfo.icon : '');
     if (labelEl) labelEl.textContent = cleanName || ((TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['budget_modal_category_placeholder']) || (state.lang === 'el' ? 'Επιλέξτε κατηγορία' : 'Select category'));
     catTrigger.classList.toggle('placeholder', !catSelect.value);
   }
@@ -908,6 +908,13 @@ function syncBudgetPickerTriggers() {
   }
 }
 window.syncBudgetPickerTriggers = syncBudgetPickerTriggers;
+
+// Category icons are Font Awesome classes (or an emoji on old categories).
+function budgetCategoryIconHtml(icon) {
+  const value = icon || 'fa-solid fa-tag';
+  if (typeof renderIconGlyph === 'function') return renderIconGlyph(value);
+  return String(value).startsWith('fa-') ? `<i class="${escapeHtml(value)}"></i>` : escapeHtml(value);
+}
 
 function budgetPickerGoBack() {
   _budgetPickerMode = 'category';
@@ -942,7 +949,7 @@ function openCategoryBudgetModal(targetCategoryName = null, targetSubcategory = 
       seenCats.add(cleanName);
       const opt = document.createElement('option');
       opt.value = cleanName;
-      opt.textContent = `${catInfo.icon} ${cleanName}`;
+      opt.textContent = cleanName;
       catSelect.appendChild(opt);
     }
   });

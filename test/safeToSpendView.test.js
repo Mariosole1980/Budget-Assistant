@@ -541,3 +541,19 @@ test('SafeToSpendView: missing annual target falls back to monthly x 12 without 
   state.transactions = savedTxs;
   resetStsInputsState();
 });
+
+test('a payment already recorded for later this month is kept out of the allowance', () => {
+  const S = global.SafeToSpendView || require('../js/safeToSpendView.js');
+  const saved = { tx: state.transactions, tpl: state.recurringTemplates };
+  const now = new Date();
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  state.recurringTemplates = [];
+  state.transactions = [
+    { id: 'a', type: 'expense', amount: 50, category: 'Χ', note: 'σήμερα', date: `${ym}-${String(now.getDate()).padStart(2, '0')}` },
+    { id: 'b', type: 'expense', amount: 104.16, category: 'Χ', note: 'δόση', date: `${ym}-${String(last).padStart(2, '0')}` },
+    { id: 'c', type: 'income', amount: 10, category: 'Χ', note: 'έσοδο', date: `${ym}-${String(last).padStart(2, '0')}` }
+  ];
+  assert.strictEqual(S.getScheduledExpensesThisMonth(), now.getDate() < last ? 104.16 : 0);
+  state.transactions = saved.tx; state.recurringTemplates = saved.tpl;
+});

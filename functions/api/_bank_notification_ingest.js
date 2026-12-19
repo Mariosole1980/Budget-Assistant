@@ -153,6 +153,14 @@ const CATEGORY_SYNONYMS = {
 // Last resort before a name the user does not have: their "misc" category.
 const MISC_WORDS = { expense: ['διαφορ', 'λοιπ', 'misc', 'other'], income: ['αλλα εσοδ', 'εξτρα', 'λοιπ', 'other'] };
 
+// Payments recorded before v1893 kept the bank's tail in the note ("efood NL//",
+// "KREOPOLEIO TA TRIKAL GR με"): look those up too. PostgREST in.() list.
+const NOTE_TAILS = ['', ' GR', ' GR με', ' NL//', ' IE//', ' DE//', ' LU//', ' GB//'];
+export function noteSpellings(note) {
+  const quoted = NOTE_TAILS.map(t => `"${String(note + t).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
+  return `(${quoted.join(',')})`;
+}
+
 function stripEmojiKey(name) {
   let s = String(name || '');
   try { s = s.replace(/^[\p{Extended_Pictographic}\p{Emoji_Component}\uFE0F\s]+/u, ''); } catch (_) {}
@@ -161,8 +169,8 @@ function stripEmojiKey(name) {
 
 /**
  * Match the parser's suggestion against the user's real categories, in order:
- * the same name; the category the user last gave a payment with the same note
- * (`opts.historyCategories`, newest first); a partial name match; a category
+ * the category the user last gave a payment with the same note
+ * (`opts.historyCategories`, newest first); the same name; a partial name match; a category
  * whose name holds one of the suggestion's synonyms; the user's misc category.
  * Only when none of these exists is the default name used as it is.
  */
@@ -172,14 +180,14 @@ export function resolveCategoryName(categories, parsed, opts = {}) {
   const wantedNames = [parsed.suggestedCategory, inferCategoryFromDescription(`${parsed.merchant || ''} ${parsed.rawText || ''}`, type === 'income')]
     .filter(Boolean);
   const wanted = wantedNames.map(normalizeKey).filter(Boolean);
-  for (const w of wanted) {
-    const exact = pool.find(c => normalizeKey(c.name) === w);
-    if (exact) return exact.name;
-  }
   const history = Array.isArray(opts.historyCategories) ? opts.historyCategories : [];
   for (const h of history) {
     const own = pool.find(c => c.name === h);
     if (own) return own.name;
+  }
+  for (const w of wanted) {
+    const exact = pool.find(c => normalizeKey(c.name) === w);
+    if (exact) return exact.name;
   }
   for (const w of wanted) {
     const partial = pool.find(c => {
@@ -359,7 +367,7 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
   if (parsed.merchant) {
     try {
       const histRes = await fetch(
-        `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}&note=eq.${encodeURIComponent(note)}` +
+        `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}&note=in.${encodeURIComponent(noteSpellings(note))}` +
         `&type=eq.${parsed.type === 'income' ? 'income' : 'expense'}&status=eq.active&order=updated_at.desc.nullslast&limit=5&select=category`,
         { headers }
       );

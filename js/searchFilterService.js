@@ -1855,10 +1855,11 @@ function renderGroupedTransactions(transactions, container) {
       };
 
       let amountClass = 'search-item-amount';
-      let accountText = t.account_from || '';
+      const accountLabel = (name) => (typeof getAccountDisplayName === 'function' ? getAccountDisplayName(name) : '') || name || '';
+      let accountText = accountLabel(t.account_from);
       if (t.type === 'expense') { amountClass += ' expense'; }
       else if (t.type === 'income') { amountClass += ' income'; }
-      else if (t.type === 'transfer') { amountClass += ' transfer'; accountText = `${t.account_from} → ${t.account_to}`; }
+      else if (t.type === 'transfer') { amountClass += ' transfer'; accountText = `${accountLabel(t.account_from)} → ${accountLabel(t.account_to)}`; }
 
       const translatedSub = getSubcategoryDisplayName(t.subcategory, t.category);
       const translatedCat = getCategoryDisplayName(t.category);
@@ -1876,7 +1877,8 @@ function renderGroupedTransactions(transactions, container) {
 
       // catInfo.icon is a FontAwesome class ("fa-solid fa-house") or an emoji — render it as a
       // glyph instead of printing the class name as text.
-      const catIconHtml = !catInfo.icon ? ''
+      const catIconHtml = (typeof renderCategoryIconHtml === 'function') ? renderCategoryIconHtml(t.category, { size: 'inline', transType: t.type })
+        : !catInfo.icon ? ''
         : (typeof renderIconGlyph === 'function') ? renderIconGlyph(catInfo.icon)
           : (String(catInfo.icon).startsWith('fa-') ? `<i class="${escapeHtml(catInfo.icon)}"></i>` : escapeHtml(catInfo.icon));
       const catSubLine = t.subcategory
