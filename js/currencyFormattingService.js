@@ -331,9 +331,14 @@ function formatDisplayAmount(baseAmount, fromCurrency) {
 // Returns the account's balance converted to the current display currency.
 function getAccountBalanceInBase(acc) {
   if (!acc) return 0;
-  const balance = parseFloat(acc.balance) || 0;
+  const estimate = typeof walletBalanceEstimate === 'function' ? walletBalanceEstimate(acc) : null;
+  return convertWalletAmountToBase(estimate != null ? estimate : (parseFloat(acc.balance) || 0), acc.currency);
+}
+
+// An amount of a wallet's own currency, in the current display currency.
+function convertWalletAmountToBase(balance, currency) {
   const baseCurrency = getDisplayCurrency();
-  const accCurrency = acc.currency || baseCurrency;
+  const accCurrency = currency || baseCurrency;
   if (accCurrency === baseCurrency) return balance;
   const rate = CurrencyService.getRate(accCurrency, baseCurrency, new Date().toISOString().slice(0, 10));
   if (rate == null || rate <= 0) return balance; // Fall back to nominal balance if rate missing (never hide balance)
@@ -342,8 +347,11 @@ function getAccountBalanceInBase(acc) {
 
 // Computes the total net worth across all accounts in the display currency.
 function computeNetWorth() {
-  const accounts = state.accounts || [];
+  let accounts = state.accounts || [];
   if (accounts.length === 0) return 0;
+  // Once any balance is declared, wallets without one are left out of the sum.
+  const declared = accounts.filter(a => a && a.balance_set_at);
+  if (declared.length) accounts = declared;
   let total = 0;
   for (const acc of accounts) {
     const inBase = getAccountBalanceInBase(acc);
@@ -959,6 +967,7 @@ function initSettingsFromStorage() {
   window.displayAmountInDisplayCurrency = displayAmountInDisplayCurrency;
   window.formatDisplayAmount = formatDisplayAmount;
   window.getAccountBalanceInBase = getAccountBalanceInBase;
+  window.convertWalletAmountToBase = convertWalletAmountToBase;
   window.computeNetWorth = computeNetWorth;
   window.changeMonthStartSetting = changeMonthStartSetting;
   window.changeWeekStartSetting = changeWeekStartSetting;
@@ -982,6 +991,7 @@ function initSettingsFromStorage() {
     displayAmountInDisplayCurrency: displayAmountInDisplayCurrency,
     formatDisplayAmount: formatDisplayAmount,
     getAccountBalanceInBase: getAccountBalanceInBase,
+    convertWalletAmountToBase: convertWalletAmountToBase,
     computeNetWorth: computeNetWorth,
     changeMonthStartSetting: changeMonthStartSetting,
     changeWeekStartSetting: changeWeekStartSetting,

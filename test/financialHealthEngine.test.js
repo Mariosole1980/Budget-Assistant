@@ -23,6 +23,7 @@ global.formatCurrency = function (val) {
   return Number(val).toFixed(2);
 };
 
+global.walletsLiquidity = require('../js/transactionScopeService.js').walletsLiquidity;
 const FinancialHealthEngine = require('../js/financialHealthEngine.js');
 
 test('FinancialHealthEngine exports all expected functions', () => {
@@ -120,16 +121,16 @@ test('FHS v2: the running month does not inflate the savings rate', () => {
   assert.strictEqual(r.details.basisKeys.length, 3);
 });
 
-test('FHS v2: the cushion keeps savings from earlier years and wallet opening balances', () => {
+test('FHS v2: the cushion is the declared balance moved by what came after, across years', () => {
   const ref = new Date(2027, 0, 10, 12); // 10 January: a new year has just started
   const tx = [];
   for (let b = 1; b <= 6; b++) {
     tx.push({ date: `${ym(ref, b)}-01`, type: 'income', amount: 3000, category: 'Μισθός' });
     tx.push({ date: `${ym(ref, b)}-03`, type: 'expense', amount: 1000, category: 'Ενοίκιο' });
   }
-  const accounts = [{ name: 'Bank', type: 'bank', initial_balance: 1000 }, { name: 'Stocks', type: 'investment', initial_balance: 50000 }];
+  const accounts = [{ name: 'Bank', type: 'bank', balance: 1000, balance_set_at: new Date(2026, 5, 15).toISOString() }, { name: 'Stocks', type: 'investment', balance: 50000, balance_set_at: new Date(2026, 5, 15).toISOString() }];
   const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, accounts, true, ref);
-  // 6 × 2000 saved + 1000 opening (investments left out) = 13000; spending 1000/month.
+  // 6 × 2000 saved + 1000 declared (investments left out) = 13000; spending 1000/month.
   assert.strictEqual(r.liquidBalance, 13000);
   assert.ok(Math.abs(r.lifestyleRunway - 13) < 1e-9);
   assert.strictEqual(r.emergencyFundScore, 100);
@@ -154,7 +155,8 @@ test('FHS v2: future-dated entries do not count yet', () => {
     { date: `${ym(ref, 1)}-02`, type: 'expense', amount: 500, category: 'Σπίτι' },
     { date: `${ym(ref, 0)}-28`, type: 'expense', amount: 99999, category: 'Σπίτι' }
   ];
-  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, [], true, ref);
+  const bank = { name: 'Bank', type: 'bank', balance: 0, balance_set_at: new Date(2026, 9, 1).toISOString() };
+  const r = FinancialHealthEngine.calculateFinancialHealthScore(tx, [bank], true, ref);
   assert.strictEqual(r.liquidBalance, 500);
 });
 

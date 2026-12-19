@@ -32,6 +32,7 @@ global.window = global;
 global.confirm = () => true;
 
 // Import aiCoachService in CommonJS Node environment
+global.walletsLiquidity = require('../js/transactionScopeService.js').walletsLiquidity;
 const aiCoachService = require('../js/aiCoachService.js');
 
 test('aiCoachService Module Tests', async (t) => {
@@ -173,7 +174,7 @@ test('aiCoachService Module Tests', async (t) => {
 
     global.state = {
       lang: 'el',
-      accounts: [{ name: 'Alpha Bank', balance: 10000 }],
+      accounts: [{ name: 'Alpha Bank', balance: 10000, balance_set_at: new Date().toISOString() }],
       transactions: [
         { id: 't1', type: 'income', amount: 2500, category: '💼 Μισθός', date: '2026-01-15' },
         { id: 't2', type: 'expense', amount: 1500, category: '🛒 Supermarket', note: 'Σκλαβενίτης τρόφιμα', date: '2026-01-20' },

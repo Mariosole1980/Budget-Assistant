@@ -78,10 +78,9 @@ function fhsLabel(score, lang) {
  * - Savings: share of income kept over the last (up to) 3 complete months.
  *   The running month is left out, because early in a month the salary is in
  *   and most spending is not, which made the rate look far too high.
- * - Cushion: everything saved so far (opening balances of bank, cash and card
- *   wallets + all income − all expenses, every year) divided by the average
- *   monthly spending of those same complete months. It no longer restarts on
- *   1 January.
+ * - Cushion: the balances the user declared for their wallets (investments left
+ *   out), moved by what was recorded since, divided by the average monthly
+ *   spending of those same complete months. Unknown until one is declared.
  * - Stability: the last complete month's spending against the average of the
  *   (up to) 3 months before it — whole months against whole months.
  *
@@ -95,7 +94,6 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
 
   const months = {}; // key -> { inc, exp, ess }
   let firstKey = null;
-  let allNet = 0;
   (Array.isArray(transactions) ? transactions : []).forEach(t => {
     if (!t || !t.date || isTransferTransaction(t)) return;
     if (t.type !== 'income' && t.type !== 'expense') return;
@@ -106,9 +104,9 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
     if (key === curKey && parseInt(parts[2], 10) > ref.getDate()) return;
     const amt = CurrencyService.toBase(t) || 0;
     const b = months[key] || (months[key] = { inc: 0, exp: 0, ess: 0 });
-    if (t.type === 'income') { b.inc += amt; allNet += amt; }
+    if (t.type === 'income') { b.inc += amt; }
     else {
-      b.exp += amt; allNet -= amt;
+      b.exp += amt;
       if (classifyCategory(t.category).isEssential) b.ess += amt;
     }
     if (firstKey === null || key < firstKey) firstKey = key;
@@ -141,13 +139,9 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
   const savingsRateScore = fhsSavingsPoints(savingsRate);
 
   // 2. Cushion
-  let opening = 0;
-  (Array.isArray(accounts) ? accounts : []).forEach(a => {
-    if (!a || a.type === 'investment') return;
-    const v = parseFloat(a.initial_balance);
-    if (isFinite(v)) opening += v;
-  });
-  const liquidBalance = opening + allNet;
+  const liquidity = walletsLiquidity(accounts, transactions, ref);
+  const cushionKnown = liquidity.known;
+  const liquidBalance = liquidity.total;
   const avgMonthlyExpense = exp / basisKeys.length;
   let avgEssentialMonthlyExpense = ess / basisKeys.length;
   const essentialEstimated = !(avgEssentialMonthlyExpense > 0);
@@ -180,8 +174,12 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
     expenseTrendScore = b.exp <= b.inc ? 100 : 50;
   }
 
-  const score = Math.min(100, Math.max(0, savingsRateScore * 0.4 + emergencyFundScore * 0.4 + expenseTrendScore * 0.2));
-  const isTemporary = provisional || stabilityProvisional;
+  // Without a declared wallet balance the cushion is unknown: the other two
+  // pillars keep their proportion and make up the whole score.
+  const score = Math.min(100, Math.max(0, cushionKnown
+    ? savingsRateScore * 0.4 + emergencyFundScore * 0.4 + expenseTrendScore * 0.2
+    : (savingsRateScore * 0.4 + expenseTrendScore * 0.2) / 0.6));
+  const isTemporary = provisional || stabilityProvisional || !cushionKnown;
 
   // Where the score stood a month ago (same rules, one month earlier).
   let prevScore = null;
@@ -208,6 +206,7 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
     survivalRunway: survivalRunway,
     lifestyleRunway: lifestyleRunway,
     liquidBalance: liquidBalance,
+    cushionKnown: cushionKnown,
     prevScore: prevScore,
     details: {
       basisKeys: basisKeys,
@@ -215,8 +214,8 @@ function calculateFinancialHealthScore(transactions, accounts, hasHistoricalData
       income: inc,
       expense: exp,
       savingsRate: savingsRate,
-      openingBalances: opening,
-      netAllTime: allNet,
+      declaredBalances: liquidity.declared,
+      movedSince: liquidBalance - liquidity.declared,
       avgMonthlyExpense: avgMonthlyExpense,
       avgEssentialMonthlyExpense: avgEssentialMonthlyExpense,
       essentialEstimated: essentialEstimated,

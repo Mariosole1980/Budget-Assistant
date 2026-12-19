@@ -699,7 +699,7 @@ function loadOfflineData() {
     // The live demo shows a household with money in its wallets.
     const demoBalances = { Cash: 180, 'Bank Account': 2450, 'Other Bank': 1800 };
     state.accounts = (typeof window !== 'undefined' && window.__baDemo === true)
-      ? DEFAULT_ACCOUNTS.map(a => ({ ...a, balance: demoBalances[a.name] || 0 }))
+      ? DEFAULT_ACCOUNTS.map(a => ({ ...a, balance: demoBalances[a.name] || 0, balance_set_at: demoBalances[a.name] ? new Date().toISOString() : null }))
       : DEFAULT_ACCOUNTS.slice();
     // GUEST CATEGORY PERSISTENCE: Guest-created/deleted categories live in a dedicated
     // key (never the previous account's cache) so deletions survive a reload.

@@ -30,6 +30,34 @@ function openSettingsAccountManager() {
   openModal('account-manager-modal');
 }
 
+// Amount in the wallet's own currency, e.g. «2.450,00 €».
+function walletMoney(value, acc) {
+  const code = acc.currency || (typeof getDisplayCurrency === 'function' ? getDisplayCurrency() : 'EUR');
+  const symbol = (typeof CurrencyService !== 'undefined' && typeof CurrencyService.getSymbol === 'function') ? CurrencyService.getSymbol(code) : code;
+  return `${typeof formatCurrency === 'function' ? formatCurrency(value) : value.toFixed(2)} ${symbol}`;
+}
+
+// Month's spending first; below it the declared balance, or the way to declare one.
+function walletRowLines(acc) {
+  const el = (state.lang || 'el') === 'el';
+  const now = new Date();
+  const month = (el
+    ? ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ']
+    : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])[now.getMonth()];
+  const spent = typeof walletMonthSpending === 'function' ? walletMonthSpending(acc) : 0;
+  const estimate = typeof walletBalanceEstimate === 'function' ? walletBalanceEstimate(acc) : null;
+  let second;
+  if (estimate == null) {
+    second = `<button type="button" class="wallet-set-balance">${el ? 'Όρισε υπόλοιπο' : 'Set balance'} ›</button>`;
+  } else {
+    const d = new Date(acc.balance_set_at);
+    const about = Math.abs(estimate) >= 1000 ? walletMoney(Math.round(estimate), acc).replace(/[.,]00(?=\D*$)/, '') : walletMoney(estimate, acc);
+    const date = `${d.getDate()}/${d.getMonth() + 1}${d.getFullYear() !== now.getFullYear() ? '/' + d.getFullYear() : ''}`;
+    second = `<div class="wallet-balance">${el ? 'Περίπου' : 'About'} ${escapeHtml(about)} · <span>${date}</span></div>`;
+  }
+  return `<div class="wallet-spent">${el ? 'Έξοδα' : 'Spent'} ${month}: ${escapeHtml(walletMoney(spent, acc))}</div>${second}`;
+}
+
 function renderAccountManagerList() {
   if (!state.accounts || state.accounts.length === 0) {
     state.accounts = (typeof DEFAULT_ACCOUNTS !== 'undefined' ? DEFAULT_ACCOUNTS : [
@@ -67,8 +95,6 @@ function renderAccountManagerList() {
     const visual = getAccountVisualInfo(acc);
     const displayName = getAccountDisplayName(acc);
     const safeName = escapeHtml(displayName);
-    const balance = parseFloat(acc.balance) || 0;
-    const currency = acc.currency || (typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '€');
 
     const card = document.createElement('div');
     card.className = 'category-mgr-item';
@@ -76,22 +102,17 @@ function renderAccountManagerList() {
     card.style.cssText = 'background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; transition: background 0.2s;';
 
     card.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
+      <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
         <i class="fa-solid fa-grip-lines drag-handle-acc" style="color: var(--text-muted); cursor: grab; padding: 4px; font-size: 14px;"></i>
         <div style="width: 36px; height: 36px; border-radius: 10px; background: ${visual.color}22; border: 1px solid ${visual.color}44; color: ${visual.color}; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;">
           <i class="${visual.iconClass}"></i>
         </div>
         <div style="min-width: 0; flex: 1;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-weight: 700; font-size: 14px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeName}</span>
-            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: ${visual.color}22; color: ${visual.color}; border: 1px solid ${visual.color}44;">${lang === 'el' ? visual.labelEl : visual.labelEn}</span>
-          </div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-            ${(typeof formatDisplayAmount === 'function') ? formatDisplayAmount(balance, currency) : balance.toFixed(2)} ${currency}
-          </div>
+          <div class="wallet-name">${safeName}</div>
+          ${walletRowLines(acc)}
         </div>
       </div>
-      <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+      <div style="display: flex; align-items: center; gap: 0; flex-shrink: 0;">
         <button type="button" class="icon-btn btn-edit-acc" style="font-size: 13px; color: var(--text-secondary); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="${lang === 'el' ? 'Επεξεργασία' : 'Edit'}">
           <i class="fa-solid fa-pen"></i>
         </button>
@@ -102,6 +123,8 @@ function renderAccountManagerList() {
     `;
 
     card.querySelector('.btn-edit-acc').onclick = () => openAccountEditorModal(acc);
+    const setBalanceBtn = card.querySelector('.wallet-set-balance');
+    if (setBalanceBtn) setBalanceBtn.onclick = () => openAccountEditorModal(acc, true);
     card.querySelector('.btn-delete-acc').onclick = () => deleteAccountFromManager(acc);
 
     container.appendChild(card);
@@ -125,7 +148,7 @@ function renderAccountManagerList() {
   }
 }
 
-function openAccountEditorModal(acc = null) {
+function openAccountEditorModal(acc = null, focusBalance = false) {
   const form = document.getElementById('account-editor-form');
   if (form) form.reset();
 
@@ -142,7 +165,8 @@ function openAccountEditorModal(acc = null) {
     if (origNameInput) origNameInput.value = acc.name || '';
     if (nameInput) nameInput.value = acc.name || '';
     if (currencySelect) currencySelect.value = acc.currency || 'EUR';
-    if (balanceInput) balanceInput.value = acc.balance !== undefined ? acc.balance : '';
+    const estimate = typeof walletBalanceEstimate === 'function' ? walletBalanceEstimate(acc) : null;
+    if (balanceInput) balanceInput.value = estimate != null ? estimate : '';
     selectAccountEditorType(acc.type || 'bank');
   } else {
     if (titleEl) titleEl.textContent = (TRANSLATIONS[state.lang] && TRANSLATIONS[state.lang]['accounts_add_account']) || 'Νέο Πορτοφόλι';
@@ -154,7 +178,17 @@ function openAccountEditorModal(acc = null) {
     selectAccountEditorType('bank');
   }
 
+  // What the field showed when it opened: saving it untouched must not re-date the balance.
+  if (balanceInput) balanceInput.dataset.shown = balanceInput.value;
+  const note = document.getElementById('acc-editor-balance-note');
+  if (note) {
+    note.textContent = state.lang === 'el'
+      ? 'Προαιρετικό. Γράψε πόσα έχει τώρα το πορτοφόλι. Από εκεί και πέρα αλλάζει μόνο του με τις κινήσεις που καταγράφονται.'
+      : 'Optional. Enter what the wallet holds now. From then on it follows the transactions you record.';
+  }
+
   openModal('account-editor-modal');
+  if (focusBalance && balanceInput && typeof balanceInput.focus === 'function') setTimeout(() => balanceInput.focus(), 250);
 }
 
 function selectAccountEditorType(type) {
@@ -196,7 +230,11 @@ async function saveAccountEditor(e) {
   const name = document.getElementById('acc-editor-name')?.value.trim();
   const type = document.getElementById('acc-editor-type')?.value || 'bank';
   const currency = document.getElementById('acc-editor-currency')?.value || 'EUR';
-  const balance = parseFloat(document.getElementById('acc-editor-balance')?.value) || 0;
+  const balanceField = document.getElementById('acc-editor-balance');
+  const balanceText = String(balanceField?.value ?? '').trim();
+  const balanceChanged = balanceText !== String(balanceField?.dataset?.shown ?? '');
+  const typedBalance = parseFloat(balanceText.replace(',', '.'));
+  const balanceKnown = isFinite(typedBalance);
 
   if (!name) return false;
 
@@ -225,12 +263,35 @@ async function saveAccountEditor(e) {
   const familyId = state.userProfile ? state.userProfile.family_id : null;
 
   if (accountObj) {
-    // Update existing
+    // Update existing. An emptied balance field means "not known any more".
     const oldName = accountObj.name;
-    accountObj.name = name;
-    accountObj.type = type;
-    accountObj.currency = currency;
-    accountObj.balance = balance;
+    const changes = { name, type, currency };
+    if (balanceChanged) {
+      if (balanceKnown) changes.balance = typedBalance;
+      changes.balance_set_at = balanceKnown ? new Date().toISOString() : null;
+    }
+
+    // Cloud first: a change that was not stored must not look saved here.
+    if (state.supabaseClient && userId && accountObj.id) {
+      let stored = false, refused = false;
+      try {
+        const { data, error } = await state.supabaseClient.from('accounts').update(changes).eq('id', accountObj.id).select('id');
+        stored = !error && Array.isArray(data) && data.length > 0;
+        refused = !error && !stored;
+        if (error) console.warn('Failed to update account in cloud:', error);
+      } catch (err) {
+        console.warn('Failed to update account in cloud:', err);
+      }
+      if (!stored) {
+        const el = state.lang === 'el';
+        const msg = refused
+          ? (el ? 'Μόνο ο διαχειριστής της οικογένειας μπορεί να αλλάξει αυτό το πορτοφόλι.' : 'Only the family admin can change this wallet.')
+          : (el ? 'Δεν αποθηκεύτηκε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.' : 'Not saved. Check your connection and try again.');
+        if (typeof showSyncToast === 'function') showSyncToast('⚠️ ' + msg, 4000);
+        return false;
+      }
+    }
+    Object.assign(accountObj, changes);
 
     // If renamed, update transactions referencing old name
     if (oldName !== name) {
@@ -240,20 +301,6 @@ async function saveAccountEditor(e) {
       });
     }
 
-    if (state.supabaseClient && userId) {
-      try {
-        if (accountObj.id) {
-          await state.supabaseClient.from('accounts').update({
-            name: accountObj.name,
-            type: accountObj.type,
-            currency: accountObj.currency,
-            balance: accountObj.balance
-          }).eq('id', accountObj.id);
-        }
-      } catch (err) {
-        console.warn('Failed to update account in cloud:', err);
-      }
-    }
   } else {
     // Create new
     const newAcc = {
@@ -261,7 +308,8 @@ async function saveAccountEditor(e) {
       name,
       type,
       currency,
-      balance,
+      balance: balanceKnown ? typedBalance : 0,
+      balance_set_at: balanceKnown ? new Date().toISOString() : null,
       user_id: userId,
       family_id: familyId,
       is_active: true

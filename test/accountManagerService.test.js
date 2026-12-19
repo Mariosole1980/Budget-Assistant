@@ -138,3 +138,57 @@ test('AccountManagerService: recordSettlementTransaction closes settle-up modal 
   assert.strictEqual(closedModal, 'settle-up-modal');
   assert.strictEqual(addTxModalType, 'transfer');
 });
+
+// ---------- Optional wallet balance ----------
+const ScopeService = require('../js/transactionScopeService.js');
+global.TRANSLATIONS = global.TRANSLATIONS || {};
+global.renderAccountPickerOptions = global.renderAccountPickerOptions || (() => {});
+global.localStorage = global.localStorage || { getItem: () => null, setItem: () => {} };
+
+function fillEditor(acc, balance) {
+  getMockElement('account-editor-form').reset = () => {};
+  AccountManagerService.openAccountEditorModal(acc);
+  if (balance !== undefined) getMockElement('acc-editor-balance').value = balance;
+}
+
+test('Wallet row: asks for a balance until one is declared, then shows it', async () => {
+  const bank = { name: 'Τράπεζα', type: 'bank', balance: -500, is_active: true };
+  state.accounts = [bank];
+  const list = getMockElement('account-manager-list');
+  AccountManagerService.renderAccountManagerList();
+  assert.ok(list.innerHTML.includes('Όρισε υπόλοιπο') && !list.innerHTML.includes('500'));
+
+  fillEditor(bank, '1200');
+  await AccountManagerService.saveAccountEditor();
+  assert.strictEqual(bank.balance, 1200);
+  assert.ok(ScopeService.walletBalanceDeclared(bank));
+  AccountManagerService.renderAccountManagerList();
+  assert.ok(list.innerHTML.includes('Περίπου'));
+});
+
+test('Saving without touching the balance keeps its date; emptying it forgets it', async () => {
+  const setAt = new Date(2026, 0, 5).toISOString();
+  const bank = { name: 'Τράπεζα', type: 'bank', balance: 300, balance_set_at: setAt, is_active: true };
+  state.accounts = [bank];
+  fillEditor(bank);
+  await AccountManagerService.saveAccountEditor();
+  assert.strictEqual(bank.balance_set_at, setAt);
+  fillEditor(bank, '');
+  await AccountManagerService.saveAccountEditor();
+  assert.strictEqual(bank.balance_set_at, null);
+  assert.strictEqual(bank.balance, 300);
+});
+
+test('A change the cloud refuses is not shown as saved', async () => {
+  const bank = { id: 'x1', name: 'Τράπεζα', type: 'bank', balance: 0, is_active: true };
+  state.accounts = [bank];
+  state.currentUser = { id: 'u1' };
+  state.supabaseClient = { from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) }) };
+  let toast = '';
+  global.showSyncToast = (m) => { toast = m; };
+  fillEditor(bank, '900');
+  await AccountManagerService.saveAccountEditor();
+  assert.ok(!bank.balance_set_at);
+  assert.ok(toast.includes('διαχειριστής'));
+  delete state.supabaseClient; delete state.currentUser;
+});

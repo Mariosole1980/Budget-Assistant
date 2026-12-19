@@ -208,8 +208,128 @@
     });
   }
 
+  // ---------- Declared wallet balances ----------
+  // A wallet's balance is only known when the user declared it (balance_set_at).
+  // From then on it follows the movements recorded in the app.
+
+  function dayKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function walletBalanceDeclared(acc) {
+    return !!(acc && acc.balance_set_at && !isNaN(new Date(acc.balance_set_at).getTime()));
+  }
+
+  // +1: happened after the balance was declared and up to `ref`; −1: happened
+  // after `ref` but is already inside the declared balance (looking back); 0: no effect.
+  function movementSign(t, setAt, ref) {
+    const day = String(t.date || '').split('T')[0].split(' ')[0];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 0;
+    const setDay = dayKey(setAt);
+    const afterSet = day > setDay || (day === setDay && !!t.created_at && new Date(t.created_at).getTime() > setAt.getTime());
+    const untilRef = day <= dayKey(ref);
+    if (untilRef && afterSet) return 1;
+    if (!untilRef && !afterSet) return -1;
+    return 0;
+  }
+
+  // The wallet a movement belongs to. Two members may both have e.g. «Μετρητά».
+  function walletOfMovement(name, t, accounts) {
+    const same = (accounts || []).filter(a => a && a.name === name);
+    return same.length > 1 ? (same.find(a => a.user_id && a.user_id === t.user_id) || same[0]) : (same[0] || null);
+  }
+
+  // The money legs of a movement: [wallet name, +1/−1].
+  function movementLegs(t) {
+    if (!t || (t.status && t.status !== 'active')) return [];
+    if (isTransferTransaction(t)) return [[t.account_from, -1], [t.account_to, 1]].filter(l => l[0]);
+    if (t.type === 'expense') return [[t.account_from, -1]];
+    if (t.type === 'income') return [[t.account_from, 1]];
+    return [];
+  }
+
+  function amountIn(t, currency) {
+    if (typeof CurrencyService !== 'undefined' && typeof CurrencyService.displayAmount === 'function') {
+      return Number(CurrencyService.displayAmount(t, currency)) || 0;
+    }
+    return parseFloat(t.amount) || 0;
+  }
+
+  // Movements of one wallet; a shared wallet keeps the whole family's in Personal Mode.
+  function walletMovements(acc) {
+    const s = _getState();
+    if (s.activeAccountMode === 'personal' && acc && (acc.scope === 'family' || acc.family_id)) return s.transactions || [];
+    return getActiveTransactions() || [];
+  }
+
+  /** What the wallet holds about now, in its own currency; null when never declared. */
+  function walletBalanceEstimate(acc, transactions, ref) {
+    if (!walletBalanceDeclared(acc)) return null;
+    const accounts = _getState().accounts || [acc];
+    const setAt = new Date(acc.balance_set_at);
+    const at = ref instanceof Date ? ref : new Date();
+    const currency = acc.currency || (typeof getDisplayCurrency === 'function' ? getDisplayCurrency() : 'EUR');
+    let total = parseFloat(acc.balance) || 0;
+    (transactions || walletMovements(acc)).forEach(t => {
+      movementLegs(t).forEach(([name, dir]) => {
+        if (name !== acc.name) return;
+        const owner = walletOfMovement(name, t, accounts);
+        if (owner && owner !== acc && owner.id !== acc.id) return;
+        total += dir * movementSign(t, setAt, at) * amountIn(t, currency);
+      });
+    });
+    return Math.round(total * 100) / 100;
+  }
+
+  /** Spending of the running month paid from this wallet, in its own currency. */
+  function walletMonthSpending(acc, transactions, ref) {
+    const accounts = _getState().accounts || [acc];
+    const today = dayKey(ref instanceof Date ? ref : new Date());
+    const currency = acc.currency || (typeof getDisplayCurrency === 'function' ? getDisplayCurrency() : 'EUR');
+    const sum = (transactions || walletMovements(acc)).reduce((acc2, t) => {
+      if (!t || t.type !== 'expense' || (t.status && t.status !== 'active') || t.account_from !== acc.name || isTransferTransaction(t)) return acc2;
+      const day = String(t.date || '').split('T')[0].split(' ')[0];
+      if (day.slice(0, 7) !== today.slice(0, 7) || day > today) return acc2;
+      const owner = walletOfMovement(acc.name, t, accounts);
+      if (owner && owner !== acc && owner.id !== acc.id) return acc2;
+      return acc2 + amountIn(t, currency);
+    }, 0);
+    return Math.round(sum * 100) / 100;
+  }
+
+  /**
+   * Available money across the declared wallets (investments left out).
+   * Payments from wallets without a balance still count from the first
+   * declaration on: a card payment leaves the bank account in the end.
+   */
+  function walletsLiquidity(accounts, transactions, ref) {
+    const list = (accounts || []).filter(a => a && a.is_active !== false);
+    const declared = list.filter(a => a.type !== 'investment' && walletBalanceDeclared(a));
+    if (!declared.length) return { known: false, total: 0, declared: 0 };
+    const at = ref instanceof Date ? ref : new Date();
+    const first = new Date(Math.min.apply(null, declared.map(a => new Date(a.balance_set_at).getTime())));
+    const toBase = a => (typeof convertWalletAmountToBase === 'function'
+      ? convertWalletAmountToBase(parseFloat(a.balance) || 0, a.currency) : (parseFloat(a.balance) || 0));
+    const base = declared.reduce((s, a) => s + toBase(a), 0);
+    let moved = 0;
+    (transactions || []).forEach(t => {
+      movementLegs(t).forEach(([name, dir]) => {
+        const owner = walletOfMovement(name, t, list);
+        if (owner && owner.type === 'investment') return;
+        const setAt = owner && walletBalanceDeclared(owner) ? new Date(owner.balance_set_at) : first;
+        const sign = movementSign(t, setAt, at);
+        if (sign) moved += dir * sign * (Number(CurrencyService.toBase(t)) || 0);
+      });
+    });
+    return { known: true, total: Math.round((base + moved) * 100) / 100, declared: Math.round(base * 100) / 100 };
+  }
+
   // Global browser exports
   if (typeof window !== 'undefined') {
+    window.walletBalanceDeclared = walletBalanceDeclared;
+    window.walletBalanceEstimate = walletBalanceEstimate;
+    window.walletMonthSpending = walletMonthSpending;
+    window.walletsLiquidity = walletsLiquidity;
     window.applyWalletTheme = applyWalletTheme;
     window.getActiveTransactions = getActiveTransactions;
     window.isTransferTransaction = isTransferTransaction;
@@ -217,6 +337,10 @@
   }
 
   return {
+    walletBalanceDeclared,
+    walletBalanceEstimate,
+    walletMonthSpending,
+    walletsLiquidity,
     applyWalletTheme,
     getActiveTransactions,
     isTransferTransaction,

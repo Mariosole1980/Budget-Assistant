@@ -240,6 +240,12 @@ function computeLiquidBalance() {
     }
   } catch (e) { }
 
+  // Declared balances follow the movements since; without any, the stored sum.
+  if (typeof walletsLiquidity === 'function') {
+    const active = typeof getActiveTransactions === 'function' ? getActiveTransactions() : ((state && state.transactions) || []);
+    const liquidity = walletsLiquidity(rawAccounts, active);
+    if (liquidity.known) return { balance: Math.max(0, liquidity.total), mode: 'accounts' };
+  }
   return { balance: Math.max(0, accBalance), mode: 'accounts' };
 }
 

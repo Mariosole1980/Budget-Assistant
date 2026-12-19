@@ -1325,7 +1325,8 @@ function submitCoachQuery(queryText) {
         const accounts = (state.accounts || []).map(a => ({
           name: a.name || '',
           type: a.type || '',
-          balance: parseFloat(a.balance) || 0
+          // null = the user never declared how much this wallet holds
+          balance: typeof walletBalanceEstimate === 'function' ? walletBalanceEstimate(a) : null
         }));
 
         const today = new Date();
@@ -1602,6 +1603,15 @@ function coachUnavailableMessage() {
     : '⚠️ The AI did not answer just now. Please try again in a moment.';
 }
 
+// The available money, or a plain word while no wallet balance is declared.
+function coachBalanceKnown() {
+  return (state.accounts || []).some(a => a && a.balance_set_at && a.type !== 'investment');
+}
+function coachBalanceText(total) {
+  if (coachBalanceKnown()) return formatCurrency(total);
+  return state.lang === 'el' ? 'δεν έχεις ορίσει υπόλοιπα' : 'no balances set yet';
+}
+
 function getCoachAveragePacing() {
   const trans = state.transactions || [];
   const monthlyData = {};
@@ -1641,7 +1651,10 @@ function getCoachAveragePacing() {
   const avgExpense = sumExpense / monthsCount;
   const avgSavings = avgIncome - avgExpense;
 
-  const totalBalance = (state.accounts || []).reduce((sum, acc) => sum + (parseFloat(acc.balance) || 0), 0);
+  // Only balances the user declared; 0 while none is.
+  const totalBalance = typeof walletsLiquidity === 'function'
+    ? walletsLiquidity(state.accounts, typeof getActiveTransactions === 'function' ? getActiveTransactions() : state.transactions).total
+    : 0;
 
   return { avgIncome, avgExpense, avgSavings, totalBalance };
 }
@@ -1800,7 +1813,7 @@ function runCoachFiveYearForecast() {
   let html = "";
   if (state.lang === 'el') {
     html += `📈 **Πρόβλεψη Εξέλιξης 5ετίας:**<br><br>`;
-    html += `• Τρέχον Υπόλοιπο: **${formatCurrency(startBalance)}**<br>`;
+    html += `• Τρέχον Υπόλοιπο: **${coachBalanceText(startBalance)}**<br>`;
     html += `• Μέση Μηνιαία Αποταμίευση: **${formatCurrency(monthlySavings)}**/μήνα<br><br>`;
 
     if (monthlySavings <= 0) {
@@ -1815,7 +1828,7 @@ function runCoachFiveYearForecast() {
     html += `<br>🔮 *Οι υπολογισμοί βασίζονται στον μέσο ρυθμό αποταμίευσης των τελευταίων 3 μηνών.*`;
   } else {
     html += `📈 **5-Year Financial Projection:**<br><br>`;
-    html += `• Current Balance: **${formatCurrency(startBalance)}**<br>`;
+    html += `• Current Balance: **${coachBalanceText(startBalance)}**<br>`;
     html += `• Average Monthly Savings: **${formatCurrency(monthlySavings)}**/month<br><br>`;
 
     if (monthlySavings <= 0) {
@@ -1841,7 +1854,7 @@ function runCoachTargetMilestone(targetAmount = 50000) {
   let html = "";
   if (state.lang === 'el') {
     html += `🎯 **Ανάλυση Στόχου: ${formatCurrency(targetAmount)}**<br><br>`;
-    html += `• Τρέχον Υπόλοιπο: **${formatCurrency(startBalance)}**<br>`;
+    html += `• Τρέχον Υπόλοιπο: **${coachBalanceText(startBalance)}**<br>`;
     html += `• Υπολειπόμενο Ποσό: **${formatCurrency(Math.max(0, targetAmount - startBalance))}**<br>`;
 
     if (startBalance >= targetAmount) {
@@ -1862,7 +1875,7 @@ function runCoachTargetMilestone(targetAmount = 50000) {
     html += `💡 *Συμβουλή: Αν αυξήσεις την αποταμίευσή σου κατά **€100/μήνα**, θα φτάσεις τον στόχο **${Math.max(1, Math.round(months - ((targetAmount - startBalance) / (monthlySavings + 100))))} μήνες νωρίτερα**!*`;
   } else {
     html += `🎯 **Target Analysis: ${formatCurrency(targetAmount)}**<br><br>`;
-    html += `• Current Balance: **${formatCurrency(startBalance)}**<br>`;
+    html += `• Current Balance: **${coachBalanceText(startBalance)}**<br>`;
     html += `• Remaining Amount: **${formatCurrency(Math.max(0, targetAmount - startBalance))}**<br>`;
 
     if (startBalance >= targetAmount) {
@@ -2360,9 +2373,12 @@ function runCoachWhatIfSimulation(amount, itemName = null) {
   if (state.lang === 'el') {
     html += `🔮 **Προσομοίωση Αγοράς (What-If): ${formatCurrency(amount)}**<br><br>`;
     html += `Αν προχωρήσεις στην αγορά για ${nameStr} αξίας **${formatCurrency(amount)}**:<br><br>`;
-    html += `• Το τρέχον υπόλοιπό σου θα μειωθεί από **${formatCurrency(startBalance)}** σε **${formatCurrency(remainingBalance)}**.<br>`;
+    if (!coachBalanceKnown()) html += `• Δεν έχεις ορίσει υπόλοιπα στα πορτοφόλια σου, οπότε δεν ξέρουμε πόσα θα σου μείνουν.<br>`;
+    else html += `• Το τρέχον υπόλοιπό σου θα μειωθεί από **${formatCurrency(startBalance)}** σε **${formatCurrency(remainingBalance)}**.<br>`;
 
-    if (remainingBalance < 0) {
+    if (!coachBalanceKnown()) {
+      // nothing to compare with
+    } else if (remainingBalance < 0) {
       html += `🔴 **Προσοχή!** Το υπόλοιπό σου θα γίνει αρνητικό (**${formatCurrency(remainingBalance)}**). Αυτή η αγορά ξεπερνά τις οικονομικές σου δυνατότητες αυτή τη στιγμή.<br>`;
     } else {
       html += `🟢 Διατηρείς θετικό υπόλοιπο ασφαλείας (**${formatCurrency(remainingBalance)}**).<br>`;
@@ -2382,9 +2398,12 @@ function runCoachWhatIfSimulation(amount, itemName = null) {
   } else {
     html += `🔮 **What-If Purchase Simulation: ${formatCurrency(amount)}**<br><br>`;
     html += `If you purchase ${nameStr} for **${formatCurrency(amount)}**:<br><br>`;
-    html += `• Your balance will decrease from **${formatCurrency(startBalance)}** to **${formatCurrency(remainingBalance)}**.<br>`;
+    if (!coachBalanceKnown()) html += `• You have not set any wallet balance, so we cannot tell how much you will have left.<br>`;
+    else html += `• Your balance will decrease from **${formatCurrency(startBalance)}** to **${formatCurrency(remainingBalance)}**.<br>`;
 
-    if (remainingBalance < 0) {
+    if (!coachBalanceKnown()) {
+      // nothing to compare with
+    } else if (remainingBalance < 0) {
       html += `🔴 **Warning!** Your balance will drop to negative (**${formatCurrency(remainingBalance)}**). This purchase is beyond your current financial limit.<br>`;
     } else {
       html += `🟢 You maintain a positive buffer of **${formatCurrency(remainingBalance)}**.<br>`;

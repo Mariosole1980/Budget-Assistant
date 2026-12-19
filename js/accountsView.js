@@ -85,7 +85,7 @@ function renderFhsModal(fhs, srcCurrency) {
   else if (life >= 6) s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες`, `your cushion lasts ${num1(life)} months`);
   else if (life >= 3) s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες — ο στόχος είναι 6`, `your cushion lasts ${num1(life)} months — the goal is 6`);
   else s2 = L(`το μαξιλάρι σου φτάνει για ${num1(life)} μήνες, κάτω από το ελάχιστο των 3`, `your cushion lasts ${num1(life)} months, under the minimum of 3`);
-  const summary = `${s1}${L(' και ', ' and ')}${s2}.`;
+  const summary = fhs.cushionKnown ? `${s1}${L(' και ', ' and ')}${s2}.` : `${s1}.`;
 
   let delta = '';
   if (typeof fhs.prevScore === 'number') {
@@ -129,15 +129,23 @@ function renderFhsModal(fhs, srcCurrency) {
     line: L(`Όσα έχεις μαζέψει καλύπτουν <strong>${num1(life)} μήνες</strong> όπως ζεις τώρα, ή <strong>${num1(surv)}</strong> μόνο με τα απαραίτητα.`,
       `What you have saved covers <strong>${num1(life)} months</strong> as you live now, or <strong>${num1(surv)}</strong> on essentials only.`),
     more: kv([
-      { k: L('Αρχικά υπόλοιπα πορτοφολιών', 'Wallet opening balances'), v: money(d.openingBalances || 0) },
-      { k: L('Έσοδα − έξοδα, από την αρχή', 'Income − expenses, all time'), v: money(d.netAllTime || 0) },
+      { k: L('Υπόλοιπα που όρισες', 'Balances you set'), v: money(d.declaredBalances || 0) },
+      { k: L('Έσοδα − έξοδα από τότε', 'Income − expenses since then'), v: money(d.movedSince || 0) },
       { k: L('Διαθέσιμα', 'Available'), v: money(fhs.liquidBalance || 0), total: true },
       { k: L('Μέσα έξοδα τον μήνα', 'Average monthly spending'), v: money(d.avgMonthlyExpense || 0) },
       { k: L('Από αυτά απαραίτητα', 'Of which essentials'), v: money(d.avgEssentialMonthlyExpense || 0) + (d.essentialEstimated ? ' *' : '') }
     ]) + strip(Math.min(12, life) / 12 * 100, [
       { at: 25, top: L('3 μ.', '3 mo'), bot: L('20 μον.', '20 pts') }, { at: 50, top: L('6 μ.', '6 mo'), bot: L('32 μον.', '32 pts') }, { at: 100, top: L('12 μ.', '12 mo'), bot: L('40 μον.', '40 pts') }
-    ]) + `<p class="fh-note">${L('Απαραίτητα: σπίτι, λογαριασμοί, τρόφιμα, υγεία, φόροι, δάνεια, ασφάλειες, μετακίνηση, εκπαίδευση — από το όνομα της κατηγορίας.', 'Essentials: housing, bills, food, health, taxes, loans, insurance, transport, education — from the category name.')}${d.essentialEstimated ? L(' * Δεν βρέθηκαν τέτοιες κατηγορίες, οπότε υπολογίζονται στο 75% των εξόδων.', ' * No such categories found, so they are taken as 75% of spending.') : ''} ${L('Μετράει μόνο ό,τι υπάρχει στην εφαρμογή· χρήματα εκτός της μπαίνουν ως αρχικό υπόλοιπο σε πορτοφόλι.', 'Only what is in the app counts; money kept elsewhere goes in as a wallet opening balance.')}</p>`
+    ]) + `<p class="fh-note">${L('Απαραίτητα: σπίτι, λογαριασμοί, τρόφιμα, υγεία, φόροι, δάνεια, ασφάλειες, μετακίνηση, εκπαίδευση — από το όνομα της κατηγορίας.', 'Essentials: housing, bills, food, health, taxes, loans, insurance, transport, education — from the category name.')}${d.essentialEstimated ? L(' * Δεν βρέθηκαν τέτοιες κατηγορίες, οπότε υπολογίζονται στο 75% των εξόδων.', ' * No such categories found, so they are taken as 75% of spending.') : ''} ${L('Μετράνε μόνο τα πορτοφόλια στα οποία έχεις ορίσει υπόλοιπο.', 'Only wallets with a balance you set are counted.')}</p>`
   };
+
+  if (!fhs.cushionKnown) {
+    p2.unknown = true;
+    p2.line = L('Δεν ξέρουμε ακόμη πόσα χρήματα έχεις. Προς το παρόν το σκορ βγαίνει από τους άλλους δύο δείκτες.',
+      'We do not know yet how much money you have. For now the score comes from the other two pillars.')
+      + `<br><button type="button" class="wallet-set-balance" onclick="closeModal('fhs-details-modal', { userInitiated: true }); setTimeout(openSettingsAccountManager, 350)">${L('Όρισε υπόλοιπα', 'Set balances')} ›</button>`;
+    p2.more = '';
+  }
 
   // --- Pillar 3: stability
   let line3, more3;
@@ -169,10 +177,10 @@ function renderFhsModal(fhs, srcCurrency) {
       <button type="button" class="fh-p-head" ${p.more ? `onclick="this.parentNode.classList.toggle('open')"` : ''} aria-expanded="false">
         <span class="fh-p-ic"><i class="fa-solid ${p.icon}"></i></span>
         <span class="fh-p-name">${p.name}</span>
-        <span class="fh-p-pts"><b>${pts(p.got)}</b>/${p.max}</span>
+        <span class="fh-p-pts"><b>${p.unknown ? '–' : pts(p.got)}</b>/${p.max}</span>
         ${p.more ? '<i class="fa-solid fa-chevron-down fh-p-chev"></i>' : ''}
       </button>
-      <div class="fh-p-bar ${tone}"><div style="width:${Math.round(p.frac * 100)}%"></div></div>
+      <div class="fh-p-bar ${tone}"><div style="width:${p.unknown ? 0 : Math.round(p.frac * 100)}%"></div></div>
       <p class="fh-p-line">${p.line}</p>
       ${p.more ? `<div class="fh-p-more">${p.more}</div>` : ''}
     </div>`;
@@ -183,10 +191,12 @@ function renderFhsModal(fhs, srcCurrency) {
     { p: p1, gap: 40 - fhs.weightedSavings },
     { p: p2, gap: 40 - fhs.weightedEmergency },
     { p: p3, gap: 20 - fhs.weightedTrend }
-  ].sort((a, b) => b.gap - a.gap);
+  ].filter(g => !g.p.unknown).sort((a, b) => b.gap - a.gap);
   let tip;
   const top = gains[0];
-  if (top.gap < 0.5) {
+  if (p2.unknown) {
+    tip = L('Όρισε πόσα έχει τώρα ένα πορτοφόλι σου, για να μετρήσει και το μαξιλάρι ασφαλείας.', 'Set what one of your wallets holds now, so the safety cushion counts too.');
+  } else if (top.gap < 0.5) {
     tip = L('Όλοι οι δείκτες είναι στο μέγιστο. Κράτα αυτόν τον ρυθμό — το σκορ ξαναμετριέται κάθε φορά που κλείνει ένας μήνας.', 'Every pillar is at its maximum. Keep this pace — the score is measured again each time a month closes.');
   } else if (top.p.id === 'cush') {
     const target = life < 3 ? 3 : (life < 6 ? 6 : 12);
@@ -307,7 +317,7 @@ function renderSavingsGoalModal(d) {
     const n = i + 1;
     const card = $(`milestone-step-${n}`);
     if (!card) return;
-    const status = d.runwayMonths >= to ? 'achieved' : (d.runwayMonths >= from ? 'active' : 'locked');
+    const status = d.runwayMonths == null ? 'locked' : d.runwayMonths >= to ? 'achieved' : (d.runwayMonths >= from ? 'active' : 'locked');
     // Never "100%" before the step is really complete.
     const pct = Math.max(0, Math.min(99, Math.round((d.runwayMonths / to) * 100)));
     card.className = `milestone-step-card ${status}`;
@@ -329,7 +339,7 @@ function renderAccountsTab() {
 
   // Anti-flicker signature check — skip full rebuild if data hasn't changed
   const _now = new Date();
-  const _acctSig = (state.accounts || []).map(a => `${a.id}_${a.name}_${a.balance}_${a.type}`).join('|')
+  const _acctSig = (state.accounts || []).map(a => `${a.id}_${a.name}_${a.balance}_${a.balance_set_at || ''}_${a.type}`).join('|')
     + '||' + (state.transactions || []).length
     + '||' + (state.overviewYear || _now.getFullYear())
     + '||' + (state.lang || 'el')
@@ -897,6 +907,15 @@ function renderAccountsTab() {
   });
 
   const isHistoricalYear = currentYearOverview < currentYear;
+  // No declared wallet balance: ask for one instead of showing months that may be wrong.
+  const cushionUnknown = !isHistoricalYear && !fhs.isNoData && !fhs.cushionKnown;
+  if (runwayMonthsVal && runwayMonthsVal.classList) runwayMonthsVal.classList.toggle('runway-unknown', cushionUnknown);
+  if (runwayMonthsSub) {
+    if (runwayMonthsSub.classList) runwayMonthsSub.classList.toggle('runway-set-balance', cushionUnknown);
+    runwayMonthsSub.onclick = cushionUnknown
+      ? (e) => { e.stopPropagation(); openSettingsAccountManager(); }
+      : null;
+  }
 
   if (isHistoricalYear) {
     // 1. In historical year (e.g. 2025), hide Safe-to-Spend
@@ -1058,6 +1077,13 @@ function renderAccountsTab() {
     }
 
     if (runwayMilestoneIcon) runwayMilestoneIcon.innerHTML = '<i class="fa-solid ' + mIcon + '" style="color:#fbbf24;font-size:12px;"></i>';
+    if (cushionUnknown) {
+      if (runwayMonthsVal) runwayMonthsVal.textContent = state.lang === 'el' ? 'Δεν το ξέρουμε ακόμη' : 'Not known yet';
+      if (runwayMonthsUnit) runwayMonthsUnit.textContent = '';
+      if (runwayMonthsSub) runwayMonthsSub.textContent = state.lang === 'el' ? 'Όρισε υπόλοιπα ›' : 'Set balances ›';
+      mTitle = state.lang === 'el' ? 'Ορόσημο: όρισε πρώτα τα υπόλοιπά σου' : 'Milestone: set your balances first';
+      mStatus = '';
+    }
     if (runwayMilestoneTitle) runwayMilestoneTitle.textContent = mTitle;
     if (runwayMilestoneStatus) runwayMilestoneStatus.textContent = mStatus;
   }
@@ -1073,7 +1099,7 @@ function renderAccountsTab() {
     target: targetSavings,
     avgMonthly: toDisplay(forecast.avgMonthlySavings),
     month: currentMonth,
-    runwayMonths: fhs.lifestyleRunway || 0,
+    runwayMonths: fhs.isNoData || fhs.cushionKnown ? (fhs.lifestyleRunway || 0) : null,
     scenarios: forecast.isYearEnd ? null : {
       best: toDisplay(forecast.bestCaseSavings),
       expected: toDisplay(forecast.projectedSavings),

@@ -68,6 +68,7 @@ global.CurrencyService = {
 global.displayAmountInDisplayCurrency = (amount) => amount;
 global.getAccountDisplayName = (acc) => (acc ? acc.name : '');
 
+global.walletsLiquidity = require('../js/transactionScopeService.js').walletsLiquidity;
 const FHE = require('../js/financialHealthEngine.js');
 global.calculateFinancialHealthScore = FHE.calculateFinancialHealthScore;
 global.calculateForecasting = FHE.calculateForecasting;
