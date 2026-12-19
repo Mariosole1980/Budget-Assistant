@@ -15296,6 +15296,29 @@ body {
 .gp-exp{color:#ef4444}.gp-inc{color:#4ade80}
 .gp-sheet-a{display:flex;gap:8px;margin-top:14px}.gp-sheet-a .gp-btn{flex:1;height:42px}
 
+/* Automatic recording: one-time screen and its page (js/autoRecordIntro.js) */
+.ari-overlay{z-index:13000!important;padding:0!important}
+.ari-overlay .ari-screen{width:100%!important;max-width:480px!important;height:100%!important;max-height:none!important;border-radius:0!important;margin:0 auto!important;box-sizing:border-box;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 28px) 22px calc(env(safe-area-inset-bottom,0px) + 18px)!important;background:var(--bg-main,#181b22);overflow-y:auto}
+.ari-main{margin:auto 0}
+.ari-screen h2{font:800 25px/1.2 Commissioner,Inter,sans-serif;margin:0 0 10px;color:var(--text-main,#f1f5f9)}
+.ari-off{font-size:15px;line-height:1.5;margin:0 0 22px;color:var(--text-secondary,#94a3b8)}
+.ari-card{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:16px;background:var(--bg-card,#222731);border:1px solid var(--border,#2e3442)}
+.ari-card b{display:block;font-size:14.5px;color:var(--text-main,#f1f5f9)}.ari-card small{font-size:13px;color:var(--text-secondary,#94a3b8)}
+.ari-ok{border-color:rgba(74,222,128,.5)}
+.ari-ic{width:38px;height:38px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(74,222,128,.15);color:#4ade80;font-size:16px}
+.ari-bank{background:rgba(56,189,248,.15);color:#38bdf8}
+.ari-arrow{text-align:center;color:#38bdf8;margin:8px 0}
+.ari-lock{font-size:13px;line-height:1.5;margin:18px 0 0;color:var(--text-secondary,#94a3b8)}
+.ari-actions{display:flex;flex-direction:column;gap:8px;margin-top:22px}
+.ari-btn{min-height:50px;border:0;border-radius:14px;background:#38bdf8;color:#06121c;font:700 16px Commissioner,Inter,sans-serif;cursor:pointer}
+.ari-line{background:none;border:1.5px solid #38bdf8;color:#38bdf8}
+.ari-plain{background:none;color:var(--text-secondary,#94a3b8);min-height:44px}
+.ar-box{background:var(--bg-card,#222731);border:1px solid var(--border,rgba(255,255,255,.08));border-radius:16px;padding:14px 16px;font-size:13.5px;line-height:1.55;color:var(--text-secondary,#94a3b8)}
+.ar-box>b,.ar-switch b{display:block;font-size:14.5px;color:var(--text-primary,#f1f5f9);margin-bottom:3px}
+.ar-box ol{margin:0;padding-left:18px}
+.ar-switch{display:flex;align-items:center}.ar-box.ar-free>b{display:inline;color:#4ade80}
+.ar-note{font-size:12.5px;color:var(--text-muted,#8b93a3);text-align:center}
+
 /* PRO plans v2 (planUpgradeView): Founders / yearly / for ever, app colours */
 .pm-plans{display:flex;flex-direction:column;gap:8px}
 .pm-plan{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%;text-align:left;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:11px 13px;color:var(--text-main);font-family:inherit;cursor:pointer}

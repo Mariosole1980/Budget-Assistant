@@ -42,6 +42,7 @@ function openSettingsSubscreen(screenId, titleKey, skipHistory = false) {
   const subscreenMeta = {
     preferences: { icon: 'fa-sliders', color: '#2196f3', subtitleKey: 'settings_pref_desc' },
     notifications: { icon: 'fa-bell', color: '#ef4444', subtitleKey: 'settings_notif_desc' },
+    autorecord: { icon: 'fa-bolt', color: '#22c55e', subtitleKey: 'settings_autorecord_desc' },
     sync: { icon: 'fa-cloud-arrow-up', color: '#10b981', subtitleKey: 'settings_data_desc' },
     security: { icon: 'fa-shield-halved', color: '#ef4444', subtitleKey: 'settings_security_desc' },
     family: { icon: 'fa-users', color: '#6366f1', subtitleKey: 'settings_family_desc' },

@@ -140,6 +140,14 @@
       if (typeof window !== 'undefined' && window.ProTrialService) {
         try { window.ProTrialService.refresh(); } catch (_) {}
       }
+      // The auto-record switch follows the signed-in account; its one-time screen
+      // comes after the first transaction.
+      if (typeof window !== 'undefined' && window.BankNotificationService && typeof window.BankNotificationService.applyAccount === 'function') {
+        try { window.BankNotificationService.applyAccount(); } catch (_) {}
+      }
+      if (typeof window !== 'undefined' && window.AutoRecordIntro) {
+        try { window.AutoRecordIntro.schedule(); } catch (_) {}
+      }
       // A new person's next-steps card follows what they just recorded.
       if (typeof window !== 'undefined' && window.GrowthPrompts && typeof window.GrowthPrompts.render === 'function') {
         try { window.GrowthPrompts.render(); } catch (_) {}

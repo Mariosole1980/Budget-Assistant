@@ -92,6 +92,61 @@
   var _registerWaitTimer = null;
   var _recordedListenerAttached = false;
 
+  // The switch belongs to the account that turned it on. Another account signing
+  // in on the same phone starts with it off; the first one finds it as they left it.
+  var ENABLED_KEY = 'bank_notifications_reader_enabled';
+  var OWNER_KEY = 'bank_notif_owner'; // account id, or 'guest' when signed out
+  var CHOICE_KEY = 'bank_notif_choice_';
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) {
+    try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+  }
+
+  function currentAccountId() {
+    var user = getSignedInUser();
+    if (user && user.id) return user.id === 'offline-user' ? null : user.id;
+    try { return (JSON.parse(localStorage.getItem('cached_current_user')) || {}).id || null; } catch (e) { return null; }
+  }
+
+  /** Makes the switch follow the signed-in account. True when the account changed. */
+  function applyAccount() {
+    var uid = currentAccountId();
+    var owner = lsGet(OWNER_KEY);
+    if (!owner) {
+      // First run with owners: the switch is of the registered or signed-in account.
+      owner = readMarker() || uid;
+      if (!owner) {
+        lsSet(ENABLED_KEY, null);
+        return false;
+      }
+      lsSet(OWNER_KEY, owner);
+      if (lsGet(ENABLED_KEY) !== null) lsSet(CHOICE_KEY + owner, lsGet(ENABLED_KEY));
+    }
+    if (!uid || uid === owner) return false;
+
+    var was = lsGet(ENABLED_KEY);
+    if (owner === 'guest' && was !== null) lsSet(CHOICE_KEY + uid, was);
+    var choice = lsGet(CHOICE_KEY + uid);
+    lsSet(OWNER_KEY, uid);
+    lsSet(ENABLED_KEY, choice);
+    var marker = readMarker();
+    if (marker && marker !== uid) disableAutoRecord();
+    syncNativeEnabledState(choice === 'true');
+    refreshAutoRecordStatus();
+    if (choice === 'true') setTimeout(startCapture, 0);
+    return true;
+  }
+
+  function onLogout() {
+    applyAccount();
+    lsSet(OWNER_KEY, 'guest');
+    lsSet(ENABLED_KEY, null);
+    syncNativeEnabledState(false);
+    disableAutoRecord();
+    refreshAutoRecordStatus();
+  }
+
   function supportsAutoRecord(plugin) {
     return !!(plugin && typeof plugin.configureIngest === 'function' && typeof plugin.getIngestStatus === 'function');
   }
@@ -198,6 +253,8 @@
    */
   function refreshAutoRecordStatus() {
     if (typeof document === 'undefined') return;
+    var page = typeof window !== 'undefined' ? window.AutoRecordIntro : null;
+    if (page && typeof page.refresh === 'function') page.refresh();
     var box = document.getElementById('bank-notif-status');
     if (!box) return;
     var pill = document.getElementById('bank-notif-status-pill');
@@ -316,6 +373,7 @@
    */
   function ensureAutoRecordRegistered(attempt) {
     if (_registerInFlight) return _registerInFlight;
+    applyAccount();
     attempt = attempt || 1;
 
     _registerInFlight = (async function () {
@@ -474,6 +532,7 @@
     if (_isInitialized) return;
     _isInitialized = true;
 
+    applyAccount();
     var enabled = isBankNotificationEnabled();
 
     if (isNativeAndroid()) {
@@ -496,6 +555,7 @@
       _visibilityBound = true;
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) return;
+        applyAccount();
         refreshAutoRecordStatus();
         if (!isBankNotificationEnabled()) return;
         syncNativeEnabledState(true);
@@ -855,7 +915,11 @@
   function handleToggleBankNotifications(checked) {
     // Automatic recording is free (30 a month per free household, then one-tap suggestions).
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('bank_notifications_reader_enabled', checked ? 'true' : 'false');
+      applyAccount();
+      var uid = currentAccountId();
+      lsSet(ENABLED_KEY, checked ? 'true' : 'false');
+      lsSet(OWNER_KEY, uid || 'guest');
+      if (uid) lsSet(CHOICE_KEY + uid, checked ? 'true' : 'false');
     }
 
     var isEl = isGreekUi();
@@ -967,6 +1031,7 @@
     handleRecordedEvent: handleRecordedEvent,
     refreshBankNotificationStatus: refreshAutoRecordStatus,
     openBankNotificationAccess: openBankNotificationAccess,
-    onLogout: disableAutoRecord
+    applyAccount: applyAccount,
+    onLogout: onLogout
   };
 }));

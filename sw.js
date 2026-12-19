@@ -136,6 +136,7 @@ const ASSETS = [
   'js/cashFlowCalendarService.js',
   'js/bankNotificationParser.js',
   'js/bankNotificationService.js',
+  'js/autoRecordIntro.js',
   'js/growthPromptsService.js',
   'js/autoRecordLimitService.js',
   'app.js',

@@ -513,7 +513,7 @@ const USER_GUIDE_DATA = {
             <p style="margin:0 0 6px;">Budget Assistant automatically captures push payment alerts from Greek banks, Revolut, PayPal, Klarna and Up Hellas:</p>
             <ul class="guide-step-list">
               <li><strong>Supported Banks:</strong> Eurobank, winbank (Piraeus Bank), Alpha Bank, National Bank of Greece (NBG), Revolut, PayPal (payments in euro), Klarna (paid instalments) and Up Hellas (purchases).</li>
-              <li><strong>Activation:</strong> Enable the toggle under <em>Settings -> Notifications -> Bank Notifications Reader</em>.</li>
+              <li><strong>Activation:</strong> Enable the toggle under <em>More -> Automatic recording</em>.</li>
               <li><strong>Android Permission:</strong> Grant "Notification Access" in Android Settings when prompted.</li>
               <li><strong>1-Tap Review:</strong> When a payment occurs, the app extracts the merchant name, amount, and suggests a category for 1-tap confirmation.</li>
               <li><strong>Background Support:</strong> Operates at the OS system level even when Budget Assistant is completely closed.</li>
@@ -581,7 +581,7 @@ const USER_GUIDE_DATA = {
           <div class="guide-callout-warning">
             ❓ <strong>"Bank notifications are not captured automatically":</strong>
             <ul style="margin:4px 0 0; padding-left:16px;">
-              <li>Verify that "Bank Notifications Reader" is enabled in <em>Settings -> Notifications</em>.</li>
+              <li>Verify that "Automatic recording" is on in <em>More</em>.</li>
               <li>Ensure <strong>"Notification Access"</strong> permission is granted to Budget Assistant in Android Settings.</li>
               <li>On Samsung, Xiaomi, or Huawei devices, set Battery usage to <strong>"Unrestricted"</strong> to prevent OS background suspension.</li>
             </ul>

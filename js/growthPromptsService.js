@@ -31,6 +31,7 @@
     arBattery: 'ar_battery_done',
     arFirstShown: 'ar_first_recorded_shown',
     arAccessSeen: 'ar_access_seen',
+    arIntro: 'ar_intro',
     startSteps: 'ba_start_steps',
     tipCurrent: 'ba_tip_current',
     tipLastAt: 'ba_tip_last_at',
@@ -184,6 +185,8 @@
     if (on && ar.granted && ar.confirmedStopped) return 'stopped';
     if (get(K.arDismissed) === '1') return null;
     var step1 = on && ar.granted === true;
+    // Already answered on the one-time screen (js/autoRecordIntro.js): do not ask again.
+    if (!on && get(K.arIntro)) return null;
     if (!step1) return on && ar.granted == null ? null : 'onboard';
     // Step 1 done: keep the card for step 2 only if it was started from the card.
     return get(K.arStarted) === '1' && get(K.arBattery) !== '1' ? 'onboard' : null;
@@ -217,7 +220,7 @@
   function startSteps(ar, st) {
     if (get(K.startSteps) !== '1' || W().__baDemo || !ownTransactions(st).length) return null;
     var steps = [];
-    if (isNativeAndroid() && plugin() && signedIn()) {
+    if (isNativeAndroid() && plugin() && signedIn() && (autoRecordOn() || !get(K.arIntro))) {
       var granted = autoRecordOn() && ar.granted === true;
       steps.push({ id: 'auto', done: granted && get(K.arBattery) === '1', battery: granted });
     }

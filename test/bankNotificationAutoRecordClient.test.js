@@ -70,7 +70,34 @@ test('already registered for this user → no new token, just flush the queue', 
   assert.ok(calls.some(c => c[0] === 'flush'));
 });
 
-test('a different signed-in user gets a fresh token', async () => {
+test('another account on the same phone starts with it off; the first one finds it on', async () => {
+  fetchCalls.length = 0;
+  calls.length = 0;
+  state.currentUser = { id: 'user-9' };
+  state.session = { access_token: 'jwt-user-9' };
+  assert.equal(await Service.ensureAutoRecordRegistered(), false, 'never asked for it');
+  assert.equal(fetchCalls.length, 0);
+  assert.ok(calls.some(c => c[0] === 'clearIngest'), 'the token of the first account is dropped');
+  assert.equal(store.bank_notifications_reader_enabled, undefined);
+
+  state.currentUser = { id: 'user-1' };
+  state.session = { access_token: 'jwt-user-1' };
+  assert.equal(await Service.ensureAutoRecordRegistered(), true);
+  assert.equal(store.bank_notifications_reader_enabled, 'true');
+
+  Service.onLogout();
+  assert.equal(store.bank_notifications_reader_enabled, undefined, 'off while signed out');
+  state.currentUser = { id: 'user-9' };
+  Service.applyAccount();
+  assert.equal(store.bank_notifications_reader_enabled, undefined);
+  state.currentUser = { id: 'user-1' };
+  Service.applyAccount();
+  assert.equal(store.bank_notifications_reader_enabled, 'true');
+  await new Promise(r => setTimeout(r, 20));
+});
+
+test('a different signed-in user who turned it on gets a fresh token', async () => {
+  store['bank_notif_choice_user-2'] = 'true';
   fetchCalls.length = 0;
   state.currentUser = { id: 'user-2' };
   state.session = { access_token: 'jwt-user-2' };

@@ -762,6 +762,7 @@
   <!-- Bank Push Notification Parser & Service Subsystem (loaded before app.js) -->
   <script src="js/bankNotificationParser.js"></script>
   <script src="js/bankNotificationService.js"></script>
+  <script src="js/autoRecordIntro.js"></script>
   <script src="js/growthPromptsService.js"></script>
   <script src="js/autoRecordLimitService.js"></script>
       <script src="app.js?v=1902"></script>
@@ -1752,6 +1753,23 @@
             <!-- Group: Προτιμήσεις & Οικογένεια -->
             <div class="settings-group-heading" data-i18n="settings_group_preferences">Προτιμήσεις & Οικογένεια</div>
             <div class="settings-group-card">
+              <!-- Automatic recording row: Android only, shown by js/autoRecordIntro.js -->
+              <div class="settings-list-item" id="hub-row-auto-record" style="display:none;"
+                onclick="openSettingsSubscreen('autorecord', 'settings_autorecord_title')">
+                <div style="display:flex; align-items:center; gap:12px; flex:1;">
+                  <div
+                    style="width:36px;height:36px;border-radius:10px;background:rgba(74,222,128,0.15);display:flex;align-items:center;justify-content:center;">
+                    <i class="fa-solid fa-bolt" style="color:#4ade80;font-size:16px;"></i>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;">
+                    <span class="settings-item-label" data-i18n="settings_autorecord_title"
+                      style="font-weight:700; font-family:'Outfit',sans-serif; font-size:15px; color:var(--text-primary);">Αυτόματη καταγραφή</span>
+                    <span id="hub-auto-record-state" style="font-size:12px;color:var(--text-secondary);"></span>
+                  </div>
+                </div>
+                <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;"></i>
+              </div>
+
               <!-- Preferences row -->
               <div class="settings-list-item" id="hub-row-preferences"
                 onclick="openSettingsSubscreen('preferences', 'settings_pref_title')">
@@ -2937,30 +2955,16 @@
                   </label>
                 </div>
 
-                <!-- Row 2c: Bank Push Notifications Auto-Capture -->
-                <div class="settings-list-item"
-                  style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border, rgba(255,255,255,0.05)); margin:0;">
+                <!-- Row 2c: automatic recording has its own page (js/autoRecordIntro.js); Android only -->
+                <div class="settings-list-item" id="settings-auto-record-link" onclick="openSettingsSubscreen('autorecord', 'settings_autorecord_title')"
+                  style="padding:14px 16px; display:none; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border, rgba(255,255,255,0.05)); margin:0;">
                   <div style="display:flex; flex-direction:column; gap:3px; flex:1; padding-right:12px;">
                     <span class="settings-item-label"
                       style="font-weight:700; font-size:14px; color:var(--text-primary);"
                       data-i18n="item_bank_notifications">Αυτόματη Καταγραφή από Τράπεζες</span>
-                    <span style="font-size:12px; color:var(--text-muted);"
-                      data-i18n="item_bank_notifications_desc">Αναγνώριση κινήσεων από Eurobank, Εθνική, Πειραιώς, Alpha, Revolut, PayPal, Klarna, Up Hellas</span>
-                    <!-- Live status (Android): active + last recorded, or what is missing -->
-                    <div id="bank-notif-status" class="bank-notif-status" hidden>
-                      <span id="bank-notif-status-pill" class="bank-notif-pill"></span>
-                      <span id="bank-notif-status-meta" class="bank-notif-meta"></span>
-                      <button data-i18n="ui_enable" type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
-                        onclick="openBankNotificationAccess()">Ενεργοποίηση</button>
-                    </div>
-                    <!-- Free: 30 automatic recordings a month per household (js/autoRecordLimitService.js) -->
-                    <div id="bank-notif-usage" class="bank-notif-usage" hidden></div>
+                    <span id="settings-auto-record-link-state" style="font-size:12px; color:var(--text-muted);"></span>
                   </div>
-                  <label class="switch">
-                    <input type="checkbox" id="settings-bank-notifications-toggle"
-                      onchange="toggleBankNotifications(this.checked)">
-                    <span class="slider round"></span>
-                  </label>
+                  <i class="fa-solid fa-chevron-right" style="color:var(--text-muted);font-size:12px;"></i>
                 </div>
 
                 <!-- Row 2d: ATM withdrawals from bank notifications (js/notificationHub.js) -->
@@ -3083,6 +3087,45 @@
                   πρόσφατες ειδοποιήσεις.</div>
               </div>
             </div>
+          </div>
+
+          <!-- SUBSCREEN: Automatic recording (js/autoRecordIntro.js) -->
+          <div id="subscreen-autorecord" class="subscreen-section"
+            style="display:none; flex-direction:column; gap:12px; padding-bottom:20px;">
+            <div class="ar-box ar-switch">
+                  <div style="display:flex; flex-direction:column; gap:3px; flex:1; padding-right:12px;">
+                    <b id="ar-page-state"></b>
+                    <span id="ar-page-state-sub"></span>
+                    <!-- Live status (Android): active + last recorded, or what is missing -->
+                    <div id="bank-notif-status" class="bank-notif-status" hidden>
+                      <span id="bank-notif-status-pill" class="bank-notif-pill"></span>
+                      <span id="bank-notif-status-meta" class="bank-notif-meta"></span>
+                      <button data-i18n="ui_enable" type="button" id="bank-notif-enable-btn" class="bank-notif-enable" hidden
+                        onclick="openBankNotificationAccess()">Ενεργοποίηση</button>
+                    </div>
+                    <!-- Free: 30 automatic recordings a month per household (js/autoRecordLimitService.js) -->
+                    <div id="bank-notif-usage" class="bank-notif-usage" hidden></div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="settings-bank-notifications-toggle"
+                      onchange="toggleBankNotifications(this.checked)">
+                    <span class="slider round"></span>
+                  </label>
+            </div>
+            <div class="ar-box">
+              <b data-i18n="autorecord_how">Πώς δουλεύει</b>
+              <ol>
+                <li data-i18n="autorecord_step1">Πληρώνεις με κάρτα</li>
+                <li data-i18n="autorecord_step2">Έρχεται η ειδοποίηση της τράπεζας</li>
+                <li data-i18n="autorecord_step3">Η κίνηση καταγράφεται αυτόματα</li>
+              </ol>
+            </div>
+            <div class="ar-box">
+              <b data-i18n="autorecord_banks">Τράπεζες και κάρτες</b>
+              <span data-i18n="autorecord_bank_list">Eurobank, Εθνική, Πειραιώς, Alpha, Revolut, PayPal, Klarna, Up Hellas</span>
+            </div>
+            <div class="ar-box ar-free" id="ar-page-free"></div>
+            <div class="ar-note" data-i18n="autorecord_off_note">Την κλείνεις όποτε θέλεις, από εδώ.</div>
           </div>
 
           <!-- SUBSCREEN: Sync & Data -->

@@ -72,7 +72,7 @@
           '<div class="wi-notif"><div class="wi-nic wi-bank"><i class="fa-solid fa-building-columns"></i></div><div><b>' + L('Τράπεζα · Αγορά με κάρτα', 'Bank · Card purchase') + '</b><small>€18,40 · ' + L('ΣΟΥΠΕΡ ΜΑΡΚΕΤ', 'SUPERMARKET') + '</small></div></div>' +
           '<div class="wi-arrow"><i class="fa-solid fa-arrow-down"></i></div>' +
           '<div class="wi-notif wi-ok"><div class="wi-nic wi-check"><i class="fa-solid fa-check"></i></div><div><b>' + L('Καταγράφηκε αυτόματα', 'Recorded automatically') + '</b><small>🛒 ' + L('Σούπερ μάρκετ · €18,40 · Κοινό', 'Groceries · €18.40 · Shared') + '</small></div></div>' +
-          '<div class="wi-pill wi-pill-gold">⭐ PRO · ' + L('7 μέρες δωρεάν', '7 days free') + '</div></div>';
+          '<div class="wi-pill wi-pill-green">' + L('Δωρεάν · την ενεργοποιείς εσύ', 'Free · you turn it on') + '</div></div>';
       }
       return '<div class="wi-stack">' +
         '<div class="wi-notif"><div class="wi-nic wi-bank"><i class="fa-solid fa-camera"></i></div><div><b>' + L('Φωτογραφία απόδειξης', 'Receipt photo') + '</b><small>' + L('ΣΟΥΠΕΡ ΜΑΡΚΕΤ · 12 είδη', 'SUPERMARKET · 12 items') + '</small></div></div>' +
