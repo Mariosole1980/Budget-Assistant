@@ -226,7 +226,7 @@ window.onSubscreenShow_preferences = function () {
   if (typeof window.renderWithdrawalSetting === 'function') window.renderWithdrawalSetting();
 
   const langVal = document.getElementById('lang-setting-val');
-  if (langVal) langVal.textContent = state.lang === 'en' ? '🇬🇧 English' : '🇬🇷 Ελληνικά';
+  if (langVal) langVal.textContent = state.lang === 'en' ? 'English' : 'Ελληνικά';
 };
 
 // Lifecycle hooks for the subscreens that were missing one. The feedback form

@@ -385,6 +385,10 @@ function setAuthMode(mode) {
     submitBtn.textContent = TRANSLATIONS[lang]['auth_submit_signup'];
     document.getElementById('auth-subtitle').textContent = TRANSLATIONS[lang]['auth_create_account'];
   }
+  // The first screen (Google / email) keeps its own line under the name.
+  if (typeof window !== 'undefined' && window.WelcomeIntro && typeof window.WelcomeIntro.renderChoice === 'function') {
+    window.WelcomeIntro.renderChoice();
+  }
   clearAuthStatus();
   if (emailInput) {
     setTimeout(() => emailInput.focus(), 60);

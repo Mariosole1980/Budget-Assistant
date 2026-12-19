@@ -254,6 +254,9 @@
   /** Called by showAuthOverlay() and on load when the overlay is up. */
   function onAuthShown() {
     setStage('choice');
+    // Opened from inside the app: there is something to go back to.
+    var close = document.getElementById('auth-card-close-btn');
+    if (close) close.hidden = !(S().guestMode || S().currentUser);
     if (shouldShowWelcome(currentEnv())) showWelcome();
   }
 
@@ -280,6 +283,7 @@
     finish: finish,
     toggleLang: toggleLang,
     setStage: setStage,
+    renderChoice: renderChoice,
     google: google,
     onAuthShown: onAuthShown,
     init: init

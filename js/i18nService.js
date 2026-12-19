@@ -274,7 +274,7 @@
     // Update Language Settings UI value
     const langValEl = document.getElementById('lang-setting-val');
     if (langValEl) {
-      langValEl.textContent = lang === 'en' ? '🇬🇧 English' : '🇬🇷 Ελληνικά';
+      langValEl.textContent = lang === 'en' ? 'English' : 'Ελληνικά';
     }
 
     // Update auth overlay lang pills active class
@@ -283,6 +283,11 @@
     if (authLangEl && authLangEn) {
       authLangEl.classList.toggle('active', lang === 'el');
       authLangEn.classList.toggle('active', lang === 'en');
+    }
+    // The first sign-in screen has its own line under the name; the generic
+    // translation pass above has just replaced it.
+    if (typeof window !== 'undefined' && window.WelcomeIntro && typeof window.WelcomeIntro.renderChoice === 'function') {
+      try { window.WelcomeIntro.renderChoice(); } catch (_) { }
     }
 
     // Web header EL / EN buttons
@@ -295,11 +300,9 @@
       hdrEn.setAttribute('aria-pressed', String(lang === 'en'));
     }
 
-    // Update Header Language Button flag and label
-    const headerFlag = document.getElementById('header-lang-flag');
+    // Update Header Language Button label
     const headerLabel = document.getElementById('header-lang-label');
-    if (headerFlag && headerLabel) {
-      headerFlag.textContent = lang === 'en' ? '🇬🇧' : '🇬🇷';
+    if (headerLabel) {
       headerLabel.textContent = lang === 'en' ? 'EN' : 'EL';
     }
 
@@ -380,7 +383,7 @@
         localStorage.setItem('app_lang_user_set', 'true');
       }
     } catch (_) { }
-    const msg = nextLang === 'en' ? '🇬🇧 Switched to English' : '🇬🇷 Αλλαγή σε Ελληνικά';
+    const msg = nextLang === 'en' ? 'Switched to English' : 'Αλλαγή σε Ελληνικά';
     // The toast is shown again after the reload that a language change triggers.
     applyLanguage(nextLang, { toast: msg });
     if (typeof showSyncToast === 'function') {

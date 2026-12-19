@@ -2587,7 +2587,7 @@
                   <div
                     style="display:inline-flex; align-items:center; gap:8px; background:rgba(var(--accent-rgb,124,106,247),0.12); border:1px solid rgba(var(--accent-rgb,124,106,247),0.3); padding:7px 14px; border-radius:20px; flex-shrink:0; white-space:nowrap;">
                     <span class="settings-item-value" id="lang-setting-val"
-                      style="font-size:13px; font-weight:800; color:var(--accent); white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">🇬🇷 Ελληνικά</span>
+                      style="font-size:13px; font-weight:800; color:var(--accent); white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">Ελληνικά</span>
                     <i class="fa-solid fa-arrows-rotate" style="color:var(--accent); font-size:12px; flex-shrink:0;"></i>
                   </div>
                 </div>
@@ -7359,15 +7359,15 @@
           </div>
         </div>
 
-        <div class="auth-card" id="auth-card" style="position: relative;">
-          <button type="button" class="auth-card-close-btn" id="auth-card-close-btn" onclick="hideAuthOverlay()" style="position: absolute; top: 12px; right: 12px; background: transparent; border: none; color: var(--text-muted, #888); font-size: 22px; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; z-index: 10;" aria-label="Close">&times;</button>
-          <div id="auth-forms-container">
-            <!-- Language Selector -->
-            <div class="auth-lang-selector">
-              <button type="button" class="lang-pill active" id="auth-lang-el" onclick="chooseLanguage('el')">🇬🇷 EL</button>
-              <button type="button" class="lang-pill" id="auth-lang-en" onclick="chooseLanguage('en')">🇬🇧 EN</button>
-            </div>
+        <!-- Close: only for a guest (or signed-in person) who opened this from inside the app -->
+        <button type="button" class="auth-card-close-btn" id="auth-card-close-btn" onclick="hideAuthOverlay()" aria-label="Close" hidden><i class="fa-solid fa-xmark"></i></button>
+        <div class="auth-lang-selector">
+          <button type="button" class="lang-pill active" id="auth-lang-el" onclick="chooseLanguage('el')">EL</button>
+          <button type="button" class="lang-pill" id="auth-lang-en" onclick="chooseLanguage('en')">EN</button>
+        </div>
 
+        <div class="auth-card" id="auth-card" style="position: relative;">
+          <div id="auth-forms-container">
             <div class="auth-header">
               <div class="auth-logo">
                 <img src="logo-mark.png" alt="Logo" class="auth-brand-icon" onerror="this.src='assets/logo/user_logo.png'">
@@ -7450,12 +7450,9 @@
             <div id="auth-status-message" class="auth-status-box" style="display: none;"></div>
 
             <!-- Guest Mode Action -->
-            <div
-              style="margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 16px; text-align: center;">
-              <button type="button" class="btn btn-secondary btn-block" onclick="enterGuestMode()"
-                style="font-size: 13.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                data-i18n="auth_btn_guest">
-                👤 Χρήση ως Επισκέπτης (Offline)
+            <div id="auth-guest-block">
+              <button type="button" class="btn btn-secondary btn-block" onclick="enterGuestMode()">
+                <i class="fa-regular fa-user"></i> <span data-i18n="auth_btn_guest">Χρήση ως Επισκέπτης (Offline)</span>
               </button>
             </div>
           </div>
