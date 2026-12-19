@@ -112,122 +112,168 @@
       }, 1800);
     })();
 
-    // 2. Recovery Mode Bootloader
+    // 2. Start-up guard: nobody ever sees an error screen. When the app does not start,
+    //    it tries again by itself (a few times, never a loop) behind a plain opening
+    //    screen. Every failed try is kept in a small log on the device and reaches the
+    //    owner's Admin Dashboard. It never deletes the user's data.
     (function () {
       window._appLoaded = false;
+      var RETRY_WAITS = [0, 3000, 10000, 30000]; // at most 4 tries per opening, then stop
+      var LOG_KEY = 'startup_log';
+      var LOG_MAX = 20;
+      var domReady = false;
+      var retryTimer = null;
+      var stopped = false; // nothing more happens by itself on this page
+      document.addEventListener('DOMContentLoaded', function () { domReady = true; });
 
-      // Catch fatal startup errors
       window.addEventListener('error', function (event) {
-        if (!window._appLoaded) {
-          console.error('[Recovery] Fatal startup error caught:', event.error);
-          showRecoveryMode(event.message || 'Script compilation error');
-        }
+        if (window._appLoaded) return;
+        console.error('[Startup] Error before the app started:', event.error || event.message);
+        window.retryStartup(event.message || 'Script error');
       });
 
-      // Detect startup timeout (watchdog for catastrophic script crash / white screen)
-      window._startupTimeout = setTimeout(function () {
-        if (!window._appLoaded) {
-          // Check if custom timeout simulation is active
-          if (localStorage.getItem('simulate_boot_timeout') === 'true') {
-            localStorage.removeItem('simulate_boot_timeout');
-            showRecoveryMode('Simulated Startup Timeout (Testing)');
-          } else {
-            showRecoveryMode('Startup Timeout: App took too long to load.');
-          }
+      // Still downloading / reading the app's files (slow phone or connection) gets
+      // 45 s; a page that finished loading without starting is retried at once.
+      var waits = 0;
+      window._startupTimeout = setTimeout(function checkStartup() {
+        if (window._appLoaded) return;
+        if (document.readyState === 'loading' && waits < 2) {
+          waits++;
+          window._startupTimeout = setTimeout(checkStartup, 15000);
+          return;
         }
+        window.retryStartup('Startup timeout', true);
       }, 15000);
 
-      window.showRecoveryMode = function (reason) {
-        if (document.getElementById('recovery-overlay')) return;
-        var _recEn = false;
-        try { _recEn = (localStorage.getItem('app_lang') || 'el') === 'en'; } catch (e) { }
-        var _rec = _recEn ? {
-          title: 'Recovery Mode', err: 'Error:', reload: '🔄 Reload & get update', reset: '🗑️ Clear cache & reset',
-          loading: '⏳ Downloading update...', confirm: 'Are you sure you want to clear the app cache and settings to reset it?'
-        } : {
-          title: 'Λειτουργία Ανάκτησης (Recovery Mode)', err: 'Σφάλμα:', reload: '🔄 Επαναφόρτωση & Λήψη Ενημέρωσης', reset: '🗑️ Καθαρισμός Cache & Επαναφορά',
-          loading: '⏳ Λήψη ενημέρωσης...', confirm: 'Θέλετε σίγουρα να διαγράψετε την cache και τις ρυθμίσεις της εφαρμογής για επαναφορά;'
-        };
+      function readLog() {
+        try { var l = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+      }
+      function writeLog(list) {
+        try {
+          if (list.length) localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(-LOG_MAX)));
+          else localStorage.removeItem(LOG_KEY);
+        } catch (e) { }
+      }
+      // An entry leaves the log only after the server has answered that it got it.
+      var sending = false;
+      function sendLog() {
+        var list = readLog();
+        if (sending || !list.length || !window.ErrorReporter || !window.ErrorReporter.send) return;
+        sending = true;
+        Promise.all(list.map(function (x) {
+          return window.ErrorReporter.send({
+            message: 'App did not start: ' + x.reason,
+            source: 'index.html',
+            stack: 'at=' + x.at + ' try=' + x.n + ' build=' + x.build + ' readyState=' + x.ready + ' visibility=' + x.vis +
+              ' online=' + x.online + ' msSinceOpen=' + x.ms
+          }).then(function (ok) { return ok ? x.id : null; });
+        })).then(function (got) {
+          sending = false;
+          writeLog(readLog().filter(function (x) { return got.indexOf(x.id) < 0; }));
+        }, function () { sending = false; });
+      }
 
-        // Remove the cold-start splash iframe so it never hides the recovery UI
-        const coldStartFrame = document.getElementById('cold-start-frame');
-        if (coldStartFrame && coldStartFrame.parentNode) {
-          coldStartFrame.parentNode.removeChild(coldStartFrame);
+      // state: 'opening' | 'offline' | 'stopped' (all tries used: wait for the user)
+      function openingScreen(state) {
+        var en = false;
+        try { en = (localStorage.getItem('app_lang') || 'el') === 'en'; } catch (e) { }
+        var text = {
+          opening: en ? 'Opening…' : 'Ανοίγει…',
+          offline: en ? 'No internet connection. It will open as soon as you are back online.' : 'Δεν υπάρχει σύνδεση στο internet. Θα ανοίξει μόλις επανέλθει.',
+          stopped: en ? 'It is taking longer than usual. Your data is safe.' : 'Αργεί περισσότερο από το συνηθισμένο. Τα δεδομένα σου είναι ασφαλή.'
+        }[state];
+        var line = document.getElementById('opening-screen-text');
+        if (line) { line.textContent = text; showButton(state, en); return; }
+        ['cold-start-frame', 'web-boot-splash'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.remove();
+        });
+        var div = document.createElement('div');
+        div.id = 'opening-screen';
+        div.setAttribute('role', 'status');
+        div.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse 60% 50% at 50% 45%,#16233a 0%,#0f121a 70%);font-family:Outfit,system-ui,sans-serif;text-align:center';
+        div.innerHTML = '<style>@keyframes opening-run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}</style>' +
+          '<div><img src="assets/site/splash-logo.webp" alt="" width="108" style="display:block;height:auto;margin:0 auto">' +
+          '<div style="margin-top:22px;font-size:28px;font-weight:800;color:#e8edf5">Budget Assistant</div>' +
+          '<div id="opening-screen-text" style="margin:6px auto 0;max-width:320px;min-height:42px;line-height:21px;font-size:15px;color:#8b95a7"></div>' +
+          '<div style="width:180px;height:4px;margin:14px auto 0;border-radius:4px;background:#222836;overflow:hidden">' +
+          '<div style="width:40%;height:100%;border-radius:4px;background:linear-gradient(90deg,#7c6af7,#38bdf8,#4ade80);animation:opening-run 1.6s ease-in-out infinite"></div></div>' +
+          '<button type="button" id="opening-screen-btn" style="display:none;margin:22px auto 0;padding:12px 26px;border:0;border-radius:12px;background:#7c6af7;color:#fff;font:600 15px Outfit,system-ui,sans-serif;cursor:pointer"></button></div>';
+        (document.body || document.documentElement).appendChild(div);
+        document.getElementById('opening-screen-text').textContent = text;
+        showButton(state, en);
+      }
+      function showButton(state, en) {
+        var btn = document.getElementById('opening-screen-btn');
+        if (!btn) return;
+        btn.textContent = en ? 'Try again' : 'Δοκίμασε ξανά';
+        btn.style.display = state === 'stopped' ? 'block' : 'none';
+        btn.onclick = function () {
+          try { sessionStorage.removeItem('startup_tries'); } catch (e) { }
+          reloadNow();
+        };
+      }
+
+      // Called when the app does finish starting, however late.
+      window.startupDone = function () {
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        window.removeEventListener('online', reloadNow);
+        var el = document.getElementById('opening-screen');
+        if (el) el.remove();
+        try { sessionStorage.removeItem('startup_tries'); } catch (e) { }
+        // A little later, so the report can carry who it happened to.
+        setTimeout(sendLog, 8000);
+      };
+
+      function reloadNow() {
+        if (!window._appLoaded) window.location.reload();
+      }
+
+      // now = do not wait for the remaining files (they have had their 45 s).
+      window.retryStartup = function (reason, now) {
+        if (window._appLoaded || retryTimer || stopped) return;
+        // Files still loading: wait for them, then act only if the app did not start.
+        if (!domReady && !now) {
+          document.addEventListener('DOMContentLoaded', function () {
+            setTimeout(function () { window.retryStartup(reason); }, 0);
+          }, { once: true });
+          return;
         }
+        var tries = 0, remembered = false;
+        try {
+          tries = Number(sessionStorage.getItem('startup_tries')) || 0;
+          sessionStorage.setItem('startup_tries', String(tries + 1));
+          remembered = true;
+        } catch (e) { }
+        var log = readLog();
+        log.push({
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+          at: new Date().toISOString(), n: tries + 1, reason: String(reason).slice(0, 200),
+          build: typeof CURRENT_BUILD !== 'undefined' ? CURRENT_BUILD : '', ready: document.readyState,
+          vis: document.visibilityState, online: navigator.onLine, ms: Math.round(performance.now())
+        });
+        writeLog(log);
 
-        const isDev = localStorage.getItem('developer_mode_active') === 'true';
-        const devButton = isDev ? `<button onclick="window.location.href='debug.html'" style="background:#30363d;color:#c9d1d9;border:1px solid #8b949e;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">⚙️ Διαγνωστικά & Αλλαγή Server</button>` : '';
-
-        const div = document.createElement('div');
-        div.id = 'recovery-overlay';
-        div.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#0d1117;color:#e6edf3;z-index:9999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;text-align:center;';
-
-        div.innerHTML = `
-          <div style="max-width:440px;background:#161b22;padding:32px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.6);border:1px solid #30363d;">
-            <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
-            <h2 id="recovery-title" onclick="handleRecoveryTitleTap()" style="margin:0 0 12px 0;color:#ff7b72;font-size:20px;font-weight:600;cursor:pointer;user-select:none;">${_rec.title}</h2>
-            <p style="font-size:14px;color:#8b949e;margin-bottom:24px;line-height:1.5;text-align:left;background:#0d1117;padding:12px;border-radius:6px;border:1px solid #30363d;font-family:monospace;word-break:break-all;">
-              <strong style="color:#ff7b72;">${_rec.err}</strong> ${reason}
-            </p>
-            <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
-              <button id="recovery-reload-btn" onclick="handleRecoveryReload()" style="background:#2188ff;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">${_rec.reload}</button>
-              <button onclick="clearCacheAndReset()" style="background:#da3637;color:white;border:none;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;">${_rec.reset}</button>
-              ${devButton}
-            </div>
-            <div style="font-size:11px;color:#8b949e;">
-              Budget Assistant • build v1901
-            </div>
-          </div>
-        `;
-
-        window.handleRecoveryReload = async function () {
-          const btn = document.getElementById('recovery-reload-btn');
-          if (btn) btn.textContent = _rec.loading;
-          try {
-            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) {
-              const manifestRes = await fetch("https://budget-assistant-pwa.pages.dev/version.json?_t=" + Date.now());
-              const manifest = await manifestRes.json();
-              if (manifest && manifest.url) {
-                const update = await window.Capacitor.Plugins.CapacitorUpdater.download({
-                  url: manifest.url,
-                  version: manifest.version || Date.now().toString(),
-                  checksum: manifest.checksum || undefined,
-                  sessionKey: manifest.sessionKey || manifest.session_key || manifest.ivSessionKey || undefined
-                });
-                await window.Capacitor.Plugins.CapacitorUpdater.set({ id: update.id });
-                if (window.Capacitor.Plugins.CapacitorUpdater.reload) {
-                  await window.Capacitor.Plugins.CapacitorUpdater.reload();
-                  return;
-                }
-              }
-            }
-          } catch (e) {
-            console.error('Recovery reload error:', e);
-          }
-          window.location.reload(true);
-        };
-
-        window.clearCacheAndReset = async function () {
-          if (confirm(_rec.confirm)) {
-            try {
-              if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) {
-                await window.Capacitor.Plugins.CapacitorUpdater.reset();
-              }
-            } catch (e) { }
-            localStorage.clear();
-            if ('serviceWorker' in navigator) {
-              const regs = await navigator.serviceWorker.getRegistrations();
-              for (let r of regs) await r.unregister();
-            }
-            if ('caches' in window) {
-              const keys = await caches.keys();
-              for (let k of keys) await caches.delete(k);
-            }
-            window.location.reload(true);
-          }
-        };
-
-        document.body.appendChild(div);
+        // A web page without its saved copy cannot reload offline (the browser's own
+        // "no internet" page would appear): wait for the connection instead.
+        var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        var savedCopy = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+        if (navigator.onLine === false && !native && !savedCopy) {
+          stopped = true;
+          openingScreen('offline');
+          window.addEventListener('online', reloadNow);
+          return;
+        }
+        // All tries used (or no way to count them): stop here, the user decides.
+        if (!remembered || tries >= RETRY_WAITS.length) {
+          stopped = true;
+          openingScreen('stopped');
+          sendLog();
+          return;
+        }
+        var wait = now ? 30000 : RETRY_WAITS[tries];
+        if (wait) { openingScreen('opening'); sendLog(); }
+        retryTimer = setTimeout(reloadNow, wait);
       };
     })();
 
@@ -252,25 +298,6 @@
         }
       } else {
         devTapTimer = setTimeout(function () { devTaps = 0; }, 2000);
-      }
-    };
-
-    let recTaps = 0;
-    let recTapTimer = null;
-    window.handleRecoveryTitleTap = function () {
-      recTaps++;
-      clearTimeout(recTapTimer);
-      if (recTaps >= 5) {
-        recTaps = 0;
-        const pin = prompt('Εισάγετε τον κωδικό προγραμματιστή (PIN):');
-        if (pin === '2121') {
-          localStorage.setItem('developer_mode_active', 'true');
-          window.location.href = 'debug.html';
-        } else {
-          alert('Μη έγκυρος κωδικός.');
-        }
-      } else {
-        recTapTimer = setTimeout(function () { recTaps = 0; }, 2000);
       }
     };
   </script>
@@ -747,7 +774,7 @@
 <body style="background-color: #181b22; margin: 0; padding: 0; ">
   <!-- Web start-up splash (same look as the Android one): covers the page until the
        saved totals and transactions are drawn, so "€ 0,00" never shows. Removed by
-       window.hideBootSplash() (js/appInitService.js); a timer removes it regardless. -->
+       window.hideBootSplash() (js/appInitService.js) once the app is ready. -->
   <style>
     #web-boot-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse 60% 50% at 50% 45%,#16233a 0%,#0f121a 70%);transition:opacity .3s ease;font-family:Outfit,system-ui,sans-serif;text-align:center}
     #web-boot-splash img{display:block;width:132px;height:auto;margin:0 auto;animation:wbs-in .5s ease both}
@@ -831,7 +858,11 @@
         s.style.opacity = "0";
         setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 340);
       };
-      setTimeout(window.hideBootSplash, 6000);
+      // Slow start: stay until the app is ready instead of showing it empty.
+      setTimeout(function check() {
+        if (window._appLoaded) window.hideBootSplash();
+        else setTimeout(check, 500);
+      }, 6000);
     })();
   </script>
   <script>

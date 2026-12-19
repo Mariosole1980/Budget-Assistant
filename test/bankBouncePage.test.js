@@ -27,7 +27,7 @@ const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 
 function extractBounceBlock() {
   const startMarker = '// 1.5. Mobile In-App Browser OAuth / Open Banking Bounce to Native App';
-  const endMarker = '// 2. Recovery Mode Bootloader';
+  const endMarker = '// 2. Start-up guard';
   const startIdx = indexHtml.indexOf(startMarker);
   assert.notEqual(startIdx, -1, 'bounce block marker not found in index.html');
   const endIdx = indexHtml.indexOf(endMarker, startIdx);

@@ -196,6 +196,10 @@
   }
 
   function _handleAppResumed() {
+    // Left and came back while the app was still loading: nothing to resume yet,
+    // the normal start-up is on its way.
+    if (typeof document !== 'undefined' && !document.body) return;
+
     // FIX (duplicate resume work): Android fires BOTH visibilitychange and the
     // Capacitor appStateChange for a single resume. Everything below is expensive
     // (auto-lock check, modal restore, a fresh realtime WebSocket, the deferred

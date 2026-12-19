@@ -2394,21 +2394,6 @@ window.addEventListener('load', () => {
 
 
 // Handlers for HTML inline onclick attributes
-let _devTapCount = 0;
-let _devTapTimer = null;
-function handleRecoveryTitleTap() {
-  _devTapCount++;
-  clearTimeout(_devTapTimer);
-  _devTapTimer = setTimeout(() => { _devTapCount = 0; }, 3000);
-  if (_devTapCount >= 5) {
-    _devTapCount = 0;
-    const devRow = document.getElementById('hub-row-security');
-    if (devRow) devRow.scrollIntoView({ behavior: 'smooth' });
-    if (typeof showToast === 'function') showToast(state.lang === 'el' ? '🛠️ Λειτουργίες Προγραμματιστή' : '🛠️ Developer Options');
-  }
-}
-window.handleRecoveryTitleTap = handleRecoveryTitleTap;
-
 // ============================================================
 // EXCEL & CSV DATA IMPORT SERVICE
 // Extracted to js/importService.js (Phase 11B Architectural Extraction)

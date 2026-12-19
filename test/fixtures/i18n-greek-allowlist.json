@@ -95,7 +95,6 @@
     "Χονγκ Κονγκ"
   ],
   "index.html#inline": [
-    "<button onclick=\"window.location.href='debug.html'\" style=\"background:#30363d;color:#c9d1d9;border:1px solid #8b949e;padding:12px 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:14px;\">⚙️ Διαγνωστικά & Αλλαγή Server</button>",
     "Εισάγετε τον κωδικό προγραμματιστή (PIN):",
     "Μη έγκυρος κωδικός."
   ],

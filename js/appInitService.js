@@ -6,9 +6,9 @@
  *
  * Encapsulates:
  * - initApp(): Asynchronous bootstrap sequence (platform classes, viewports, i18n, auth, data loading, initial render, web UX hook)
- * - _bootApp(): Resilience boot wrapper with error boundary recovery trigger
+ * - _bootApp(): Boot wrapper: a failed start is retried automatically
  * - installAntiZoomGuard(): Guard preventing unwanted zoom during Android autofill
- * - installHalfInitWatchdog(): 6-second watchdog verifying successful boot completion
+ * - installHalfInitWatchdog(): Watchdog verifying that boot completed once the page has finished loading
  */
 
 (function (root, factory) {
@@ -56,10 +56,9 @@
   async function initApp() {
   // NOTE: _appLoaded is intentionally NOT set to true here at the start.
   // It is set to true only AFTER initApp() completes successfully (see the
-  // end of this function). This keeps the recovery-mode error handler in
-  // index.html armed (it checks `!window._appLoaded`) so that if initApp()
-  // throws partway through, the user is shown the Recovery overlay instead
-  // of being left stuck in a half-initialized broken state (untranslated nav
+  // end of this function). This keeps the start-up guard in index.html armed
+  // (it checks `!window._appLoaded`) so that if initApp() throws partway
+  // through, the app quietly tries again instead of the user being left stuck in a half-initialized broken state (untranslated nav
   // labels, dead tab switching, frozen scroll) with no way out.
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
 
@@ -372,6 +371,7 @@
     });
   });
   window._appLoaded = true;
+  if (typeof window.startupDone === 'function') window.startupDone();
   if (window._startupTimeout) clearTimeout(window._startupTimeout);
   // Back to the tab / settings page the user was on before a language switch reloaded the app.
   if (typeof I18nService !== 'undefined' && typeof I18nService.restoreAfterLanguageReload === 'function') {
@@ -591,10 +591,10 @@
   function _bootApp() {
     return initApp().catch(function (err) {
       console.error('[Boot] initApp() failed:', err);
-      if (typeof window !== 'undefined' && typeof window.showRecoveryMode === 'function') {
+      if (typeof window !== 'undefined' && typeof window.retryStartup === 'function') {
         try {
-          window.showRecoveryMode('App initialization failed: ' + (err && err.message ? err.message : String(err)));
-        } catch (e) { /* recovery overlay itself failed; nothing more we can do */ }
+          window.retryStartup('App initialization failed: ' + (err && err.message ? err.message : String(err)));
+        } catch (e) { /* nothing more we can do */ }
       }
     });
   }
@@ -622,26 +622,22 @@
 
   function installHalfInitWatchdog() {
     if (typeof window === 'undefined' || typeof setTimeout !== 'function') return;
+    // Count from DOMContentLoaded (when initApp runs), not from here: on a slow phone
+    // or connection the remaining scripts can take longer than 6 s to load, and that
+    // is a slow start, not a broken app. A page that never finishes loading is
+    // caught by the start-up timeout in index.html.
+    if (typeof document !== 'undefined' && document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', armHalfInitWatchdog, { once: true });
+    } else {
+      armHalfInitWatchdog();
+    }
+  }
+
+  function armHalfInitWatchdog() {
     setTimeout(function () {
       if (window._appLoaded) return;
-      if (typeof document === 'undefined') return;
-      if (document.getElementById('recovery-overlay')) return;
-      var authOverlay = document.getElementById('auth-overlay');
-      if (authOverlay && authOverlay.style.display !== 'none') return;
-
-      var accountsNav = document.querySelector('#tab-nav-accounts span[data-i18n="nav_accounts"]');
-      if (accountsNav) {
-        var text = (accountsNav.textContent || '').trim();
-        var isFallback = (text === 'Λογαριασμοί' || text === 'Accounts');
-        if (isFallback) {
-          console.error('[Watchdog] App left in half-initialized state (nav not translated). Triggering recovery.');
-          if (typeof window.showRecoveryMode === 'function') {
-            try {
-              window.showRecoveryMode('App did not finish initializing (nav labels not applied). Please reload.');
-            } catch (e) { /* ignore */ }
-          }
-        }
-      }
+      console.error('[Watchdog] The page loaded but the app did not start. Trying again.');
+      if (typeof window.retryStartup === 'function') window.retryStartup('initApp did not finish');
     }, 6000);
   }
 

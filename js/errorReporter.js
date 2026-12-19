@@ -65,14 +65,9 @@
     return String(stack || '').split('\n').slice(0, 8).join('\n').slice(0, 2000);
   }
 
-  function report(info) {
+  // Resolves true only when the server answered that it got the report.
+  function send(info) {
     try {
-      if (!info || !info.message) return false;
-      if (sent >= MAX_PER_SESSION) return false;
-      var key = String(info.message).slice(0, 200) + '|' + (info.source || '') + ':' + (info.line || '');
-      if (seen[key]) return false;
-      seen[key] = true;
-      sent++;
       var headers = { 'Content-Type': 'application/json' };
       var token = accessToken();
       if (token) headers.Authorization = 'Bearer ' + token;
@@ -84,9 +79,21 @@
         appVersion: appVersion(),
         platform: platform()
       });
-      if (typeof fetch === 'function') {
-        fetch(apiUrl('/api/client-error'), { method: 'POST', headers: headers, body: body, keepalive: true }).catch(function () {});
-      }
+      if (typeof fetch !== 'function') return Promise.resolve(false);
+      return fetch(apiUrl('/api/client-error'), { method: 'POST', headers: headers, body: body, keepalive: true })
+        .then(function (r) { return !!(r && r.ok); }, function () { return false; });
+    } catch (_) { return Promise.resolve(false); }
+  }
+
+  function report(info) {
+    try {
+      if (!info || !info.message) return false;
+      if (sent >= MAX_PER_SESSION) return false;
+      var key = String(info.message).slice(0, 200) + '|' + (info.source || '') + ':' + (info.line || '');
+      if (seen[key]) return false;
+      seen[key] = true;
+      sent++;
+      send(info);
       return true;
     } catch (_) { return false; }
   }
@@ -120,5 +127,5 @@
 
   function _resetForTests() { sent = 0; seen = {}; }
 
-  return { install: install, report: report, fromErrorEvent: fromErrorEvent, fromRejection: fromRejection, _resetForTests: _resetForTests };
+  return { install: install, report: report, send: send, fromErrorEvent: fromErrorEvent, fromRejection: fromRejection, _resetForTests: _resetForTests };
 });
