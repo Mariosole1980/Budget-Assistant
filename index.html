@@ -3379,7 +3379,7 @@
           </div>
 
           <!-- SUBSCREEN: Legal & Account -->
-          <div id="subscreen-legal" class="subscreen-section"
+          <div id="subscreen-legal" class="subscreen-section grouped-cards"
             style="display:none; flex-direction:column; gap:12px; padding-bottom:20px;">
 
             <!-- Grouped cards, same look as the More tab (style.css: ACCOUNT & LEGAL) -->
@@ -6926,162 +6926,101 @@
         </div>
         <!-- MODAL: YEAR-END FORECAST & SAVINGS RUNWAY DETAILS -->
         <div id="forecast-details-modal" class="modal-overlay" style="z-index: 10008;">
-          <div class="modal-content"
-            style="max-width: 440px; max-height: 85vh; display: flex; flex-direction: column; border-radius: 24px; background: var(--bg-card); border: 1px solid var(--border); padding: 0; overflow: hidden;">
-            <div class="modal-header"
-              style="border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; background: var(--overlay-010);">
-              <h3 class="modal-title"
-                style="font-weight: 800; color: var(--text-primary); font-size: 15px; text-transform: uppercase; letter-spacing: 0.5px;"
-                data-i18n="forecast_modal_title">🛡️ Στόχος Αποταμίευσης &amp; Μαξιλάρι</h3>
-              <span class="modal-close" onclick="closeModal('forecast-details-modal')"
-                style="cursor: pointer; font-size: 24px; color: var(--text-secondary); font-weight: 300; line-height: 1;">&times;</span>
+          <div class="modal-content sg-sheet">
+            <div class="sg-head">
+              <span class="sg-head-icon"><i class="fa-solid fa-shield-halved"></i></span>
+              <h3 class="modal-title" data-i18n="forecast_modal_title">Στόχος Αποταμίευσης &amp; Μαξιλάρι</h3>
+              <button type="button" class="sg-close" data-i18n-title="btn_close" title="Κλείσιμο"
+                onclick="closeModal('forecast-details-modal')">✕</button>
             </div>
 
-            <div class="modal-body"
-              style="padding: 20px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: rgba(0, 0, 0, 0.1);">
-
-              <!-- Annual Target Input -->
-              <div
-                style="background: var(--overlay-020); padding: 16px; border-radius: 16px; border: 1px solid var(--overlay-060); display: flex; flex-direction: column; gap: 10px;">
-                <h4
-                  style="margin: 0; font-size: 13px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;"
-                  data-i18n="forecast_target_title">ΠΡΟΣΩΠΙΚΟΣ ΣΤΟΧΟΣ ΑΠΟΤΑΜΙΕΥΣΗΣ</h4>
-                <div style="display: flex; gap: 8px; width: 100%; box-sizing: border-box; align-items: center;">
-                  <input type="number" id="forecast-target-input"
-                    style="flex: 1; min-width: 0; padding: 10px 14px; border-radius: 12px; background: var(--overlay-030); border: 1px solid var(--border); color: var(--text-primary); outline: none; font-family: 'Outfit', sans-serif; font-size: 14px; box-sizing: border-box;"
-                    placeholder="e.g. 5000">
-                  <button type="button" onclick="saveCustomSavingsTarget()"
-                    style="flex-shrink: 0; padding: 10px 16px; border-radius: 12px; background: var(--accent); color: white; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 0.2s; box-sizing: border-box;"
-                    data-i18n="forecast_target_save_btn">Αποθήκευση</button>
+            <!-- Filled by renderSavingsGoalModal() in js/accountsView.js -->
+            <div class="modal-body sg-body grouped-cards">
+              <div class="settings-group-heading" data-i18n="forecast_target_title">ΠΡΟΣΩΠΙΚΟΣ ΣΤΟΧΟΣ ΑΠΟΤΑΜΙΕΥΣΗΣ</div>
+              <div class="settings-group-card sg-pad">
+                <div class="sg-total">
+                  <b id="forecast-saved-val">—</b>
+                  <span id="forecast-target-val"></span>
+                  <strong id="forecast-goal-pct"></strong>
                 </div>
-                <div id="forecast-required-monthly-container"
-                  style="font-size: 11.5px; color: var(--text-secondary); opacity: 0.85; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 8px;">
-                  <span data-i18n="forecast_required_monthly_label">Απαιτούμενη Μηνιαία Αποταμίευση:</span>
-                  <span id="forecast-required-monthly-val"
-                    style="font-weight: 700; color: var(--accent); font-family: 'Outfit';">—</span>
+                <span class="sg-bar sg-bar-goal"><i id="forecast-goal-bar"></i></span>
+                <div class="sg-form">
+                  <input type="number" id="forecast-target-input" inputmode="decimal" min="0" placeholder="5000">
+                  <button type="button" onclick="saveCustomSavingsTarget()" data-i18n="forecast_target_save_btn">Αποθήκευση</button>
                 </div>
-                <div id="forecast-goal-timeline-container"
-                  style="font-size: 11.5px; color: var(--text-secondary); opacity: 0.85; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.04); padding-top: 6px;">
-                  <span data-i18n="forecast_goal_timeline_label">Εκτιμώμενος Χρόνος Επίτευξης:</span>
-                  <span id="forecast-goal-timeline-val"
-                    style="font-weight: 700; color: var(--text-primary); font-family: 'Outfit';">—</span>
+                <div class="sg-row">
+                  <span><span data-i18n="forecast_required_monthly_label">Απαιτούμενη Μηνιαία Αποταμίευση:</span></span>
+                  <b id="forecast-required-monthly-val" class="accent">—</b>
+                </div>
+                <div class="sg-row">
+                  <span><span data-i18n="forecast_goal_timeline_label">Εκτιμώμενος Χρόνος Επίτευξης:</span></span>
+                  <b id="forecast-goal-timeline-val" class="">—</b>
                 </div>
               </div>
 
-              <!-- 4 Milestones Ladder -->
-              <div
-                style="background: var(--overlay-020); padding: 16px; border-radius: 16px; border: 1px solid var(--overlay-060); display: flex; flex-direction: column; gap: 10px;">
-                <h4 data-i18n="ui_4_safety_steps"
-                  style="margin: 0; font-size: 13px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;">
-                  🏆 ΤΑ 4 ΣΚΑΛΟΠΑΤΙΑ ΑΣΦΑΛΕΙΑΣ
-                </h4>
-                <div id="milestones-ladder-list" class="milestone-ladder-container">
-                  <!-- Level 1 -->
-                  <div class="milestone-step-card" id="milestone-step-1">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                      <span style="font-size: 18px;" id="milestone-step-1-icon">🚨</span>
-                      <div>
-                        <div data-i18n="ui_level1" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 1: Ταμείο Ανάγκης</div>
-                        <div data-i18n="ui_level1_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-1-desc">3 Μήνες Βασικών Εξόδων</div>
-                      </div>
-                    </div>
-                    <span class="milestone-step-badge" id="milestone-step-1-badge">--</span>
+              <div class="settings-group-heading" data-i18n="ui_4_safety_steps">ΤΑ 4 ΣΚΑΛΟΠΑΤΙΑ ΑΣΦΑΛΕΙΑΣ</div>
+              <div class="settings-group-card" id="milestones-ladder-list">
+                <div class="milestone-step-card" id="milestone-step-1">
+                  <span class="milestone-step-dot" id="milestone-step-1-dot">1</span>
+                  <div class="milestone-step-text">
+                    <b data-i18n="ui_level1">Επίπεδο 1: Ταμείο Ανάγκης</b>
+                    <small data-i18n="ui_level1_desc">3 Μήνες Βασικών Εξόδων</small>
+                    <span class="sg-bar milestone-step-bar"><i id="milestone-step-1-bar"></i></span>
                   </div>
-
-                  <!-- Level 2 -->
-                  <div class="milestone-step-card" id="milestone-step-2">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                      <span style="font-size: 18px;" id="milestone-step-2-icon">🛡️</span>
-                      <div>
-                        <div data-i18n="ui_level2" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 2: Ισχυρό Μαξιλάρι</div>
-                        <div data-i18n="ui_level2_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-2-desc">6 Μήνες Τρέχουσας Ζωής</div>
-                      </div>
-                    </div>
-                    <span class="milestone-step-badge" id="milestone-step-2-badge">--</span>
+                  <span class="milestone-step-badge" id="milestone-step-1-badge">--</span>
+                </div>
+                <div class="milestone-step-card" id="milestone-step-2">
+                  <span class="milestone-step-dot" id="milestone-step-2-dot">2</span>
+                  <div class="milestone-step-text">
+                    <b data-i18n="ui_level2">Επίπεδο 2: Ισχυρό Μαξιλάρι</b>
+                    <small data-i18n="ui_level2_desc">6 Μήνες Τρέχουσας Ζωής</small>
+                    <span class="sg-bar milestone-step-bar"><i id="milestone-step-2-bar"></i></span>
                   </div>
-
-                  <!-- Level 3 -->
-                  <div class="milestone-step-card" id="milestone-step-3">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                      <span style="font-size: 18px;" id="milestone-step-3-icon">🚀</span>
-                      <div>
-                        <div data-i18n="ui_level3" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 3: 1 Έτος Ελευθερίας</div>
-                        <div data-i18n="ui_level3_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-3-desc">12 Μήνες Ανεξαρτησίας</div>
-                      </div>
-                    </div>
-                    <span class="milestone-step-badge" id="milestone-step-3-badge">--</span>
+                  <span class="milestone-step-badge" id="milestone-step-2-badge">--</span>
+                </div>
+                <div class="milestone-step-card" id="milestone-step-3">
+                  <span class="milestone-step-dot" id="milestone-step-3-dot">3</span>
+                  <div class="milestone-step-text">
+                    <b data-i18n="ui_level3">Επίπεδο 3: 1 Έτος Ελευθερίας</b>
+                    <small data-i18n="ui_level3_desc">12 Μήνες Ανεξαρτησίας</small>
+                    <span class="sg-bar milestone-step-bar"><i id="milestone-step-3-bar"></i></span>
                   </div>
-
-                  <!-- Level 4 -->
-                  <div class="milestone-step-card" id="milestone-step-4">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                      <span style="font-size: 18px;" id="milestone-step-4-icon">👑</span>
-                      <div>
-                        <div data-i18n="ui_level4" style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Επίπεδο 4: Πλήρης Αυτονομία</div>
-                        <div data-i18n="ui_level4_desc" style="font-size: 10.5px; color: var(--text-secondary);" id="milestone-step-4-desc">&gt; 12 Μήνες &amp; Παθητική Κάλυψη</div>
-                      </div>
-                    </div>
-                    <span class="milestone-step-badge" id="milestone-step-4-badge">--</span>
+                  <span class="milestone-step-badge" id="milestone-step-3-badge">--</span>
+                </div>
+                <div class="milestone-step-card" id="milestone-step-4">
+                  <span class="milestone-step-dot" id="milestone-step-4-dot">4</span>
+                  <div class="milestone-step-text">
+                    <b data-i18n="ui_level4">Επίπεδο 4: Πλήρης Αυτονομία</b>
+                    <small data-i18n="ui_level4_desc">&gt; 12 Μήνες &amp; Παθητική Κάλυψη</small>
+                    <span class="sg-bar milestone-step-bar"><i id="milestone-step-4-bar"></i></span>
                   </div>
+                  <span class="milestone-step-badge" id="milestone-step-4-badge">--</span>
                 </div>
               </div>
 
-              <!-- Current Status Card -->
-              <div
-                style="background: var(--overlay-020); padding: 16px; border-radius: 16px; border: 1px solid var(--overlay-060);">
-                <h4
-                  style="margin-top: 0; margin-bottom: 10px; font-size: 13px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;"
-                  data-i18n="forecast_current_status_title">Τρέχουσα Πορεία</h4>
-                <p id="forecast-modal-explanation"
-                  style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; margin: 0;"></p>
+              <div class="settings-group-heading" data-i18n="forecast_current_status_title">Τρέχουσα Πορεία</div>
+              <div class="settings-group-card sg-pad">
+                <p id="forecast-modal-explanation" class="sg-text"></p>
               </div>
 
-              <!-- Projection Scenarios Card -->
-              <div
-                style="background: var(--overlay-020); padding: 16px; border-radius: 16px; border: 1px solid var(--overlay-060); display: flex; flex-direction: column; gap: 12px;">
-                <h4
-                  style="margin: 0; font-size: 13px; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.5px;"
-                  data-i18n="forecast_scenarios_title">🔮 ΣΕΝΑΡΙΑ ΕΞΕΛΙΞΗΣ (ΕΩΣ ΔΕΚΕΜΒΡΙΟ)</h4>
-
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                  <!-- Best Case -->
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #66bb6a;"></span>
-                      <span style="font-size: 12.5px; color: var(--text-secondary);"
-                        data-i18n="forecast_best_case">Βέλτιστο
-                        Σενάριο (-15% έξοδα):</span>
-                    </div>
-                    <span id="forecast-best-val"
-                      style="font-weight: 700; color: #66bb6a; font-family: 'Outfit';">-</span>
-                  </div>
-
-                  <!-- Expected Case -->
-                  <div
-                    style="display: flex; justify-content: space-between; align-items: center; background: var(--overlay-020); padding: 6px 8px; border-radius: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <span
-                        style="width: 8px; height: 8px; border-radius: 50%; background: var(--blue-positive);"></span>
-                      <span style="font-size: 12.5px; color: var(--text-primary); font-weight: 600;"
-                        data-i18n="forecast_expected_case">Αναμενόμενο (Τρέχουσα πορεία):</span>
-                    </div>
-                    <span id="forecast-expected-val"
-                      style="font-weight: 700; color: var(--blue-positive); font-family: 'Outfit';">-</span>
-                  </div>
-
-                  <!-- Worst Case -->
-                  <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #ff5b5b;"></span>
-                      <span style="font-size: 12.5px; color: var(--text-secondary);"
-                        data-i18n="forecast_worst_case">Απαισιόδοξο Σενάριο (+15% έξοδα):</span>
-                    </div>
-                    <span id="forecast-worst-val"
-                      style="font-weight: 700; color: #ff5b5b; font-family: 'Outfit';">-</span>
-                  </div>
+              <!-- Hidden in December: nothing is left to project -->
+              <div id="forecast-scenarios">
+                <div class="settings-group-heading" data-i18n="forecast_scenarios_title">ΣΕΝΑΡΙΑ ΕΞΕΛΙΞΗΣ (ΕΩΣ ΔΕΚΕΜΒΡΙΟ)</div>
+                <div class="settings-group-card sg-pad">
+                <div class="sg-row">
+                  <span><i class="sg-dot good"></i><span data-i18n="forecast_best_case">Βέλτιστο Σενάριο (-15% έξοδα):</span></span>
+                  <b id="forecast-best-val" class="good">—</b>
+                </div>
+                <div class="sg-row">
+                  <span><i class="sg-dot accent"></i><span data-i18n="forecast_expected_case">Αναμενόμενο (Τρέχουσα πορεία):</span></span>
+                  <b id="forecast-expected-val" class="accent">—</b>
+                </div>
+                <div class="sg-row">
+                  <span><i class="sg-dot bad"></i><span data-i18n="forecast_worst_case">Απαισιόδοξο Σενάριο (+15% έξοδα):</span></span>
+                  <b id="forecast-worst-val" class="bad">—</b>
+                </div>
                 </div>
               </div>
-
             </div>
           </div>
         </div>

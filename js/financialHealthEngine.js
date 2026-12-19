@@ -291,6 +291,8 @@ function calculateForecasting(transactions, hasHistoricalData) {
         isYearEnd: true,
         isNewUser: true,
         actualSavings: currentYearSavings,
+        currentYearSavings: currentYearSavings,
+        avgMonthlySavings: currentYearSavings / 12,
         projectedSavings: juneForecastProjection,
         diff: currentYearSavings - juneForecastProjection,
         message: msg
@@ -328,6 +330,8 @@ function calculateForecasting(transactions, hasHistoricalData) {
         isYearEnd: true,
         isNewUser: false,
         actualSavings: currentYearSavings,
+        currentYearSavings: currentYearSavings,
+        avgMonthlySavings: currentYearSavings / 12,
         prevYearSavings: prevYearSavings,
         pctDiff: pctDiff,
         message: msg

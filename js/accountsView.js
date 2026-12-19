@@ -229,6 +229,100 @@ function renderFhsModal(fhs, srcCurrency) {
     ${how}`;
 }
 
+// Savings goal numbers. December counts as one month left, so the sheet keeps
+// showing real amounts until the year closes. All amounts in display currency.
+function computeSavingsGoal(d) {
+  const remaining = Math.max(0, d.target - d.saved);
+  const pct = d.target > 0 && d.saved > 0 ? Math.min(100, Math.round((d.saved / d.target) * 100)) : 0;
+  const monthsLeft = Math.max(1, 11 - d.month);
+  return {
+    pct: remaining > 0 ? Math.min(99, pct) : pct,
+    requiredMonthly: remaining / monthsLeft,
+    achieved: d.target > 0 && remaining <= 0,
+    monthsNeeded: remaining > 0 && d.avgMonthly > 0 ? remaining / d.avgMonthly : null
+  };
+}
+
+// Fills the "Savings Goal & Runway" sheet (#forecast-details-modal).
+function renderSavingsGoalModal(d) {
+  const el = state.lang === 'el';
+  const $ = (id) => document.getElementById(id);
+  const put = (id, text) => { const n = $(id); if (n) n.textContent = text; };
+  const width = (id, pct) => { const n = $(id); if (n) n.style.width = `${pct}%`; };
+  const money = (v) => `${getCurrencySymbol()}\u00a0${formatCurrency(v)}`;
+  const goal = computeSavingsGoal(d);
+
+  put('forecast-saved-val', money(d.saved));
+  put('forecast-target-val', `/ ${money(d.target)}`);
+  put('forecast-goal-pct', `${goal.pct}%`);
+  width('forecast-goal-bar', goal.pct);
+
+  const input = $('forecast-target-input');
+  if (input && !input.matches(':focus')) input.value = Math.round(d.target);
+
+  put('forecast-required-monthly-val', money(goal.requiredMonthly));
+  const timeline = $('forecast-goal-timeline-val');
+  if (timeline) {
+    if (goal.achieved) {
+      timeline.textContent = el ? 'Επιτεύχθηκε!' : 'Achieved!';
+      timeline.className = 'good';
+    } else if (goal.monthsNeeded == null) {
+      timeline.textContent = el ? 'Μη εφικτό (Έλλειμμα)' : 'Not feasible (Deficit)';
+      timeline.className = 'bad';
+    } else {
+      const months = goal.monthsNeeded.toLocaleString(el ? 'el-GR' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      timeline.textContent = goal.monthsNeeded <= 1
+        ? (el ? 'Λιγότερο από 1 μήνα' : 'Less than 1 month')
+        : `${months} ${el ? 'μήνες' : 'months'}`;
+      timeline.className = '';
+    }
+  }
+
+  const explanation = $('forecast-modal-explanation');
+  if (explanation) {
+    const b = (text) => `<strong>${text}</strong>`;
+    const rate = b(`${money(d.avgMonthly)} / ${el ? 'μήνα' : 'month'}`);
+    if (!d.scenarios) {
+      explanation.innerHTML = el
+        ? `Έχετε αποταμιεύσει ${b(money(d.saved))} φέτος, κατά μέσο όρο ${rate}.<br>Η χρονιά κλείνει στις 31 Δεκεμβρίου.`
+        : `You have saved ${b(money(d.saved))} this year, ${rate} on average.<br>The year closes on 31 December.`;
+    } else {
+      const projected = b(money(d.scenarios.expected));
+      explanation.innerHTML = el
+        ? `Έχετε αποταμιεύσει ${b(money(d.saved))} κατά τους πρώτους ${b(d.month + 1)} μήνες του έτους.<br>Με βάση τον τρέχοντα μέσο ρυθμό σας (${rate}), η προβλεπόμενη αποταμίευση για το τέλος του έτους είναι ${projected}.`
+        : `You have saved ${b(money(d.saved))} during the first ${b(d.month + 1)} months of the year.<br>Based on your current average rate (${rate}), the projected savings for the end of the year is ${projected}.`;
+    }
+  }
+
+  const scenarios = $('forecast-scenarios');
+  if (scenarios) scenarios.hidden = !d.scenarios;
+  if (d.scenarios) {
+    put('forecast-best-val', money(d.scenarios.best));
+    put('forecast-expected-val', money(d.scenarios.expected));
+    put('forecast-worst-val', money(d.scenarios.worst));
+  }
+
+  // The four steps: months of runway where each one opens and completes.
+  [[0, 3], [3, 6], [6, 12], [12, 24]].forEach(([from, to], i) => {
+    const n = i + 1;
+    const card = $(`milestone-step-${n}`);
+    if (!card) return;
+    const status = d.runwayMonths >= to ? 'achieved' : (d.runwayMonths >= from ? 'active' : 'locked');
+    // Never "100%" before the step is really complete.
+    const pct = Math.max(0, Math.min(99, Math.round((d.runwayMonths / to) * 100)));
+    card.className = `milestone-step-card ${status}`;
+    const dot = $(`milestone-step-${n}-dot`);
+    if (dot) {
+      if (status === 'active') dot.textContent = n;
+      else dot.innerHTML = `<i class="fa-solid ${status === 'achieved' ? 'fa-check' : 'fa-lock'}"></i>`;
+    }
+    width(`milestone-step-${n}-bar`, pct);
+    put(`milestone-step-${n}-badge`, status === 'achieved' ? '100%'
+      : status === 'locked' ? ''
+        : (n === 4 ? (el ? 'Σε εξέλιξη' : 'In progress') : `${pct}%`));
+  });
+}
+
 function renderAccountsTab() {
   const assetsEl = document.getElementById('accounts-assets-list');
   const liabEl = document.getElementById('accounts-liabilities-list');
@@ -771,63 +865,6 @@ function renderAccountsTab() {
       if (projectedValEl) {
         projectedValEl.textContent = formatDisplayAmount(forecast.projectedSavings, fhsSourceCurrency);
       }
-
-      // Update forecasting modal elements dynamically
-      const explanationEl = document.getElementById('forecast-modal-explanation');
-      if (explanationEl) {
-        const roundedSavings = Math.round(forecast.currentYearSavings);
-        const roundedRate = Math.round(forecast.avgMonthlySavings);
-        const roundedProj = Math.round(forecast.projectedSavings);
-        const elapsed = currentMonth + 1;
-        if (state.lang === 'el') {
-          explanationEl.innerHTML = `Έχετε αποταμιεύσει <strong>${formatDisplayAmount(roundedSavings, fhsSourceCurrency)}</strong> κατά τους πρώτους <strong>${elapsed}</strong> μήνες του έτους.<br><br>Με βάση τον τρέχοντα μέσο ρυθμό σας (<strong>${formatDisplayAmount(roundedRate, fhsSourceCurrency)} / μήνα</strong>), η προβλεπόμενη αποταμίευση για το τέλος του έτους είναι <strong>${formatDisplayAmount(roundedProj, fhsSourceCurrency)}</strong>.`;
-        } else {
-          explanationEl.innerHTML = `You have saved <strong>${formatDisplayAmount(roundedSavings, fhsSourceCurrency)}</strong> during the first <strong>${elapsed}</strong> months of the year.<br><br>Based on your current average rate (<strong>${formatDisplayAmount(roundedRate, fhsSourceCurrency)} / month</strong>), the projected savings for the end of the year is <strong>${formatDisplayAmount(roundedProj, fhsSourceCurrency)}</strong>.`;
-        }
-      }
-
-      // Update Scenarios
-      const bestValEl = document.getElementById('forecast-best-val');
-      const expectedValEl = document.getElementById('forecast-expected-val');
-      const worstValEl = document.getElementById('forecast-worst-val');
-
-      if (bestValEl) bestValEl.textContent = formatDisplayAmount(forecast.bestCaseSavings, fhsSourceCurrency);
-      if (expectedValEl) expectedValEl.textContent = formatDisplayAmount(forecast.projectedSavings, fhsSourceCurrency);
-      if (worstValEl) worstValEl.textContent = formatDisplayAmount(forecast.worstCaseSavings, fhsSourceCurrency);
-
-      const targetInputEl = document.getElementById('forecast-target-input');
-      if (targetInputEl && !targetInputEl.matches(':focus')) {
-        targetInputEl.value = Math.round(targetSavings);
-      }
-
-      const remainingTarget = targetSavings - overallNet;
-
-      const requiredMonthlyValEl = document.getElementById('forecast-required-monthly-val');
-      if (requiredMonthlyValEl) {
-        const remainingMonths = 12 - (currentMonth + 1);
-        const requiredMonthly = remainingTarget > 0 && remainingMonths > 0 ? (remainingTarget / remainingMonths) : 0;
-        requiredMonthlyValEl.textContent = formatDisplayAmount(requiredMonthly);
-      }
-
-      // Update Goal Timeline
-      const timelineValEl = document.getElementById('forecast-goal-timeline-val');
-      if (timelineValEl) {
-        if (remainingTarget <= 0) {
-          timelineValEl.textContent = state.lang === 'el' ? 'Επιτεύχθηκε! 🎉' : 'Achieved! 🎉';
-          timelineValEl.style.color = '#66bb6a';
-        } else if (forecast.avgMonthlySavings <= 0) {
-          timelineValEl.textContent = state.lang === 'el' ? 'Μη εφικτό (Έλλειμμα)' : 'Not feasible (Deficit)';
-          timelineValEl.style.color = '#ff5b5b';
-        } else {
-          const monthsNeeded = remainingTarget / forecast.avgMonthlySavings;
-          timelineValEl.style.color = 'var(--text-primary)';
-          if (monthsNeeded <= 1) {
-            timelineValEl.textContent = state.lang === 'el' ? 'Λιγότερο από 1 μήνα' : 'Less than 1 month';
-          } else {
-            timelineValEl.textContent = state.lang === 'el' ? `${monthsNeeded.toFixed(1)} μήνες` : `${monthsNeeded.toFixed(1)} months`;
-          }
-        }
-      }
     }
   }
 
@@ -1019,66 +1056,24 @@ function renderAccountsTab() {
     if (runwayMilestoneStatus) runwayMilestoneStatus.textContent = mStatus;
   }
 
-  // Update Milestones Ladder in Modal
-  const m1Card = document.getElementById('milestone-step-1');
-  const m1Badge = document.getElementById('milestone-step-1-badge');
-  const m2Card = document.getElementById('milestone-step-2');
-  const m2Badge = document.getElementById('milestone-step-2-badge');
-  const m3Card = document.getElementById('milestone-step-3');
-  const m3Badge = document.getElementById('milestone-step-3-badge');
-  const m4Card = document.getElementById('milestone-step-4');
-  const m4Badge = document.getElementById('milestone-step-4-badge');
-
-  const curMonths = fhs.lifestyleRunway || 0;
-
-  if (m1Card && m1Badge) {
-    if (curMonths >= 3) {
-      m1Card.className = 'milestone-step-card achieved';
-      m1Badge.textContent = '100% ✓';
-    } else {
-      m1Card.className = 'milestone-step-card active';
-      m1Badge.textContent = `${Math.min(100, Math.round((curMonths / 3) * 100))}% ⏳`;
+  // The sheet always speaks about the running year, also while the overview
+  // shows an older one.
+  const toDisplay = (v) => {
+    const shown = displayAmountInDisplayCurrency(v, fhsSourceCurrency);
+    return shown != null ? shown : v;
+  };
+  renderSavingsGoalModal({
+    saved: isHistoricalYear ? toDisplay(forecast.currentYearSavings) : overallNet,
+    target: targetSavings,
+    avgMonthly: toDisplay(forecast.avgMonthlySavings),
+    month: currentMonth,
+    runwayMonths: fhs.lifestyleRunway || 0,
+    scenarios: forecast.isYearEnd ? null : {
+      best: toDisplay(forecast.bestCaseSavings),
+      expected: toDisplay(forecast.projectedSavings),
+      worst: toDisplay(forecast.worstCaseSavings)
     }
-  }
-
-  if (m2Card && m2Badge) {
-    if (curMonths >= 6) {
-      m2Card.className = 'milestone-step-card achieved';
-      m2Badge.textContent = '100% ✓';
-    } else if (curMonths >= 3) {
-      m2Card.className = 'milestone-step-card active';
-      m2Badge.textContent = `${Math.min(100, Math.round((curMonths / 6) * 100))}% ⏳`;
-    } else {
-      m2Card.className = 'milestone-step-card locked';
-      m2Badge.textContent = state.lang === 'el' ? 'Κλειδωμένο 🔒' : 'Locked 🔒';
-    }
-  }
-
-  if (m3Card && m3Badge) {
-    if (curMonths >= 12) {
-      m3Card.className = 'milestone-step-card achieved';
-      m3Badge.textContent = '100% ✓';
-    } else if (curMonths >= 6) {
-      m3Card.className = 'milestone-step-card active';
-      m3Badge.textContent = `${Math.min(100, Math.round((curMonths / 12) * 100))}% ⏳`;
-    } else {
-      m3Card.className = 'milestone-step-card locked';
-      m3Badge.textContent = state.lang === 'el' ? 'Κλειδωμένο 🔒' : 'Locked 🔒';
-    }
-  }
-
-  if (m4Card && m4Badge) {
-    if (curMonths >= 24) {
-      m4Card.className = 'milestone-step-card achieved';
-      m4Badge.textContent = '100% ✓';
-    } else if (curMonths >= 12) {
-      m4Card.className = 'milestone-step-card active';
-      m4Badge.textContent = state.lang === 'el' ? 'Σε εξέλιξη ⏳' : 'In progress ⏳';
-    } else {
-      m4Card.className = 'milestone-step-card locked';
-      m4Badge.textContent = state.lang === 'el' ? 'Κλειδωμένο 🔒' : 'Locked 🔒';
-    }
-  }
+  });
 
   const icons = { cash: '💵', bank: '🏦', card: '💳' };
 
@@ -1311,6 +1306,7 @@ function renderAccountsTab() {
   window.renderAccountsTab = renderAccountsTab;
 
   return {
-    renderAccountsTab: renderAccountsTab
+    renderAccountsTab: renderAccountsTab,
+    computeSavingsGoal: computeSavingsGoal
   };
 }));

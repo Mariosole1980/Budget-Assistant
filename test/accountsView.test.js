@@ -84,3 +84,22 @@ test('AccountsView.renderAccountsTab executes without throwing', () => {
     AccountsView.renderAccountsTab();
   });
 });
+
+test('Savings goal: December still shows what is missing, as one month left', () => {
+  const g = AccountsView.computeSavingsGoal({ saved: 17575.34, target: 20000, avgMonthly: 1464.61, month: 11 });
+  assert.strictEqual(g.pct, 88);
+  assert.ok(Math.abs(g.requiredMonthly - 2424.66) < 0.01);
+  assert.ok(Math.abs(g.monthsNeeded - 1.655) < 0.01);
+  assert.strictEqual(g.achieved, false);
+});
+
+test('Savings goal: other months, reached goal, deficit and no 100% before the end', () => {
+  const sep = AccountsView.computeSavingsGoal({ saved: 14000, target: 20000, avgMonthly: 1500, month: 8 });
+  assert.strictEqual(sep.requiredMonthly, 2000);
+  assert.strictEqual(sep.monthsNeeded, 4);
+  const done = AccountsView.computeSavingsGoal({ saved: 21000, target: 20000, avgMonthly: 1500, month: 11 });
+  assert.deepStrictEqual([done.pct, done.requiredMonthly, done.achieved], [100, 0, true]);
+  const minus = AccountsView.computeSavingsGoal({ saved: -300, target: 1000, avgMonthly: -25, month: 5 });
+  assert.deepStrictEqual([minus.pct, minus.monthsNeeded], [0, null]);
+  assert.strictEqual(AccountsView.computeSavingsGoal({ saved: 9990, target: 10000, avgMonthly: 800, month: 11 }).pct, 99);
+});
