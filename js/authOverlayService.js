@@ -260,6 +260,8 @@ window.openAuthWithDiagnostics = openAuthWithDiagnostics;
 })();
 
 function showAuthOverlay() {
+  // Signing in happens in the real app, not inside the throw-away demo.
+  if (typeof window !== 'undefined' && window.__baDemo === true) { window.location.href = '/app'; return; }
   try {
     _authOverlayUserRequested = true; window._authOverlayUserRequested = true;
     if (typeof hideLockScreen === 'function') {

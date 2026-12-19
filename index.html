@@ -10,6 +10,8 @@
     content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
   <meta name="google-signin-client_id"
     content="331220079759-nrguc2ujof9u9mqhbn2mouhpga2iniqj.apps.googleusercontent.com">
+  <!-- First of all scripts: the demo must never reach the real storage -->
+  <script src="js/demoSandbox.js"></script>
   <script>
     window._pageLoadTimestamp = Date.now();
     // LAUNCH-WINDOW-DONE TIMESTAMP (native Android): set by MainActivity the
@@ -390,7 +392,7 @@
               (typeof window.Capacitor.isNativePlatform === 'function'
                 ? window.Capacitor.isNativePlatform()
                 : !!window.Capacitor.isNativePlatform);
-            if (isNative) {
+            if (isNative || window.__baDemo) {
               return;
             }
             try {
@@ -506,7 +508,7 @@
                         newWorker.postMessage({ type: 'SKIP_WAITING' });
                       }
                       if (newWorker.state === 'activated' && !window._initialDataLoaded) {
-                        window.location.href = window.location.href.split('?')[0] + '?_sw=' + Date.now();
+                        window.location.href = window.location.href.split('?')[0] + (window.__baDemo ? '?demo=true&' : '?') + '_sw=' + Date.now();
                       }
                     });
                   }
@@ -524,7 +526,7 @@
             // Listen for NEW_VERSION_AVAILABLE from service worker
             navigator.serviceWorker.addEventListener('message', function (event) {
               if (event.data && event.data.type === 'NEW_VERSION_AVAILABLE' && !window._initialDataLoaded) {
-                window.location.href = window.location.href.split('?')[0] + '?_new=' + Date.now();
+                window.location.href = window.location.href.split('?')[0] + (window.__baDemo ? '?demo=true&' : '?') + '_new=' + Date.now();
               }
             });
 
@@ -533,7 +535,7 @@
             navigator.serviceWorker.addEventListener('controllerchange', function () {
               if (!refreshing && !window._initialDataLoaded) {
                 refreshing = true;
-                window.location.href = window.location.href.split('?')[0] + '?_ctrl=' + Date.now();
+                window.location.href = window.location.href.split('?')[0] + (window.__baDemo ? '?demo=true&' : '?') + '_ctrl=' + Date.now();
               }
             });
           }
@@ -831,13 +833,7 @@
         document.documentElement.classList.add('web-mode');
       }
 
-      // Check URL parameters for web-only demo mode
       const urlParams = new URLSearchParams(window.location.search);
-      const isWebDemoParam = !isNative && (urlParams.get('demo') === 'true' || urlParams.get('demo') === '1');
-      if (isWebDemoParam) {
-        localStorage.setItem('auth_guest_mode', 'true');
-        localStorage.setItem('ba_web_demo_active', 'true');
-      }
 
       // Only pre-activate backgrounded modals for logged-in / guest users.
       // For first-time users (no cached session) we must NOT pre-render the

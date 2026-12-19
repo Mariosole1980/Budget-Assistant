@@ -20,6 +20,7 @@ const ASSETS = [
   'js/webfonts/fa-brands-400.woff2',
   'js/webfonts/fa-brands-400.ttf',
   'js/errorReporter.js',
+  'js/demoSandbox.js',
   'js/siteVisit.js',
   'js/supabase.js',
   'js/chart.js',

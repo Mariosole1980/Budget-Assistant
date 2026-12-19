@@ -1576,3 +1576,16 @@ html.web-mode #accounts-screen.active {
     html.web-mode #advisor-chat-modal textarea { resize: none !important; scrollbar-width: none !important; }
     html.web-mode #advisor-chat-modal textarea::-webkit-scrollbar { display: none !important; }
 }
+
+/* Live demo (js/demoSandbox.js): the purple bar takes its own height on top, so it
+   neither hides the sidebar brand nor pushes the end of the list off the screen.
+   --demo-bar is kept up to date by js/appInitService.js. */
+html.web-demo .app-container { height: calc(100% - var(--demo-bar, 0px)) !important; }
+@media (min-width: 768px) {
+    html.web-mode.web-demo .bottom-nav {
+        top: var(--demo-bar, 0px) !important;
+        height: calc(100% - var(--demo-bar, 0px)) !important;
+    }
+}
+/* The bar already says it; on phones the badge also sat on top of the app name. */
+html.web-demo #header-demo-badge { display: none !important; }
