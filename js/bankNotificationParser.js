@@ -9,6 +9,7 @@
  * - Revolut (com.revolut.revolut)
  * - PayPal (com.paypal.android.p2pmobile), in EUR only
  * - Klarna (com.myklarnamobile), paid instalments only
+ * - Up Hellas (coop.up.hellas), meal/benefit card, purchases only
  *
  * Extracts: amount, type (expense/income), currency, merchant name, card suffix,
  * bank identifier, and predicts transaction category using a Greek merchant dictionary.
@@ -36,6 +37,7 @@
     'com.revolut.revolut': 'Revolut',
     'com.paypal.android.p2pmobile': 'PayPal',
     'com.myklarnamobile': 'Klarna',                      // Klarna (paid instalments only)
+    'coop.up.hellas': 'Up Hellas',                       // Up Hellas meal/benefit card (purchases only)
     // legacy ids
     'gr.eurobank.ebanking': 'Eurobank',
     'com.winbank.mobile': 'Τράπεζα Πειραιώς',
@@ -101,6 +103,7 @@
     if (combined.indexOf('εθνικη') !== -1 || combined.indexOf('nbg') !== -1) return 'Εθνική Τράπεζα';
     if (combined.indexOf('revolut') !== -1) return 'Revolut';
     if (combined.indexOf('klarna') !== -1) return 'Klarna';
+    if (combined.indexOf('up hellas') !== -1) return 'Up Hellas';
     return 'Τράπεζα';
   }
 
@@ -504,11 +507,23 @@
     };
   }
 
+  // Up Hellas (coop.up.hellas): "Γεια σου KONDO," / "μόλις πλήρωσες -55.01€ στο
+  // κατάστημα EKO. 💳". The title only greets the user by name; a name such as
+  // "ΔΩΡΑ" must not be read as a promotion or as the shop, so it is left out.
+  var UP_PACKAGE = 'coop.up.hellas';
+  var GREETING_TITLE_RE = /^\s*(?:γεια σου|γεια σας|hi|hello)(?![a-zα-ω])/;
+
+  function withoutGreeting(n) {
+    if (!n || n.packageName !== UP_PACKAGE || !GREETING_TITLE_RE.test(normalizeText(String(n.title || '')))) return n;
+    return Object.assign({}, n, { title: '' });
+  }
+
   /**
    * Main parsing entry point.
    */
   function parse(rawNotification) {
     if (!rawNotification) return null;
+    rawNotification = withoutGreeting(rawNotification);
 
     var pkg = rawNotification.packageName || '';
     if (pkg === PAYPAL_PACKAGE) {
@@ -613,6 +628,10 @@
     var parsed = parse(rawNotification);
     if (!parsed || !parsed.isValid || !parsed.amount) {
       return { ok: false, reason: 'NO_AMOUNT', parsed: null };
+    }
+    // The employer's monthly top-up of the card is not the user's salary.
+    if (parsed.packageName === UP_PACKAGE && parsed.type !== 'expense') {
+      return { ok: false, reason: 'NOT_A_PAYMENT', parsed: parsed };
     }
     var norm = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || '')).replace(/ς/g, 'σ');
     var normFinal = normalizeText((parsed.rawTitle || '') + ' ' + (parsed.rawText || ''));

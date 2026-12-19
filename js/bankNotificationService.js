@@ -930,7 +930,7 @@
         icon: '🏦',
         message: isEl
           ? '<div style="text-align:left; font-size:13px; line-height:1.5; color:var(--text-secondary);">' +
-            '<p style="margin-bottom:8px;">Για να αναγνωρίζει αυτόματα τις πληρωμές από <b>Eurobank, Πειραιώς, Alpha, Εθνική, Revolut, PayPal και Klarna</b>, το Android απαιτεί ενεργοποίηση της επιλογής <b>«Πρόσβαση σε ειδοποιήσεις»</b>.</p>' +
+            '<p style="margin-bottom:8px;">Για να αναγνωρίζει αυτόματα τις πληρωμές από <b>Eurobank, Πειραιώς, Alpha, Εθνική, Revolut, PayPal, Klarna και Up Hellas</b>, το Android απαιτεί ενεργοποίηση της επιλογής <b>«Πρόσβαση σε ειδοποιήσεις»</b>.</p>' +
             '<p style="margin:0; font-size:12px; color:var(--text-muted);">Πατήστε παρακάτω για να μεταβείτε απευθείας στη σχετική ρύθμιση του κινητού σας.</p>' +
             '</div>'
           : '<div style="text-align:left; font-size:13px; line-height:1.5; color:var(--text-secondary);">' +

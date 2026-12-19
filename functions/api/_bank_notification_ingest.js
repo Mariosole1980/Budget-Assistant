@@ -77,7 +77,9 @@ const BANK_KEYWORDS = {
   'Εθνική Τράπεζα': ['εθνικη', 'nbg', 'national bank'],
   'Revolut': ['revolut'],
   'PayPal': ['paypal'],
-  'Klarna': ['klarna']
+  'Klarna': ['klarna'],
+  // ' up ' matches a wallet named "Up" or "Κάρτα Up", not "Group".
+  'Up Hellas': ['uphellas', ' up ']
 };
 
 const CARD_HINT_RE = /καρτ|card|pos|ανεπαφ|contactless/;
@@ -108,7 +110,7 @@ export function resolveAccountName(accounts, parsed) {
   }
   const keywords = BANK_KEYWORDS[parsed && parsed.bank] || [];
   if (keywords.length) {
-    const byBank = active.find(a => keywords.some(k => normalizeKey(a.name).includes(k)));
+    const byBank = active.find(a => keywords.some(k => ` ${normalizeKey(a.name)} `.includes(k)));
     if (byBank) return byBank.name;
   }
   const cards = active.filter(a => a.type === 'card');

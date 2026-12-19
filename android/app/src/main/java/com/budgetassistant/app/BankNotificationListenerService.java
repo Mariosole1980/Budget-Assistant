@@ -117,6 +117,7 @@ public class BankNotificationListenerService extends NotificationListenerService
         "com.revolut.revolut",          // Revolut
         "com.paypal.android.p2pmobile", // PayPal (EUR only, see bankNotificationParser.js)
         "com.myklarnamobile",           // Klarna (paid instalments only, see bankNotificationParser.js)
+        "coop.up.hellas",               // Up Hellas meal/benefit card (purchases only)
         // legacy ids
         "gr.eurobank.ebanking",
         "com.winbank.mobile",
