@@ -100,8 +100,8 @@
     slot.hidden = false;
     slot.innerHTML = '<div class="ptr-nudge" role="region">' +
       '<div class="ptr-nudge-top"><div class="ptr-nudge-ic">✨</div><div class="ptr-nudge-txt"><b>' + L('Κουράστηκες να τα γράφεις;', 'Tired of typing them in?') + '</b>' +
-      '<span>' + L('Έγραψες ' + n + ' κινήσεις με το χέρι αυτόν τον μήνα. Με PRO οι πληρωμές με κάρτα καταγράφονται αυτόματα.',
-        'You typed ' + n + ' transactions by hand this month. With PRO, card payments are recorded automatically.') + '</span></div>' +
+      '<span>' + L('Έγραψες ' + n + ' κινήσεις με το χέρι αυτόν τον μήνα. Με PRO οι αυτόματες καταγραφές δεν έχουν όριο.',
+        'You typed ' + n + ' transactions by hand this month. With PRO, automatic recordings have no limit.') + '</span></div>' +
       '<button type="button" class="ptr-x" aria-label="' + L('Κλείσιμο', 'Close') + '" onclick="ProTrialService.dismissNudge()">&times;</button></div>' +
       '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.openSheet(\'nudge\')">' + L('Δοκίμασε 7 μέρες δωρεάν', 'Try 7 days free') + '</button>' +
       '</div>';
