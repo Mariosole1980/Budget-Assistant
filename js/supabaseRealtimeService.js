@@ -1604,6 +1604,9 @@ async function forceSyncNow(silent = false) {
       }
       if (!accsRes.error && accsRes.data) {
         state.accounts = accsRes.data;
+        // The cloud rows carry no opening balance. Without it every later redraw
+        // counted all savings ever recorded on top (safety runway 11.4 months instead of 5.6).
+        if (typeof calculateInitialBalances === 'function') calculateInitialBalances();
         localStorage.setItem('offline_accounts', JSON.stringify(state.accounts));
       }
       if (tempsRes && tempsRes.data) {

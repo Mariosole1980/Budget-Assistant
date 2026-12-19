@@ -45,3 +45,9 @@ test('default categories are never seeded on an unconfirmed empty answer', async
   assert.strictEqual(await isReallyEmptyInCloud(client({ categories: one, profiles: one }), 'u', 'categories'), false);
   assert.strictEqual(await isReallyEmptyInCloud(client({ categories: { data: null, error: {} }, profiles: one }), 'u', 'categories'), false);
 });
+
+test('a sync that replaces the wallets computes their opening balances at once', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'supabaseRealtimeService.js'), 'utf8');
+  const after = src.slice(src.indexOf('state.accounts = accsRes.data;')).split('\n').slice(0, 5).join('\n');
+  assert.match(after, /calculateInitialBalances\(\)/);
+});
