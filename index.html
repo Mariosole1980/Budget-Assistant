@@ -2207,13 +2207,13 @@
               <i class="fa-solid fa-note-sticky"></i>
             </div>
             <div style="min-width: 0; flex: 1;">
-              <div
+              <div class="notes-mgr-title"
                 style="font-size: 15px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', sans-serif; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 <span data-i18n="notes_manager_title">Σημειωματάριο &amp; Checklists</span>
                 <span id="notes-manager-count-badge" class="badge"
                   style="background: #f59e0b; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: 700; display: none;">0</span>
               </div>
-              <div data-i18n="notes_manager_subtitle"
+              <div data-i18n="notes_manager_subtitle" class="notes-mgr-subtitle"
                 style="font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 Προσωπικές σημειώσεις, λίστες &amp; υπενθυμίσεις</div>
             </div>
@@ -2231,7 +2231,7 @@
               <span id="notes-trash-count-badge" class="badge"
                 style="position: absolute; top: -5px; right: -5px; background: #ef4444; color: white; font-size: 9px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 10px; font-weight: 800; display: none; align-items: center; justify-content: center; line-height: 15px; box-shadow: 0 2px 6px rgba(0,0,0,0.5); pointer-events: none;">0</span>
             </button>
-            <button class="btn btn-primary" id="notes-manager-add-btn"
+            <button class="btn btn-primary" id="notes-manager-add-btn" aria-label="Νέα Σημείωση" data-i18n-aria="notes_manager_add"
               style="padding: 6px 14px; font-size: 12.5px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 6px; border-radius: 8px; cursor: pointer; background: #f59e0b; color: white; border: none; box-shadow: 0 3px 10px rgba(245, 158, 11, 0.35);">
               <i class="fa-solid fa-plus"></i> <span data-i18n="notes_manager_add">Νέα</span>
             </button>
@@ -3802,7 +3802,7 @@
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <button type="button" onclick="closeModal('subscriptions-hub-modal'); openModal('recurring-picker-modal');"
+            <button type="button" class="sub-add-btn" onclick="closeModal('subscriptions-hub-modal'); openModal('recurring-picker-modal');"
               style="padding: 7px 12px; border-radius: 12px; background: var(--accent); color: white; border: none; font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; cursor: pointer;">
               <span data-i18n="sub_hub_btn_add_suggested">+ Προσθήκη</span>
             </button>

@@ -1267,7 +1267,7 @@ function renderSubscriptionsHub() {
                 <span style="font-size: 11px; color: var(--text-secondary);">${currSym} ${formatDisplayAmount(sug.amount)} • ${L('Ημέρα', 'Day')} ~${sug.suggestedDay}</span>
               </div>
             </div>
-            <button type="button" onclick="acceptDetectedSubscription(${idx})"
+            <button type="button" class="sub-add-btn" onclick="acceptDetectedSubscription(${idx})"
               style="padding: 5px 10px; border-radius: 8px; background: var(--accent); color: white; border: none; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
               ${(TRANSLATIONS[lang] && TRANSLATIONS[lang]['sub_hub_btn_add_suggested']) || '+ Προσθήκη'}
             </button>
@@ -1341,9 +1341,9 @@ function renderSubscriptionsHub() {
                   ${escapeHtml(item.title)}
                 </div>
                 <div style="font-size: 11.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                  <span>${dueTimingText}</span>
-                  <span>•</span>
-                  <span>${getCategoryDisplayName ? getCategoryDisplayName(item.category) : item.category}</span>
+                  <span style="white-space: nowrap; flex-shrink: 0;">${dueTimingText}</span>
+                  <span style="flex-shrink: 0;">•</span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;">${getCategoryDisplayName ? getCategoryDisplayName(item.category) : item.category}</span>
                 </div>
               </div>
             </div>

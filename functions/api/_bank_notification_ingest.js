@@ -161,6 +161,27 @@ export function noteSpellings(note) {
   return `(${quoted.join(',')})`;
 }
 
+/**
+ * One key per shop, the same whatever the spacing, case, accents or the
+ * terminal/branch number the bank adds ("SUMUP *KAFE 00123" / "SumUp Kafe 00456").
+ * Saved on the row (transactions.auto_merchant), so the shop is still
+ * recognised after the user renames the transaction. Null: nothing to go by.
+ */
+export function merchantKey(merchant) {
+  if (!merchant || isGenericNote(merchant) || isBareWalletName(merchant)) return null;
+  const all = String(merchant).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9\u0391-\u03A9]+/g, ' ').trim();
+  const words = all.replace(/\b\d{3,}\b/g, ' ').replace(/\s+/g, '');
+  const key = /[A-Z\u0391-\u03A9]{3,}/.test(words) ? words : all.replace(/\s+/g, '');
+  return key ? key.slice(0, 120) : null;
+}
+
+/** The subcategory the user last gave this shop, for the category now chosen. */
+export function rememberedSubcategory(history, category) {
+  const last = (Array.isArray(history) ? history : []).find(h => h && h.category === category);
+  const sub = last && typeof last.subcategory === 'string' ? last.subcategory.trim() : '';
+  return sub || null;
+}
+
 function stripEmojiKey(name) {
   let s = String(name || '');
   try { s = s.replace(/^[\p{Extended_Pictographic}\p{Emoji_Component}\uFE0F\s]+/u, ''); } catch (_) {}
@@ -363,18 +384,24 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
   // The category the user gave the latest payments with this note: once they
   // move one 'MARKET IN GKYZI' payment to their own category, the next follows.
   const note = (parsed.merchant || parsed.bank || 'Τραπεζική συναλλαγή').slice(0, 200);
-  let historyCategories = [];
+  const shop = parsed.merchant ? merchantKey(parsed.merchant) : null;
+  let history = [];
   if (parsed.merchant) {
     try {
       const histRes = await fetch(
-        `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}&note=in.${encodeURIComponent(noteSpellings(note))}` +
-        `&type=eq.${parsed.type === 'income' ? 'income' : 'expense'}&status=eq.active&order=updated_at.desc.nullslast&limit=5&select=category`,
+        `${db.supabaseUrl}/rest/v1/transactions?user_id=eq.${encodeURIComponent(userId)}` +
+        (shop
+          ? `&or=${encodeURIComponent(`(auto_merchant.eq.${shop},note.in.${noteSpellings(note)})`)}`
+          : `&note=in.${encodeURIComponent(noteSpellings(note))}`) +
+        `&type=eq.${parsed.type === 'income' ? 'income' : 'expense'}&status=eq.active&order=updated_at.desc.nullslast&limit=5&select=category,subcategory`,
         { headers }
       );
       const hist = histRes && histRes.ok ? await histRes.json().catch(() => []) : [];
-      historyCategories = (Array.isArray(hist) ? hist : []).map(h => h && h.category).filter(Boolean);
-    } catch (_) { historyCategories = []; }
+      history = (Array.isArray(hist) ? hist : []).filter(h => h && h.category);
+    } catch (_) { history = []; }
   }
+  const category = resolveCategoryName(categories, parsed, { historyCategories: history.map(h => h.category) });
+  const subcategory = rememberedSubcategory(history, category);
 
   const when = Number(n.when || n.postTime || n.timestamp);
   const date = DATE_RE.test(String(n.localDate || '')) ? n.localDate : athensDate(when);
@@ -383,13 +410,15 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
     date,
     type: parsed.type === 'income' ? 'income' : 'expense',
     amount: parsed.amount,
-    category: resolveCategoryName(categories, parsed, { historyCategories }),
+    category,
     account_from: resolveAccountName(accounts, parsed),
     note,
     currency: parsed.currency || 'EUR',
     bank_transaction_id: fingerprint,
     status: 'active'
   };
+  if (subcategory) row.subcategory = subcategory;
+  if (shop) row.auto_merchant = shop;
   if (familyId) row.family_id = familyId;
 
   // An ATM withdrawal moves money from the bank to the wallet; it becomes an
@@ -403,6 +432,8 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
     row.category = 'ΜΕΤΑΦΟΡΑ';
     row.account_to = withdrawalTo;
     row.note = 'Ανάληψη ATM';
+    delete row.subcategory;
+    delete row.auto_merchant;
   }
 
   // The same payment often arrives twice: the bank app posts a generic alert
@@ -417,7 +448,7 @@ export async function ingestBankNotification(db, userId, notification, opts = {}
       await fetch(`${db.supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(near.id)}`, {
         method: 'PATCH',
         headers: sbHeaders(db.serviceRoleKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
-        body: JSON.stringify({ note: row.note, category: row.category, account_from: row.account_from, updated_at: new Date().toISOString() })
+        body: JSON.stringify({ note: row.note, category: row.category, ...(row.subcategory ? { subcategory: row.subcategory } : {}), ...(row.auto_merchant ? { auto_merchant: row.auto_merchant } : {}), account_from: row.account_from, updated_at: new Date().toISOString() })
       }).catch(() => null);
       return { recorded: false, reason: 'DUPLICATE_MERGED', fingerprint, transactionId: near.id };
     }

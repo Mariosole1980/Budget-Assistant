@@ -15878,3 +15878,51 @@ html.theme-light .tx-empty-btn { background: rgba(0, 0, 0, 0.03); }
 .wd-seg button { flex: 1; border: 0 !important; background: transparent; color: var(--text-muted); font-size: 12.5px !important; font-weight: 600; padding: 9px 6px !important; border-radius: 9px; cursor: pointer; min-height: 0 !important; }
 .wd-seg button.on { background: rgba(56,189,248,0.16); color: #7dd3fc; }
 .wd-seg #wd-mode-transfer { flex: 1.6; white-space: nowrap; }
+
+/* Manager lists: compact add buttons, whole names (approved 2026-12-19) */
+#cat-mgr-add-btn,
+#acc-mgr-add-btn {
+  flex: none !important;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 8px 13px !important;
+  font-size: 13px !important;
+  white-space: nowrap;
+}
+#cat-mgr-add-btn span,
+#acc-mgr-add-btn span { font-size: 13px !important; }
+.category-mgr-name {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.category-mgr-subcount { font-size: 11.5px; color: var(--text-muted); }
+.sub-detection-item { gap: 8px; }
+.sub-add-btn {
+  flex: none !important;
+  white-space: nowrap !important;
+  font-size: 12.5px !important;
+}
+.sub-add-btn span { font-size: 12.5px !important; white-space: nowrap; }
+@media (max-width: 767px) {
+  #notes-manager-add-btn {
+    flex: none !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  #notes-manager-add-btn span { display: none !important; }
+  .notes-mgr-title,
+  .notes-mgr-title > span:first-child { white-space: normal !important; line-height: 1.15; }
+  .notes-mgr-title { font-size: 14px !important; gap: 4px !important; }
+  @media (max-width: 379px) { .notes-mgr-title { font-size: 13px !important; } }
+  .notes-mgr-subtitle { display: none !important; }
+}

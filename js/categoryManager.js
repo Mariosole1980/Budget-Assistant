@@ -139,15 +139,15 @@ function renderCategoryManagerList() {
     header.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; cursor: pointer; transition: background 0.2s;';
     card.setAttribute('data-category-name', rawName);
     header.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+      <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
         <i class="fa-solid fa-grip-lines drag-handle" style="color: var(--text-muted); cursor: grab; padding: 4px; font-size: 14px;"></i>
         ${catBadgeHtml}
-        <span style="font-weight: 600; font-size: 14px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${_escHtml(displayName)}</span>
+        <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+          <span class="category-mgr-name">${_escHtml(displayName)}</span>
+          <span class="category-mgr-subcount">${subCount} ${lang === 'el' ? 'υποκ.' : 'subcats'}</span>
+        </div>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px;" class="category-mgr-actions">
-        <span style="font-size: 11px; color: var(--text-muted); background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 20px; font-weight:600; flex-shrink:0;">
-          ${subCount} ${lang === 'el' ? 'υποκ.' : 'subcats'}
-        </span>
+      <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;" class="category-mgr-actions">
         <button type="button" class="btn-edit-cat icon-btn" style="font-size: 13px; color: var(--text-secondary); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: transparent; cursor: pointer;" title="${lang === 'el' ? 'Επεξεργασία' : 'Edit'}">
           <i class="fa-solid fa-pen"></i>
         </button>
