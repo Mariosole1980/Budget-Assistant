@@ -92,11 +92,11 @@
         'Enter your income and bills once. The app gives you one clear amount for today, so you make it to the end of the month.')];
     if (i === 1) {
       return isNativeAndroid()
-        ? [L('Οι πληρωμές με κάρτα γράφονται μόνες τους', 'Card payments record themselves'),
+        ? [L('Οι πληρωμές με κάρτα καταγράφονται αυτόματα', 'Card payments are recorded automatically'),
           L('Πληρώνεις με την κάρτα σου και η κίνηση μπαίνει στην εφαρμογή με τη σωστή κατηγορία. Δεν χρειάζεται να πληκτρολογήσεις τίποτα.',
             'Pay with your card and the transaction lands in the app with the right category. Nothing to type.')]
         : [L('Φωτογράφισε την απόδειξη, τα υπόλοιπα τα γράφει το AI', 'Snap the receipt, AI writes the rest'),
-          L('Ποσό, κατάστημα και κατηγορία συμπληρώνονται μόνα τους. Εσύ απλώς πατάς αποθήκευση.',
+          L('Ποσό, κατάστημα και κατηγορία συμπληρώνονται αυτόματα. Εσύ απλώς πατάς αποθήκευση.',
             'Amount, shop and category fill themselves in. You just tap save.')];
     }
     return [L('Ένα ταμείο για όλο το σπίτι', 'One budget for the whole household'),

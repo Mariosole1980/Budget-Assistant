@@ -249,11 +249,13 @@
 
       const authOverlay = document.getElementById('auth-overlay');
       const isAuthVisible = authOverlay && authOverlay.style && authOverlay.style.display !== 'none';
-      if (!isAuthVisible && (!appState.transactions || appState.transactions.length === 0) && typeof localStorage !== 'undefined' && !localStorage.getItem('ba_ftux_status')) {
+      // Signed in: wait for the cloud copy, so somebody with a history who opens the
+      // app on a new device is never taken for a new user.
+      const dataReady = !appState.currentUser || (typeof window !== 'undefined' && window._initialDataLoaded === true);
+      if (dataReady && !isAuthVisible && (!appState.transactions || appState.transactions.length === 0) && typeof localStorage !== 'undefined' && !localStorage.getItem('ba_ftux_status')) {
         setTimeout(() => {
           if (!localStorage.getItem('ba_ftux_status') && (!appState.transactions || appState.transactions.length === 0)) {
-            if (typeof openQuickStartModal === 'function') openQuickStartModal(0);
-            else if (typeof window !== 'undefined' && typeof window.openQuickStartModal === 'function') window.openQuickStartModal(0);
+            if (typeof window !== 'undefined' && typeof window.openFirstTransactionSheet === 'function') window.openFirstTransactionSheet();
           }
         }, 800);
       }

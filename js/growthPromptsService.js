@@ -7,8 +7,11 @@
  *      the listener (checked twice, 6 s apart) or took the access away.
  *   2. First-day card (Android, signed in): turn on auto-record in two steps,
  *      notification access and no battery limit.
+ *      A person who just recorded their first transaction gets the next-steps
+ *      card instead, with this as one of its steps.
  *   3. "Ήξερες ότι…;": one tip a week about a tool the person has never opened,
- *      after the first 7 days or 20 transactions. Nothing is ever hidden.
+ *      after the first 7 days or 20 transactions. Each tip is shown during one
+ *      visit only (a day at most) and never comes back; none in the live demo.
  * Also the one-time sheet when the first payment is recorded by itself.
  */
 (function (root, factory) {
@@ -28,6 +31,7 @@
     arBattery: 'ar_battery_done',
     arFirstShown: 'ar_first_recorded_shown',
     arAccessSeen: 'ar_access_seen',
+    startSteps: 'ba_start_steps',
     tipCurrent: 'ba_tip_current',
     tipLastAt: 'ba_tip_last_at',
     tipUsed: 'ba_tip_used_',
@@ -61,7 +65,7 @@
   // used(): true when the person clearly already uses the tool (no tip then).
   var TIPS = [
     { id: 'recurring', icon: 'fa-rotate', fn: 'openSubscriptionsHubModal',
-      el: 'Τα πάγια (ενοίκιο, λογαριασμοί, συνδρομές) τα βάζεις μία φορά στα <b>Επαναλαμβανόμενα</b> και γράφονται μόνα τους κάθε μήνα.',
+      el: 'Τα πάγια (ενοίκιο, λογαριασμοί, συνδρομές) τα βάζεις μία φορά στα <b>Επαναλαμβανόμενα</b> και καταγράφονται αυτόματα κάθε μήνα.',
       en: 'Add your fixed bills (rent, utilities, subscriptions) once in <b>Recurring</b> and they are recorded every month by themselves.',
       used: function (st) { return (st.recurringTemplates || st.recurring || []).length > 0; } },
     { id: 'cashflow', icon: 'fa-calendar-days', fn: 'openCashFlowCalendarModal',
@@ -91,20 +95,27 @@
 
   function txCount(st) { return (st.transactions || []).length; }
 
+  var _visitTip = null; // the tip of this visit; gone at the next start
+
   /** The tip to show now, or null. Pure apart from storage. */
   function pickTip(st, t) {
     t = t || now();
+    if (W().__baDemo) return null;
     var first = Number(get(K.firstSeen)) || t;
     if (t - first < 7 * DAY && txCount(st) < 20) return null;
     var cur = get(K.tipCurrent);
     if (cur) {
       var c = TIPS.filter(function (x) { return x.id === cur; })[0];
-      if (c && !tipUsed(c, st)) return c;
+      if (c && _visitTip === c.id && t - (Number(get(K.tipLastAt)) || 0) < DAY) return get(K.tipUsed + c.id) === '1' ? null : c;
+      // Shown on an earlier visit: it had its turn, whether tapped or not.
+      set(K.tipDismissed + cur, '1');
+      closeTip();
+      return null;
     }
     var last = Number(get(K.tipLastAt)) || 0;
     if (t - last < 7 * DAY) return null;
     var next = TIPS.filter(function (x) { return !tipUsed(x, st) && typeof W()[x.fn] === 'function'; })[0] || null;
-    if (next) { set(K.tipCurrent, next.id); set(K.tipLastAt, t); }
+    if (next) { _visitTip = next.id; set(K.tipCurrent, next.id); set(K.tipLastAt, t); }
     return next;
   }
 
@@ -116,7 +127,7 @@
     render();
     if (t && typeof W()[t.fn] === 'function') W()[t.fn].apply(W(), t.args || []);
   }
-  function tipLater() { closeTip(); render(); }
+  function tipLater() { if (_visitTip) set(K.tipDismissed + _visitTip, '1'); closeTip(); render(); }
   function tipNever(id) { set(K.tipDismissed + id, '1'); closeTip(); render(); }
 
   /** Opening a tool by any route counts as knowing it: no tip about it. */
@@ -188,7 +199,7 @@
     var step2 = get(K.arBattery) === '1';
     return '<div class="gp-card gp-green"><div class="gp-top"><div class="gp-ic"><i class="fa-solid fa-bolt"></i></div>' +
       '<div class="gp-txt"><b>' + L('Γράψε τις πληρωμές σου αυτόματα', 'Record your payments automatically') + '</b><span>' +
-      L('Δωρεάν. Κάθε πληρωμή με κάρτα μπαίνει μόνη της από την ειδοποίηση της τράπεζας.', 'Free. Every card payment comes in by itself from your bank\'s notification.') + '</span></div></div>' +
+      L('Δωρεάν. Κάθε πληρωμή με κάρτα καταγράφεται αυτόματα από την ειδοποίηση της τράπεζας.', 'Free. Every card payment is recorded automatically from your bank\'s notification.') + '</span></div></div>' +
       '<div class="gp-steps">' +
       stepRow(1, step1, L('Άδεια ειδοποιήσεων', 'Notification access'),
         '<button type="button" class="gp-btn" onclick="GrowthPrompts.arGrant()">' + L('Δώσε άδεια', 'Allow') + '</button>') +
@@ -196,6 +207,47 @@
         '<button type="button" class="gp-btn gp-btn-ghost" onclick="GrowthPrompts.arBattery()">' + L('Ρύθμισε', 'Set up') + '</button>') +
       '</div><button type="button" class="gp-later" onclick="GrowthPrompts.arDismiss()">' + L('Όχι τώρα', 'Not now') + '</button></div>';
   }
+
+  // ------------------------------------------------------------ next steps (new users)
+  function ownTransactions(st) {
+    return (st.transactions || []).filter(function (t) { return t && !t.is_demo && String(t.id || '').indexOf('demo_') !== 0; });
+  }
+
+  /** The steps a new person has left, or null when the card has no place. */
+  function startSteps(ar, st) {
+    if (get(K.startSteps) !== '1' || W().__baDemo || !ownTransactions(st).length) return null;
+    var steps = [];
+    if (isNativeAndroid() && plugin() && signedIn()) {
+      var granted = autoRecordOn() && ar.granted === true;
+      steps.push({ id: 'auto', done: granted && get(K.arBattery) === '1', battery: granted });
+    }
+    var month = new Date().toISOString().slice(0, 7);
+    steps.push({ id: 'limit', done: !!get('ba_quick_start_profile') || ownTransactions(st).some(function (t) {
+      return t.type === 'income' && String(t.date || '').slice(0, 7) === month;
+    }) });
+    if (!steps.some(function (s) { return !s.done; })) { set(K.startSteps, 'done'); return null; }
+    return steps;
+  }
+
+  function startStepsHtml(steps) {
+    var left = steps.filter(function (s) { return !s.done; }).length;
+    var rows = steps.map(function (s, i) {
+      if (s.id === 'auto') {
+        return stepRow(i + 2, s.done, s.battery && !s.done ? L('Μπαταρία χωρίς περιορισμό', 'No battery limit') : L('Οι πληρωμές με κάρτα να καταγράφονται αυτόματα', 'Record card payments automatically'),
+          s.battery
+            ? '<button type="button" class="gp-btn" onclick="GrowthPrompts.arBattery()">' + L('Ρύθμισε', 'Set up') + '</button>'
+            : '<button type="button" class="gp-btn" onclick="GrowthPrompts.arGrant()">' + L('Άνοιξε', 'Turn on') + '</button>');
+      }
+      return stepRow(i + 2, s.done, L('Πόσα μπορώ να ξοδεύω τη μέρα', 'How much I can spend a day'),
+        '<button type="button" class="gp-btn gp-btn-ghost" onclick="openQuickStartModal(1)">' + L('Δες', 'See') + '</button>');
+    }).join('');
+    return '<div class="gp-card gp-green"><div class="gp-top"><div class="gp-ic"><i class="fa-solid fa-flag-checkered"></i></div>' +
+      '<div class="gp-txt"><b>' + L('Έγινε η αρχή!', 'You\'re off!') + '</b><span>' +
+      (left === 1 ? L('Ένα βήμα ακόμη, όποτε θέλεις.', 'One more step, whenever you like.') : L('Δύο βήματα ακόμη, όποτε θέλεις.', 'Two more steps, whenever you like.')) + '</span></div></div>' +
+      '<div class="gp-steps">' + stepRow(1, true, L('Πρώτη κίνηση', 'First transaction'), '') + rows +
+      '</div><button type="button" class="gp-later" onclick="GrowthPrompts.startDismiss()">' + L('Όχι τώρα', 'Not now') + '</button></div>';
+  }
+  function startDismiss() { set(K.startSteps, 'done'); arDismiss(); }
 
   function stoppedHtml(kind) {
     var noAccess = kind === 'no_access';
@@ -224,11 +276,17 @@
     var html = '';
     var card = autoRecordCard(_ar);
     if (card === 'stopped' || card === 'no_access') html = stoppedHtml(card);
-    else if (card === 'onboard') html = onboardHtml(_ar);
     else {
-      var t = pickTip(S());
-      if (t) html = tipHtml(t);
+      var steps = startSteps(_ar, S());
+      if (steps) html = startStepsHtml(steps);
+      else if (card === 'onboard') html = onboardHtml(_ar);
+      else {
+        var t = pickTip(S());
+        if (t) html = tipHtml(t);
+      }
     }
+    if (slot._html === html) return;
+    slot._html = html;
     slot.innerHTML = html;
     slot.hidden = !html;
   }
@@ -281,7 +339,7 @@
       m.addEventListener('click', function (e) { if (e.target === m) closeFirst(); });
     }
     m.innerHTML = '<div class="modal-content gp-sheet"><div class="gp-done-ic"><i class="fa-solid fa-circle-check"></i></div>' +
-      '<h3>' + L('Η πρώτη πληρωμή γράφτηκε μόνη της', 'Your first payment recorded itself') + '</h3>' +
+      '<h3>' + L('Η πρώτη πληρωμή καταγράφηκε αυτόματα', 'Your first payment was recorded automatically') + '</h3>' +
       '<p>' + L('Από εδώ και πέρα δεν χρειάζεται να πληκτρολογείς τις αγορές με κάρτα.', 'From now on you don\'t need to type in card purchases.') + '</p>' +
       '<div class="gp-tx"><div class="gp-tx-t"><b>' + esc(tx.note || tx.category || '') + '</b><span>' + esc(tx.category || '') + (tx.account_from ? ' · ' + esc(tx.account_from) : '') + '</span></div>' +
       '<b class="' + (income ? 'gp-inc' : 'gp-exp') + '">' + (income ? '+' : '−') + amount + ' €</b></div>' +
@@ -324,9 +382,10 @@
   return {
     init: init, render: render, refresh: refresh,
     arGrant: arGrant, arBattery: arBattery, arDismiss: arDismiss, arReconnect: arReconnect,
+    startDismiss: startDismiss,
     tipShow: tipShow, tipLater: tipLater, tipNever: tipNever,
     maybeShowFirstRecorded: maybeShowFirstRecorded, closeFirst: closeFirst, firstEdit: firstEdit,
     // for tests
-    _pickTip: pickTip, _autoRecordCard: autoRecordCard, _ar: _ar, TIPS: TIPS, KEYS: K
+    _pickTip: pickTip, _startSteps: startSteps, _newVisit: function () { _visitTip = null; }, _autoRecordCard: autoRecordCard, _ar: _ar, TIPS: TIPS, KEYS: K
   };
 });

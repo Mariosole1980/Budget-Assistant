@@ -140,6 +140,10 @@
       if (typeof window !== 'undefined' && window.ProTrialService) {
         try { window.ProTrialService.refresh(); } catch (_) {}
       }
+      // A new person's next-steps card follows what they just recorded.
+      if (typeof window !== 'undefined' && window.GrowthPrompts && typeof window.GrowthPrompts.render === 'function') {
+        try { window.GrowthPrompts.render(); } catch (_) {}
+      }
       if (typeof window !== 'undefined' && window.AutoRecordLimitService) {
         try { window.AutoRecordLimitService.refresh(); } catch (_) {}
       }

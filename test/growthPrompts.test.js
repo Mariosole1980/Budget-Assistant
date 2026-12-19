@@ -68,12 +68,48 @@ test('tips: one a week, skipping tools already used or dismissed', () => {
   global.localStorage = storage({ ba_first_seen_at: String(t0), ba_tip_dismissed_cashflow: '1' });
   const first = G._pickTip(window.state, t0 + 8 * DAY);
   assert.equal(first.id, 'advisor', 'recurring in use, cashflow dismissed');
-  assert.equal(G._pickTip(window.state, t0 + 9 * DAY).id, 'advisor', 'same tip until acted on');
-  localStorage.removeItem('ba_tip_current'); // "Άλλη φορά"
+  assert.equal(G._pickTip(window.state, t0 + 8 * DAY).id, 'advisor', 'stays during the same visit');
+  const kept = localStorage._m.get('ba_tip_last_at');
+  assert.equal(G._pickTip(window.state, t0 + 10 * DAY), null, 'a day at most, even if the app is never closed');
+  localStorage.setItem('ba_tip_last_at', kept);
+  G._newVisit();
+  assert.equal(G._pickTip(window.state, t0 + 9 * DAY), null, 'gone at the next visit');
   localStorage.setItem('ba_tip_last_at', String(t0 + 9 * DAY));
   assert.equal(G._pickTip(window.state, t0 + 12 * DAY), null, 'not again within the week');
-  localStorage.setItem('ba_tip_used_advisor', '1');
-  assert.equal(G._pickTip(window.state, t0 + 17 * DAY).id, 'notes');
+  assert.equal(G._pickTip(window.state, t0 + 17 * DAY).id, 'notes', 'a shown tip never returns');
+  G._newVisit();
+  G._pickTip(window.state, t0 + 18 * DAY);
+  assert.equal(G._pickTip(window.state, t0 + 4000 * DAY), null, 'nothing left to say');
+});
+
+test('tips: one left on screen by an older version is retired; none in the demo', () => {
+  const t0 = Date.parse('2026-12-01T10:00:00Z');
+  G._newVisit();
+  global.window = { state: { transactions: [] }, openCashFlowCalendarModal() {} };
+  global.localStorage = storage({ ba_first_seen_at: String(t0), ba_tip_current: 'cashflow', ba_tip_last_at: String(t0 + 8 * DAY) });
+  assert.equal(G._pickTip(window.state, t0 + 10 * DAY), null);
+  assert.equal(localStorage.getItem('ba_tip_dismissed_cashflow'), '1');
+  global.localStorage = storage({ ba_first_seen_at: String(t0) });
+  window.__baDemo = true;
+  assert.equal(G._pickTip(window.state, t0 + 10 * DAY), null);
+});
+
+test('next steps: only after the welcome and a first transaction, and gone when done', () => {
+  android();
+  const st = window.state;
+  global.localStorage = storage();
+  st.transactions = [{ id: 'a', type: 'expense', date: '2026-01-01' }];
+  assert.equal(G._startSteps({ granted: false }, st), null, 'people from before see nothing new');
+  global.localStorage = storage({ ba_start_steps: '1' });
+  st.transactions = [{ id: 'demo_1' }];
+  assert.equal(G._startSteps({ granted: false }, st), null, 'sample data is not a first transaction');
+  st.transactions = [{ id: 'a', type: 'expense', date: '2026-01-01' }];
+  assert.deepEqual(G._startSteps({ granted: false }, st).map(s => s.id), ['auto', 'limit']);
+  st.currentUser = null;
+  assert.deepEqual(G._startSteps({ granted: false }, st).map(s => s.id), ['limit'], 'guests cannot auto-record');
+  localStorage.setItem('ba_quick_start_profile', '{}');
+  assert.equal(G._startSteps({ granted: false }, st), null);
+  assert.equal(localStorage.getItem('ba_start_steps'), 'done');
 });
 
 test('first recorded payment: sheet once, then toasts', () => {

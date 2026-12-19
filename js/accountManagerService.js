@@ -183,7 +183,7 @@ function openAccountEditorModal(acc = null, focusBalance = false) {
   const note = document.getElementById('acc-editor-balance-note');
   if (note) {
     note.textContent = state.lang === 'el'
-      ? 'Προαιρετικό. Γράψε πόσα έχει τώρα το πορτοφόλι. Από εκεί και πέρα αλλάζει μόνο του με τις κινήσεις που καταγράφονται.'
+      ? 'Προαιρετικό. Γράψε πόσα έχει τώρα το πορτοφόλι. Από εκεί και πέρα ενημερώνεται αυτόματα με τις κινήσεις που καταγράφονται.'
       : 'Optional. Enter what the wallet holds now. From then on it follows the transactions you record.';
   }
 

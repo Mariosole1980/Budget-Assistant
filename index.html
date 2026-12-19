@@ -483,6 +483,7 @@
             window.addEventListener('load', () => {
               navigator.serviceWorker.register(SW_URL, { updateViaCache: 'none' }).then(function (reg) {
                 console.log('[SW] Registered v' + CURRENT_BUILD, reg.scope);
+                var hadController = !!navigator.serviceWorker.controller;
 
                 // Force immediate update check
                 reg.update().catch(function () { });
@@ -507,7 +508,8 @@
                       if (newWorker.state === 'installed') {
                         newWorker.postMessage({ type: 'SKIP_WAITING' });
                       }
-                      if (newWorker.state === 'activated' && !window._initialDataLoaded) {
+                      // First visit: this page is already the new version, nothing to reload.
+                      if (newWorker.state === 'activated' && hadController && !window._initialDataLoaded) {
                         window.location.href = window.location.href.split('?')[0] + (window.__baDemo ? '?demo=true&' : '?') + '_sw=' + Date.now();
                       }
                     });
@@ -752,8 +754,8 @@
     #web-boot-splash .wbs-name{margin-top:22px;font-size:34px;font-weight:800;letter-spacing:-.4px;color:#e8edf5;animation:wbs-in .5s .08s ease both}
     #web-boot-splash .wbs-tag{margin:6px auto 0;max-width:380px;min-height:42px;padding:0 20px;line-height:21px;font-size:15px;color:#8b95a7;transition:opacity .22s ease;animation:wbs-in .5s .14s ease both}
     #web-boot-splash .wbs-bar{position:relative;width:180px;height:4px;margin:14px auto 0;border-radius:4px;background:#222836;overflow:hidden}
-    #web-boot-splash .wbs-bar i{position:absolute;top:0;left:0;height:100%;width:45%;border-radius:4px;background:linear-gradient(90deg,#7c6af7,#38bdf8,#4ade80);animation:wbs-run 1.1s ease-in-out infinite}
-    @keyframes wbs-run{0%{transform:translateX(-100%)}100%{transform:translateX(230%)}}
+    #web-boot-splash .wbs-bar i{position:absolute;top:0;left:0;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#7c6af7,#38bdf8,#4ade80);transform-origin:0 50%;animation:wbs-run 4s cubic-bezier(.08,.75,.25,1) both}
+    @keyframes wbs-run{0%{transform:scaleX(0)}100%{transform:scaleX(.95)}}
     @keyframes wbs-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
     @media (max-width:520px){#web-boot-splash img{width:108px}#web-boot-splash .wbs-name{font-size:28px}}
     @media (prefers-reduced-motion:reduce){#web-boot-splash *{animation:none!important}}
@@ -771,6 +773,17 @@
       var el = document.getElementById("web-boot-splash");
       var c = window.Capacitor;
       if (c && typeof c.isNativePlatform === "function" && c.isNativePlatform()) { el.parentNode.removeChild(el); return; }
+      // The line moves forward only. If the page reloads itself while this is on
+      // screen (new version), it goes on from where it was instead of from zero.
+      var bar = el.querySelector(".wbs-bar i"), shownAt = Date.now();
+      try {
+        var before = Number(sessionStorage.getItem("wbs_elapsed")) || 0;
+        sessionStorage.removeItem("wbs_elapsed");
+        if (before > 0 && before < 6000) { bar.style.animationDelay = -before + "ms"; shownAt -= before; }
+        window.addEventListener("pagehide", function () {
+          if (document.getElementById("web-boot-splash")) sessionStorage.setItem("wbs_elapsed", String(Date.now() - shownAt));
+        });
+      } catch (e) { }
       // A different line each time it opens; if the splash stays longer, the next one fades in.
       (function () {
         var en = false;
@@ -805,6 +818,16 @@
         var s = document.getElementById("web-boot-splash");
         if (!s || s.dataset.leaving) return;
         s.dataset.leaving = "1";
+        // Ready: run the line to its end, then fade. Same 340 ms as the plain fade
+        // it replaces, and the page under it already takes clicks.
+        s.style.pointerEvents = "none";
+        var b = s.querySelector(".wbs-bar i");
+        b.style.transform = getComputedStyle(b).transform;
+        b.style.animation = "none";
+        b.offsetWidth; // apply the frozen position before moving on
+        b.style.transition = "transform .16s ease-out";
+        b.style.transform = "scaleX(1)";
+        s.style.transition = "opacity .18s ease .16s";
         s.style.opacity = "0";
         setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 340);
       };

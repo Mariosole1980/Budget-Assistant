@@ -100,8 +100,8 @@
     slot.hidden = false;
     slot.innerHTML = '<div class="ptr-nudge" role="region">' +
       '<div class="ptr-nudge-top"><div class="ptr-nudge-ic">✨</div><div class="ptr-nudge-txt"><b>' + L('Κουράστηκες να τα γράφεις;', 'Tired of typing them in?') + '</b>' +
-      '<span>' + L('Έγραψες ' + n + ' κινήσεις με το χέρι αυτόν τον μήνα. Με PRO οι πληρωμές με κάρτα γράφονται μόνες τους.',
-        'You typed ' + n + ' transactions by hand this month. With PRO, card payments record themselves.') + '</span></div>' +
+      '<span>' + L('Έγραψες ' + n + ' κινήσεις με το χέρι αυτόν τον μήνα. Με PRO οι πληρωμές με κάρτα καταγράφονται αυτόματα.',
+        'You typed ' + n + ' transactions by hand this month. With PRO, card payments are recorded automatically.') + '</span></div>' +
       '<button type="button" class="ptr-x" aria-label="' + L('Κλείσιμο', 'Close') + '" onclick="ProTrialService.dismissNudge()">&times;</button></div>' +
       '<button type="button" class="ptr-btn ptr-gold ptr-sm" onclick="ProTrialService.openSheet(\'nudge\')">' + L('Δοκίμασε 7 μέρες δωρεάν', 'Try 7 days free') + '</button>' +
       '</div>';
@@ -263,7 +263,7 @@
       return esc((t.note || t.category || '').toString().slice(0, 22)) + ' ' + sym + Number(t.amount || 0).toFixed(2).replace('.', ',');
     }).join(' · ');
     var body = stats.count > 0
-      ? '<div class="ptr-stats"><div class="ptr-stat"><b class="ptr-green-t">' + stats.count + '</b><small>' + L('κινήσεις γράφτηκαν μόνες τους', 'transactions recorded themselves') + '</small></div>' +
+      ? '<div class="ptr-stats"><div class="ptr-stat"><b class="ptr-green-t">' + stats.count + '</b><small>' + L('κινήσεις καταγράφηκαν αυτόματα', 'transactions recorded automatically') + '</small></div>' +
         '<div class="ptr-stat"><b class="ptr-sky-t">~' + Math.max(1, stats.minutes) + '\'</b><small>' + L('πληκτρολόγηση που γλίτωσες', 'of typing saved') + '</small></div></div>' +
         (recent ? '<div class="ptr-recent">' + L('Τελευταία: ', 'Latest: ') + recent + '</div>' : '')
       : '<p class="ptr-sub" style="margin:14px 0">' + L('Ανάλυση, «ποιος χρωστάει», χωρίς όρια και περισσότερο AI για όλο το σπίτι.', 'Analysis, "who owes whom", no limits and more AI for the whole household.') + '</p>';

@@ -29,14 +29,16 @@
   var window = rootObj;
   var windowObj = rootObj;
 
+// Empty on purpose: what is typed here becomes recurring bills, so a person who
+// only taps «Συνέχεια» must not end up with a rent they never entered.
 let _qsDraft = {
-  monthly_income: 1200,
+  monthly_income: 0,
   is_household: false,
-  rent: 450,
-  utilities: 150,
-  transport: 80,
-  subscriptions: 30,
-  target_savings: 100
+  rent: 0,
+  utilities: 0,
+  transport: 0,
+  subscriptions: 0,
+  target_savings: 0
 };
 
 function getQuickStartProfile() {
@@ -70,6 +72,63 @@ function closeQuickStartModal(markSkipped = false) {
     localStorage.setItem('ba_ftux_status', 'skipped');
   }
   closeModal('quick-start-modal');
+}
+
+// ---------- First transaction ----------
+// A new person is asked for one thing they just paid, not for salary and rent.
+// `cat` finds the matching category among the ones this account really has.
+const FIRST_TX_CHOICES = [
+  { id: 'market', icon: 'fa-basket-shopping', color: '#22c55e', el: 'Σούπερ μάρκετ', en: 'Groceries', cat: /σουπερ|supermarket|grocer|τροφιμ|διατροφ|food/ },
+  { id: 'coffee', icon: 'fa-mug-hot', color: '#f59e0b', el: 'Καφές', en: 'Coffee', cat: /καφε|coffee|τροφιμ|διατροφ|food/ },
+  { id: 'fuel', icon: 'fa-gas-pump', color: '#ef4444', el: 'Βενζίνη', en: 'Fuel', cat: /βενζιν|καυσιμ|fuel|μεταφορες|μετακινησ|transport/ },
+  { id: 'eatout', icon: 'fa-burger', color: '#f97316', el: 'Φαγητό έξω', en: 'Eating out', cat: /εστιατορ|φαγητ|restaurant|eating|τροφιμ|διατροφ|food/ },
+  { id: 'bill', icon: 'fa-file-invoice', color: '#38bdf8', el: 'Λογαριασμός', en: 'Bill', cat: /λογαριασμ|bills|utilit|σπιτι|home|hous/ },
+  { id: 'other', icon: 'fa-ellipsis', color: '#94a3b8', el: 'Κάτι άλλο', en: 'Something else', cat: null }
+];
+
+// The regex alternatives go from the closest category to the more general one.
+function firstTxCategory(choice, categories) {
+  if (!choice || !choice.cat) return '';
+  const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const names = (categories || []).filter(c => c && c.name && (!c.type || c.type === 'expense')).map(c => c.name);
+  for (const word of choice.cat.source.split('|')) {
+    const hit = names.find(n => plain(n).includes(word));
+    if (hit) return hit;
+  }
+  return '';
+}
+
+function openFirstTransactionSheet() {
+  const body = document.getElementById('quick-start-body');
+  const modal = document.getElementById('quick-start-modal');
+  if (!body || (modal && modal.classList && modal.classList.contains('active'))) return;
+  body.innerHTML = `
+    <h3 class="ft-title">${L('Τι πλήρωσες τελευταία;', 'What did you last pay for?')}</h3>
+    <p class="ft-desc">${L('Διάλεξε ένα και γράψε το ποσό.', 'Pick one and enter the amount.')}</p>
+    <div class="ft-grid">
+      ${FIRST_TX_CHOICES.map(c => `
+        <button type="button" class="ft-choice" onclick="startFirstTransaction('${c.id}')">
+          <span class="ft-ic" style="color:${c.color};background:${c.color}22"><i class="fa-solid ${c.icon}"></i></span>
+          <span>${L(c.el, c.en)}</span>
+        </button>`).join('')}
+    </div>
+    <button type="button" class="ft-later" onclick="closeQuickStartModal(true)">${L('Όχι τώρα', 'Not now')}</button>
+  `;
+  // The next-steps card (js/growthPromptsService.js) is only for people who start here.
+  localStorage.setItem('ba_start_steps', '1');
+  openModal('quick-start-modal');
+}
+
+function startFirstTransaction(id) {
+  const choice = FIRST_TX_CHOICES.find(c => c.id === id);
+  localStorage.setItem('ba_ftux_status', 'first_transaction');
+  closeModal('quick-start-modal', { userInitiated: true });
+  openAddTransactionModal();
+  if (!choice || !choice.cat) return;
+  const note = document.getElementById('trans-note');
+  if (note) note.value = L(choice.el, choice.en);
+  const category = firstTxCategory(choice, state.categories);
+  if (category && typeof selectCategory === 'function') selectCategory(category);
 }
 
 function setQsIncomeChip(amount) {
@@ -184,7 +243,7 @@ function renderQuickStartStep(step) {
         </div>
 
         <div style="display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 18px; padding: 16px 20px; gap: 8px;">
-          <input id="qs-income-input" type="number" step="10" min="0" value="${_qsDraft.monthly_income || 1200}" placeholder="1200" style="font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 800; color: #fff; background: transparent; border: none; outline: none; width: 160px; text-align: right;" oninput="onQsIncomeInputChange(this.value)">
+          <input id="qs-income-input" type="number" step="10" min="0" value="${_qsDraft.monthly_income || ''}" placeholder="0" style="font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 800; color: #fff; background: transparent; border: none; outline: none; width: 160px; text-align: right;" oninput="onQsIncomeInputChange(this.value)">
           <span style="font-family: 'Outfit', sans-serif; font-size: 26px; font-weight: 700; color: var(--accent);">€</span>
         </div>
 
@@ -230,7 +289,7 @@ function renderQuickStartStep(step) {
               <span>🏠</span> <span>${L('Ενοίκιο ή δόση', 'Rent or mortgage')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-              <input id="qs-rent" type="number" step="10" min="0" value="${_qsDraft.rent}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
+              <input id="qs-rent" type="number" step="10" min="0" value="${_qsDraft.rent || ''}" placeholder="0" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
               <span style="color: var(--text-muted); font-size: 13px;">€</span>
             </div>
           </div>
@@ -240,7 +299,7 @@ function renderQuickStartStep(step) {
               <span>⚡</span> <span>${L('Ρεύμα &amp; λογαριασμοί', 'Electricity &amp; bills')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-              <input id="qs-utilities" type="number" step="5" min="0" value="${_qsDraft.utilities}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
+              <input id="qs-utilities" type="number" step="5" min="0" value="${_qsDraft.utilities || ''}" placeholder="0" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
               <span style="color: var(--text-muted); font-size: 13px;">€</span>
             </div>
           </div>
@@ -250,7 +309,7 @@ function renderQuickStartStep(step) {
               <span>🚗</span> <span>${L('Μετακίνηση', 'Transport')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-              <input id="qs-transport" type="number" step="5" min="0" value="${_qsDraft.transport}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
+              <input id="qs-transport" type="number" step="5" min="0" value="${_qsDraft.transport || ''}" placeholder="0" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
               <span style="color: var(--text-muted); font-size: 13px;">€</span>
             </div>
           </div>
@@ -260,7 +319,7 @@ function renderQuickStartStep(step) {
               <span>📱</span> <span>${L('Συνδρομές (Netflix κ.ά.)', 'Subscriptions (Netflix etc.)')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-              <input id="qs-subs" type="number" step="5" min="0" value="${_qsDraft.subscriptions}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
+              <input id="qs-subs" type="number" step="5" min="0" value="${_qsDraft.subscriptions || ''}" placeholder="0" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
               <span style="color: var(--text-muted); font-size: 13px;">€</span>
             </div>
           </div>
@@ -270,7 +329,7 @@ function renderQuickStartStep(step) {
               <span>🎯</span> <span>${L('Στόχος αποταμίευσης', 'Savings goal')}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-              <input id="qs-savings" type="number" step="10" min="0" value="${_qsDraft.target_savings}" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(52, 211, 153, 0.3); color: #34d399; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
+              <input id="qs-savings" type="number" step="10" min="0" value="${_qsDraft.target_savings || ''}" placeholder="0" oninput="updateQsFixedTotal()" style="width: 80px; text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(52, 211, 153, 0.3); color: #34d399; border-radius: 8px; padding: 6px 8px; font-size: 14px; font-weight: 700; outline: none;">
               <span style="color: #34d399; font-size: 13px;">€</span>
             </div>
           </div>
@@ -841,6 +900,8 @@ window.onboardingClearDemoData = onboardingClearDemoData;
   windowObj._qsDraft = _qsDraft;
   windowObj.getQuickStartProfile = getQuickStartProfile;
   windowObj.openQuickStartModal = openQuickStartModal;
+  windowObj.openFirstTransactionSheet = openFirstTransactionSheet;
+  windowObj.startFirstTransaction = startFirstTransaction;
   windowObj.closeQuickStartModal = closeQuickStartModal;
   windowObj.setQsIncomeChip = setQsIncomeChip;
   windowObj.onQsIncomeInputChange = onQsIncomeInputChange;
@@ -862,6 +923,10 @@ window.onboardingClearDemoData = onboardingClearDemoData;
     _qsDraft: _qsDraft,
     getQuickStartProfile: getQuickStartProfile,
     openQuickStartModal: openQuickStartModal,
+    openFirstTransactionSheet: openFirstTransactionSheet,
+    startFirstTransaction: startFirstTransaction,
+    firstTxCategory: firstTxCategory,
+    FIRST_TX_CHOICES: FIRST_TX_CHOICES,
     closeQuickStartModal: closeQuickStartModal,
     setQsIncomeChip: setQsIncomeChip,
     onQsIncomeInputChange: onQsIncomeInputChange,

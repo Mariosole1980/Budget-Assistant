@@ -317,7 +317,7 @@
       el: function () { return ['«Ποιος χρωστάει σε ποιον» είναι στο PRO', 'Μοιράστε τα κοινά έξοδα με την αναλογία που θέλετε και δείτε ποιος χρωστάει σε ποιον.']; },
       en: function () { return ['"Who owes whom" is part of PRO', 'Split shared expenses in the ratio you choose and see who owes whom.']; } },
     autoRecord: { icon: 'fa-bolt', reassure: true,
-      el: function () { return ['Καλύφθηκαν οι 30 αυτόματες του μήνα', 'Η δωρεάν έκδοση καταγράφει αυτόματα 30 πληρωμές τον μήνα για όλο το σπίτι. Μετά, κάθε πληρωμή περιμένει να την καταχωρίσεις με ένα πάτημα. Με το PRO μπαίνουν όλες μόνες τους.']; },
+      el: function () { return ['Καλύφθηκαν οι 30 αυτόματες του μήνα', 'Η δωρεάν έκδοση καταγράφει αυτόματα 30 πληρωμές τον μήνα για όλο το σπίτι. Μετά, κάθε πληρωμή περιμένει να την καταχωρίσεις με ένα πάτημα. Με το PRO καταγράφονται όλες αυτόματα.']; },
       en: function () { return ['This month\'s 30 automatic recordings are used', 'The free version records 30 payments a month automatically for the whole household. After that, each payment waits for you to add it with one tap. With PRO they all record themselves.']; } },
     export: { icon: 'fa-file-export',
       el: function () { return ['Η εξαγωγή είναι στο PRO', 'Κατέβασε τις κινήσεις σου σε Excel ή PDF για όποια περίοδο θέλεις.']; },

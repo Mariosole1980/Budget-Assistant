@@ -100,4 +100,24 @@ test('onboardingWizard Module Tests', async (t) => {
     assert.strictEqual(onboardingWizard._qsDraft.monthly_income, 2400);
   });
 
+  await t.test('5. nothing is filled in for the person', () => {
+    const src = require('fs').readFileSync(require.resolve('../js/onboardingWizard.js'), 'utf8');
+    assert.match(src, /monthly_income: 0,[\s\S]{0,80}rent: 0,/);
+    assert.ok(!src.includes('|| 1200'));
+  });
+
+  await t.test('6. first transaction: picks a category the account has, or none', () => {
+    const { FIRST_TX_CHOICES, firstTxCategory } = onboardingWizard;
+    const by = id => FIRST_TX_CHOICES.find(c => c.id === id);
+    const cats = ['🛒 Σούπερ Μάρκετ', '🍔 Τρόφιμα', '🏠 Σπίτι', '🚗 Μεταφορές'].map(name => ({ name, type: 'expense' }));
+    assert.strictEqual(firstTxCategory(by('market'), cats), '🛒 Σούπερ Μάρκετ');
+    assert.strictEqual(firstTxCategory(by('coffee'), cats), '🍔 Τρόφιμα');
+    assert.strictEqual(firstTxCategory(by('eatout'), cats), '🍔 Τρόφιμα');
+    assert.strictEqual(firstTxCategory(by('fuel'), cats), '🚗 Μεταφορές');
+    assert.strictEqual(firstTxCategory(by('bill'), cats), '🏠 Σπίτι');
+    assert.strictEqual(firstTxCategory(by('coffee'), [...cats, { name: 'Καφές', type: 'expense' }]), 'Καφές');
+    assert.strictEqual(firstTxCategory(by('other'), cats), '');
+    assert.strictEqual(firstTxCategory(by('fuel'), []), '');
+  });
+
 });
