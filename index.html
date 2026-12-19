@@ -3382,158 +3382,105 @@
           <div id="subscreen-legal" class="subscreen-section"
             style="display:none; flex-direction:column; gap:12px; padding-bottom:20px;">
 
-            <!-- 1. User Guide -->
-            <div class="settings-list-item" id="legal-user-guide-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="openUserGuideModal()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(99,102,241,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-book-open" style="color:var(--primary); font-size:15px;"></i>
+            <!-- Grouped cards, same look as the More tab (style.css: ACCOUNT & LEGAL) -->
+            <div class="settings-group-heading" data-i18n="legal_group_account">Λογαριασμός</div>
+            <div class="settings-group-card">
+              <div class="settings-list-item" id="legal-change-email-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openChangeEmailModal()">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:56,189,248"><i class="fa-solid fa-envelope"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="item_change_email">Αλλαγή Email</span>
+                    <span class="la-sub" id="legal-current-email" hidden></span>
+                  </span>
                 </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="item_user_guide">Οδηγός Χρήσης</span>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
               </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
+              <div class="settings-list-item" id="legal-change-pwd-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openChangePasswordModal()">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:245,158,11"><i class="fa-solid fa-key"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="item_change_password">Αλλαγή Κωδικού</span>
+                  </span>
+                </div>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
+              </div>
             </div>
 
-            <!-- 2. Force Update -->
-            <div class="settings-list-item" id="legal-force-update-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="forceAppUpdate()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(var(--accent-rgb), 0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-arrows-rotate" style="color:var(--blue-positive); font-size:15px;"></i>
+            <div class="settings-group-heading" data-i18n="legal_group_help">Βοήθεια &amp; Πληροφορίες</div>
+            <div class="settings-group-card">
+              <div class="settings-list-item" id="legal-user-guide-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openUserGuideModal()">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:129,140,248"><i class="fa-solid fa-book-open"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="item_user_guide">Οδηγός Χρήσης</span>
+                  </span>
                 </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="force_update">Αναγκαστική Ενημέρωση</span>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
               </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
+              <div class="settings-list-item" id="legal-feedback-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openSettingsSubscreen('feedback', 'settings_feedback_title')">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:236,72,153"><i class="fa-solid fa-comment-dots"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="settings_feedback_title">Σχόλια &amp; Αξιολόγηση</span>
+                  </span>
+                </div>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
+              </div>
+              <div class="settings-list-item" id="legal-privacy-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openModal('privacy-policy-modal')">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:148,163,184"><i class="fa-solid fa-user-shield"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="item_privacy">Πολιτική Απορρήτου</span>
+                  </span>
+                </div>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
+              </div>
+              <div class="settings-list-item" id="hub-row-website" role="link" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openWebsiteHome()">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:56,189,248"><i class="fa-solid fa-globe"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="hub_website">Ιστοσελίδα</span>
+                    <span class="la-sub">budgetassistant.org</span>
+                  </span>
+                </div>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
+              </div>
             </div>
 
-            <!-- 3. Privacy Policy -->
-            <div class="settings-list-item" id="legal-privacy-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="openModal('privacy-policy-modal')">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(148,163,184,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-user-shield" style="color:#94a3b8; font-size:15px;"></i>
+            <div class="settings-group-heading" data-i18n="legal_group_app">Εφαρμογή</div>
+            <div class="settings-group-card">
+              <div class="settings-list-item" id="legal-force-update-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="forceAppUpdate()">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:74,222,128"><i class="fa-solid fa-arrows-rotate"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="force_update">Αναγκαστική Ενημέρωση</span>
+                    <span class="la-sub" data-i18n="app_version">Έκδοση 1.0.0 (build v1890)</span>
+                  </span>
                 </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="item_privacy">Πολιτική Απορρήτου</span>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
               </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
+              <!-- Owner only: shown by updateHeaderProfileBadge() -->
+              <div class="settings-list-item" id="developer-settings-row" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" onclick="openAdminDashboard()" style="display:none;">
+                <div class="la-main">
+                  <span class="la-icon" style="--c:129,140,248"><i class="fa-solid fa-gauge-high"></i></span>
+                  <span class="la-text">
+                    <span class="settings-item-label" data-i18n="ui_dashboard">Πίνακας Ελέγχου</span>
+                  </span>
+                </div>
+                <span class="la-tag" data-i18n="legal_owner_only">Μόνο εσύ</span>
+                <i class="fa-solid fa-chevron-right la-chev"></i>
+              </div>
             </div>
 
-            <!-- 4. Feedback & Rating -->
-            <div class="settings-list-item" id="legal-feedback-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="openSettingsSubscreen('feedback', 'settings_feedback_title')">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(236,72,153,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-comment-dots" style="color:#ec4899; font-size:15px;"></i>
-                </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="settings_feedback_title">Σχόλια &amp; Αξιολόγηση</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
-            </div>
+            <button type="button" class="la-logout" id="legal-logout-row" onclick="handleLogout()">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span data-i18n="item_logout">Αποσύνδεση</span>
+            </button>
 
-            <!-- 5. Change Email -->
-            <div class="settings-list-item" id="legal-change-email-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="openChangeEmailModal()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(var(--accent-rgb), 0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-envelope" style="color:var(--accent); font-size:15px;"></i>
-                </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="item_change_email">Αλλαγή Email</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
-            </div>
-
-            <!-- 6. Change Password -->
-            <div class="settings-list-item" id="legal-change-pwd-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="openChangePasswordModal()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(239,68,68,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-key" style="color:#ef4444; font-size:15px;"></i>
-                </div>
-                <span class="settings-item-label" style="color:var(--text-primary); font-weight:600; font-size:14px;"
-                  data-i18n="item_change_password">Αλλαγή Κωδικού</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
-            </div>
-
-            <!-- 7. Logout -->
-            <div class="settings-list-item" id="legal-logout-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="handleLogout()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(239,68,68,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-right-from-bracket" style="color:var(--red-negative); font-size:15px;"></i>
-                </div>
-                <span class="settings-item-label" style="color:var(--red-negative); font-weight:700; font-size:14px;"
-                  data-i18n="item_logout">Αποσύνδεση Λογαριασμού</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--red-negative); font-size:12px;"></i>
-            </div>
-
-            <!-- 6. Delete Account -->
-            <div class="settings-list-item" id="legal-delete-account-row" style="cursor:pointer; padding: 14px 16px;"
-              onclick="deleteAccountConfirm()">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(244,63,94,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-user-slash" style="color:#f43f5e; font-size:15px;"></i>
-                </div>
-                <div style="display:flex; flex-direction:column; gap:2px;">
-                  <span class="settings-item-label" style="color:#f43f5e; font-weight:700; font-size:14px;"
-                    data-i18n="item_delete_account">Διαγραφή Λογαριασμού</span>
-                  <span style="font-size:11.5px; color:var(--text-secondary);" data-i18n="delete_account_desc">Οριστική
-                    διαγραφή λογαριασμού και όλων των δεδομένων από το cloud</span>
-                </div>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:#f43f5e; font-size:12px;"></i>
-            </div>
-
-            <!-- 8. Admin Dashboard (owner-only) -->
-            <div class="settings-list-item" id="developer-settings-row" onclick="openAdminDashboard()"
-              style="display:none; cursor:pointer; padding: 14px 16px;">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(99,102,241,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-gauge-high" style="color:var(--primary); font-size:15px;"></i>
-                </div>
-                <span data-i18n="ui_dashboard" class="settings-item-label" style="color:var(--primary); font-weight:600; font-size:14px;">Πίνακας
-                  Ελέγχου</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--primary); font-size:12px;"></i>
-            </div>
-
-            <!-- Website (homepage), also for signed-in users who are sent to /app -->
-            <div class="settings-list-item" id="hub-row-website" role="link" tabindex="0"
-              onclick="openWebsiteHome()"
-              style="cursor:pointer; padding: 14px 16px;">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div
-                  style="width:34px; height:34px; border-radius:10px; background:rgba(56,189,248,0.15); display:flex; align-items:center; justify-content:center;">
-                  <i class="fa-solid fa-globe" style="color:#38bdf8; font-size:15px;"></i>
-                </div>
-                <span class="settings-item-label" style="font-weight:600; font-size:14px;" data-i18n="hub_website">Ιστοσελίδα · budgetassistant.org</span>
-              </div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-muted); font-size:12px;"></i>
-            </div>
-
-            <!-- 7. App Version info -->
-            <div class="settings-list-item version-info-row"
-              style="padding: 14px 16px; background: transparent; border-top: 1px solid var(--border); margin-top: 8px;">
-              <span class="settings-item-label" style="color:var(--text-muted); font-size:12px;"
-                data-i18n="app_version">Έκδοση 1.0.0 (build v1890)</span>
-              <span class="settings-item-value" style="font-size:12px; color:var(--text-muted); font-weight:600;">Budget
-                Assistant</span>
-            </div>
+            <button type="button" class="la-delete" id="legal-delete-account-row" onclick="deleteAccountConfirm()">
+              <span class="la-delete-title" data-i18n="item_delete_account">Διαγραφή Λογαριασμού</span>
+              <span class="la-delete-desc" data-i18n="delete_account_desc">Οριστική διαγραφή λογαριασμού και όλων των δεδομένων από το cloud</span>
+            </button>
 
           </div>
         </div>

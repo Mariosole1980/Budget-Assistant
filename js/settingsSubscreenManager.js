@@ -100,6 +100,8 @@ function openSettingsSubscreen(screenId, titleKey, skipHistory = false) {
     }
   }
 
+  const subscreenModal = document.getElementById('settings-subscreen-modal');
+  if (subscreenModal) subscreenModal.setAttribute('data-screen', screenId);
   openModal('settings-subscreen-modal');
 }
 
@@ -239,6 +241,13 @@ window.onSubscreenShow_feedback = function () {
 window.onSubscreenShow_legal = function () {
   // Account & Legal has no stateful form of its own, but the Feedback & Rating
   // subscreen is reached from here, so keep its form clean as well.
+  const mailEl = document.getElementById('legal-current-email');
+  if (mailEl) {
+    const user = state.currentUser;
+    const mail = (user && user.id !== 'offline-user' && user.email) || '';
+    mailEl.textContent = mail;
+    mailEl.hidden = !mail;
+  }
   if (typeof resetFeedbackForm === 'function') {
     resetFeedbackForm();
   }
@@ -484,24 +493,13 @@ function initSettingsSubscreenAndFhs() {
     // is broken in the Capacitor/Android WebView and fired on top of the modal,
     // making the option appear broken. Removed to avoid the double-handler conflict.
 
-    const logoutRow = document.getElementById('legal-logout-row');
-    if (logoutRow) {
-      logoutRow.addEventListener('click', () => {
-        handleLogout();
-      });
-    }
+    // NOTE: legal-logout-row and legal-feedback-row also use only their inline
+    // onclick; a second listener here asked for the sign-out twice.
 
     const syncTrashRow = document.getElementById('sync-trash-row');
     if (syncTrashRow) {
       syncTrashRow.addEventListener('click', () => {
         openTrashBinModal();
-      });
-    }
-
-    const legalFeedbackRow = document.getElementById('legal-feedback-row');
-    if (legalFeedbackRow) {
-      legalFeedbackRow.addEventListener('click', () => {
-        openSettingsSubscreen('feedback', 'settings_feedback_title');
       });
     }
 

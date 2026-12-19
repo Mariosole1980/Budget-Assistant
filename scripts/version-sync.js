@@ -55,6 +55,10 @@ console.log('  [OK] app.js updated');
 const translationsPath = path.join(rootDir, 'js', 'translations.js');
 if (fs.existsSync(translationsPath)) {
   let translationsContent = fs.readFileSync(translationsPath, 'utf8');
+  // The date next to it is the day this build was made.
+  const buildDay = new Date();
+  const buildDate = [buildDay.getDate(), buildDay.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + buildDay.getFullYear();
+  translationsContent = translationsContent.replace(/build v\d+ - \d{2}\/\d{2}\/\d{4}/g, `build v${version} - ${buildDate}`);
   translationsContent = translationsContent.replace(/build v\d+/g, `build v${version}`);
   fs.writeFileSync(translationsPath, translationsContent);
   console.log('  [OK] js/translations.js updated');
